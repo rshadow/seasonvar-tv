@@ -3,11 +3,11 @@ package ru.seasonvar.tv.ui.navigation
 import ru.seasonvar.tv.data.PublicFeed
 import ru.seasonvar.tv.data.account.PersonalFeed
 
-internal enum class MenuGroup(val storageId: String) {
+enum class MenuGroup(val storageId: String) {
     CATALOG("group_catalog"), SMART("group_smart"), PERSONAL("group_personal"), SYSTEM("group_system")
 }
 
-internal enum class Section(
+enum class Section(
     val storageId: String,
     val publicFeed: PublicFeed? = null,
     val personalFeed: PersonalFeed? = null,

@@ -16,37 +16,42 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import ru.seasonvar.tv.data.CatalogFilters
-import ru.seasonvar.tv.data.PublicFeed
 import ru.seasonvar.tv.data.SeriesEntry
+import ru.seasonvar.tv.ui.navigation.MenuGroup
+import ru.seasonvar.tv.ui.navigation.Section
 
 @Composable
-internal fun MobileHome(model: MobileBrowseModel, signedIn: Boolean) {
+internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, List<Section>>>) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (signedIn) {
-            val state = model.rows(MobilePage.Continue)
-            item {
-                ListLink("Продолжить", "Все →") { model.openPage(MobilePage.Continue) }
-            }
-            val first = state.entries.firstOrNull()
-            if (first != null) item {
-                Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    SeriesRow(first, onClick = null)
+        groups.forEach { (group, sections) ->
+            if (group == MenuGroup.SMART) {
+                item { ListLink("Продолжить", "Все →") { model.openPage(MobilePage.Continue) } }
+                val first = model.rows(MobilePage.Continue).entries.firstOrNull()
+                if (first != null) item {
+                    Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                        SeriesRow(first, onClick = null)
+                    }
+                }
+            } else {
+                item { Text("Подборки", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 10.dp)) }
+                items(sections, key = { it.storageId }) { section ->
+                    val page = checkNotNull(section.mobilePage())
+                    ListLink(page.title) { model.openPage(page) }
                 }
             }
-        }
-        item { Text("Подборки", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 10.dp)) }
-        items(PublicFeed.entries, key = { it.name }) { feed ->
-            val page = MobilePage.Public(feed)
-            ListLink(page.title) { model.openPage(page) }
         }
     }
 }
@@ -61,13 +66,32 @@ internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit)
 }
 
 @Composable
-internal fun MobileList(model: MobileBrowseModel, page: MobilePage, modifier: Modifier = Modifier) {
+internal fun MobileList(model: MobileBrowseModel, page: MobilePage, modifier: Modifier = Modifier, prefetchImages: Boolean = true) {
     val state = model.rows(page)
     val list = rememberLazyListState()
     LaunchedEffect(page, state.entries.size, state.hasMore, state.error) {
         if (state.hasMore && state.entries.isNotEmpty() && state.error == null) {
             snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= state.entries.lastIndex - 5 }
                 .distinctUntilChanged().filter { it }.collect { model.more(page) }
+        }
+    }
+    if (prefetchImages) {
+        val context = LocalContext.current
+        val density = LocalDensity.current
+        LaunchedEffect(state.entries) {
+            var queued = emptyList<coil.request.Disposable>()
+            try {
+                snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index }.collect { last ->
+                    queued.forEach { it.dispose() }
+                    queued = state.entries.drop((last ?: -1) + 1).take(4).mapNotNull { entry ->
+                        entry.posterUrl.takeIf(String::isNotBlank)?.let { url ->
+                            val request = ImageRequest.Builder(context).data(url)
+                                .size(with(density) { 64.dp.roundToPx() }, with(density) { 94.dp.roundToPx() }).build()
+                            context.imageLoader.enqueue(request)
+                        }
+                    }
+                }
+            } finally { queued.forEach { it.dispose() } }
         }
     }
     LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp)) {
@@ -126,13 +150,13 @@ internal fun Poster(url: String, modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MobileCatalog(model: MobileBrowseModel) {
+internal fun MobileCatalog(model: MobileBrowseModel, prefetchImages: Boolean) {
     var panel by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(CatalogFilters()) }
     Column(Modifier.fillMaxSize()) {
         TextButton(onClick = { draft = model.filters; model.loadFilterOptions(); panel = true },
             modifier = Modifier.padding(start = 12.dp)) { Text("Фильтры и сортировка") }
-        key(model.catalogRevision) { MobileList(model, MobilePage.Catalog, Modifier.weight(1f)) }
+        key(model.catalogRevision) { MobileList(model, MobilePage.Catalog, Modifier.weight(1f), prefetchImages) }
     }
     if (panel) ModalBottomSheet(onDismissRequest = { panel = false }) {
         val fields = listOf("country" to "Страна", "genres" to "Жанр", "year" to "Год", "sort" to "Сортировка")
@@ -169,7 +193,7 @@ private fun FilterChoice(label: String, value: String, options: List<ru.seasonva
 }
 
 @Composable
-internal fun MobileSearch(model: MobileBrowseModel) {
+internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean) {
     val keyboard = LocalSoftwareKeyboardController.current
     fun submit(query: String = model.query) { keyboard?.hide(); model.search(query) }
     val rows = model.rows(MobilePage.Search)
@@ -188,7 +212,7 @@ internal fun MobileSearch(model: MobileBrowseModel) {
                 items(model.recentQueries, key = { it }) { recent -> ListLink(recent) { submit(recent) } }
             }
         } else key(model.searchRevision) {
-            MobileList(model, MobilePage.Search, Modifier.weight(1f))
+            MobileList(model, MobilePage.Search, Modifier.weight(1f), prefetchImages)
         }
     }
 }

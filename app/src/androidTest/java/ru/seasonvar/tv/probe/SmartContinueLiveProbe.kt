@@ -47,7 +47,7 @@ object SmartContinueLiveProbe {
                         val html = app.account.seasonPage(entry)
                         MarkedSeason(SeriesDetailsParser.parse(html, entry), PlaybackMarkParser.snapshot(html, entry.id, entry.url))
                     } },
-                    preferences = { app.interfaceSettings.preferredTranslations.value },
+                    preferences = { app.appSettings.preferredTranslations.value },
                     loadHistoryPage = { next -> request(historyRequests) {
                         app.account.personalList(PersonalFeed.HISTORY, next).also {
                             historyRows.addAll(it.entries)

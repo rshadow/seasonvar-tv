@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
@@ -51,6 +52,9 @@ import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.data.playback.PlaybackSample
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.data.playback.playbackEpisodes
+import ru.seasonvar.tv.ui.player.PlayerClockPosition
+import ru.seasonvar.tv.ui.player.formatPlayerClock
+import java.time.ZoneId
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class MobilePlayerActivity : ComponentActivity() {
@@ -62,6 +66,7 @@ class MobilePlayerActivity : ComponentActivity() {
     private var resolveJob: Job? = null
     private var accountSampler: AccountMarkPolicy? = null
     private var ownerVersion: Long? = null
+    private var continuation: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,9 +81,11 @@ class MobilePlayerActivity : ComponentActivity() {
         insets.hide(WindowInsetsCompat.Type.systemBars())
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            MobileTheme {
+            MobileTheme(services) {
                 Surface(color = Color.Black, contentColor = MaterialTheme.colorScheme.onSurface) {
-                    PlayerScreen(request ?: initial, player, speed, failure, ::finish,
+                    val controls by services.appSettings.showPlayerControls.collectAsStateWithLifecycle()
+                    val clock by services.appSettings.playerClockPosition.collectAsStateWithLifecycle()
+                    PlayerScreen(request ?: initial, player, speed, failure, controls, clock, ::finish,
                         retry = { request?.let(::open) }, chooseSpeed = ::chooseSpeed, changeEpisode = ::adjacent)
                 }
             }
@@ -94,10 +101,11 @@ class MobilePlayerActivity : ComponentActivity() {
 
     private fun open(selected: PlaybackRequest) {
         resolveJob?.cancel()
+        continuation?.cancel()
         save(MarkEvent.STOP)
         releasePlayer()
         request = selected
-        speed = services.playbackSpeeds.effective(selected.serialId)
+        speed = services.appSettings.playbackSpeeds.effective(selected.serialId)
         failure = false
         resolveJob = lifecycleScope.launch {
             try {
@@ -136,9 +144,7 @@ class MobilePlayerActivity : ComponentActivity() {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (player === media && playbackState == Player.STATE_ENDED) {
                             save(MarkEvent.ENDED)
-                            if (services.autoNextEnabled()) lifecycleScope.launch {
-                                if (player === media) adjacent(1)
-                            }
+                            advanceWhenEnded(media, selected)
                         }
                     }
                     override fun onPlayerError(error: PlaybackException) {
@@ -160,10 +166,33 @@ class MobilePlayerActivity : ComponentActivity() {
         }
     }
 
+    private fun advanceWhenEnded(media: ExoPlayer, selected: PlaybackRequest) {
+        if (continuation?.isActive == true || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        continuation = lifecycleScope.launch {
+            try {
+                val following = selected.adjacent(1)
+                val settings = services.appSettings
+                val next = if (following != null) following.takeIf { settings.autoNextEnabled.value }
+                    else if (settings.autoNextSeasonEnabled.value) services.nextSeasons.next(selected) else null
+                if (next != null && player === media && media.playbackState == Player.STATE_ENDED &&
+                    lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    continuation = null
+                    open(next.copy(resumePositionMillis = 0))
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { if (player === media) failure = true }
+        }
+    }
+
+    override fun finish() {
+        request?.let { setResult(RESULT_OK, Intent().putExtra("season", it.seasonId)) }
+        super.finish()
+    }
+
     private fun chooseSpeed(next: PlaybackSpeed) {
         speed = next
         player?.playbackParameters = PlaybackParameters(next.multiplier, 1f)
-        request?.serialId?.takeIf { it.isNotBlank() }?.let { services.playbackSpeeds.setOverride(it, next) }
+        request?.serialId?.takeIf { it.isNotBlank() }?.let { services.appSettings.playbackSpeeds.setOverride(it, next) }
     }
 
     private fun adjacent(direction: Int) {
@@ -199,6 +228,7 @@ class MobilePlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         resolveJob?.cancel()
+        continuation?.cancel()
         save(MarkEvent.STOP)
         releasePlayer()
         super.onDestroy()
@@ -246,7 +276,7 @@ class MobilePlayerActivity : ComponentActivity() {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: PlaybackSpeed, failure: Boolean,
+private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: PlaybackSpeed, failure: Boolean, allControls: Boolean, clock: PlayerClockPosition,
     back: () -> Unit, retry: () -> Unit, chooseSpeed: (PlaybackSpeed) -> Unit, changeEpisode: (Int) -> Unit) {
     var speedOpen by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(false) }
@@ -265,7 +295,11 @@ private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: Pl
                         controlsVisible = visibility == View.VISIBLE
                     })
                 } },
-                update = { it.player = player },
+                update = {
+                    it.setShowRewindButton(allControls)
+                    it.setShowFastForwardButton(allControls)
+                    it.player = player
+                },
                 onRelease = {
                     it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?)
                     it.player = null
@@ -282,7 +316,7 @@ private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: Pl
                 TextButton(onClick = back) { Text("‹ Назад") }
                 Text("Серия " + request.episodeLabel, Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TextButton(onClick = { changeEpisode(-1) }, enabled = request.adjacent(-1) != null) { Text("Предыдущая") }
+                if (allControls) TextButton(onClick = { changeEpisode(-1) }, enabled = request.adjacent(-1) != null) { Text("Предыдущая") }
                 Box {
                     TextButton(onClick = { speedOpen = true }, enabled = player != null && !failure) {
                         Text(speed.storageId.replace('.', ',') + "×")
@@ -294,8 +328,22 @@ private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: Pl
                         }
                     }
                 }
-                TextButton(onClick = { changeEpisode(1) }, enabled = request.adjacent(1) != null) { Text("Следующая") }
+                if (allControls) TextButton(onClick = { changeEpisode(1) }, enabled = request.adjacent(1) != null) { Text("Следующая") }
             }
+        }
+        if (clock != PlayerClockPosition.OFF && !failure) {
+            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(Unit) {
+                while (true) { delay(60_000 - now % 60_000); now = System.currentTimeMillis() }
+            }
+            val alignment = when (clock) {
+                PlayerClockPosition.LEFT -> Alignment.TopStart
+                PlayerClockPosition.CENTER -> Alignment.TopCenter
+                else -> Alignment.TopEnd
+            }
+            Text(formatPlayerClock(now, ZoneId.systemDefault()), Modifier.align(alignment).displayCutoutPadding()
+                .padding(top = if (controlsVisible) 54.dp else 8.dp, start = 12.dp, end = 12.dp)
+                .background(Color.Black.copy(alpha = 0.55f)).padding(4.dp))
         }
     }
 }

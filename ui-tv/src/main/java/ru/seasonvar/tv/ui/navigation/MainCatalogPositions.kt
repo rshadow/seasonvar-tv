@@ -41,8 +41,7 @@ internal class MainCatalogPositions(
         section == Section.CATALOG -> browse
         section == Section.SEARCH -> search
         section == Section.SMART_CONTINUE -> smart
-        section.personalFeed != null -> personal.getValue(section.personalFeed)
-        else -> public.getValue(activeFeed)
+        else -> section.personalFeed?.let(personal::getValue) ?: public.getValue(activeFeed)
     }
 
     fun resetPrivate() {

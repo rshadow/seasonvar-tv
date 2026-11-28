@@ -10,6 +10,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.data.CatalogFilterOptions
 import ru.seasonvar.tv.data.CatalogFilters
@@ -61,6 +63,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     private var detailsJob: Job? = null
     private var commentsJob: Job? = null
     private var submittedQuery = ""
+    private var initialized = false
 
     init {
         viewModelScope.launch {
@@ -76,9 +79,42 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
             }
         }
         viewModelScope.launch {
+            services.networkSettings.configuration.drop(1).collect {
+                services.account.invalidateSharedReads()
+                services.smartContinue.invalidateIfChanged()
+                val visible = page ?: when (tab) {
+                    MobileTab.CATALOG -> MobilePage.Catalog
+                    MobileTab.SEARCH -> MobilePage.Search
+                    else -> null
+                }
+                (rows.keys + jobs.keys).toSet().forEach(::discard)
+                visible?.let { load(it) }
+                if (services.account.session.value.user != null) load(MobilePage.Continue)
+                if (services.appSettings.listPrefetchEnabled.value) preload(services.account.session.value.user != null)
+            }
+        }
+        viewModelScope.launch {
             services.searchHistory.load()
             services.searchHistory.queries.collect { recentQueries = it }
         }
+    }
+
+    fun initialize(signedIn: Boolean) {
+        if (initialized) return
+        initialized = true
+        val settings = services.appSettings
+        settings.startPage.value?.availableAtStart(signedIn, settings.hiddenSections.value, settings.menuOrder.value)
+            ?.mobilePage()?.let { initial ->
+                tab = if (initial is MobilePage.Personal) MobileTab.PERSONAL else MobileTab.HOME
+                openPage(initial)
+            }
+        if (settings.listPrefetchEnabled.value) preload(signedIn)
+    }
+
+    private fun preload(signedIn: Boolean) {
+        val settings = services.appSettings
+        Section.menuGroups(signedIn, settings.hiddenSections.value, settings.menuOrder.value).flatMap { it.second }
+            .mapNotNull { it.mobilePage() }.forEach { load(it) }
     }
 
     fun rows(page: MobilePage) = rows[page] ?: MobileRows()
@@ -256,7 +292,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                 val details = services.repository.details(entry)
                 val hint = entry.initialSelection
                 val local = EntrySelectionResolver.validResume(services.playbackProgress.read(entry.id), details)
-                val selected = EntrySelectionResolver.resolve(details, hint, local, services.preferredTranslations())
+                val selected = EntrySelectionResolver.resolve(details, hint, local, services.appSettings.preferredTranslations.value)
                 val position = hint.positionMillis
                 val voice = selected.translationId
                 val episode = selected.episodeId
@@ -298,9 +334,13 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
             details.entry.title, episodes.toList(), resume?.positionMillis, details.entry.season, details.serialId)
     }
 
-    fun refreshResume() {
+    fun refreshResume(seasonId: String?) {
         val current = series ?: return
-        if (current.details == null) return
+        val details = current.details ?: return
+        if (seasonId != null && seasonId != current.entry.id) {
+            details.seasons.firstOrNull { it.id == seasonId }?.let(::season)
+            return
+        }
         viewModelScope.launch {
             val saved = services.playbackProgress.latest(listOf(current.entry.id)) ?: return@launch
             val latest = series?.takeIf { it.entry.id == current.entry.id } ?: return@launch

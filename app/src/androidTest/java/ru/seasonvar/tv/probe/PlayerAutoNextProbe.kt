@@ -48,14 +48,14 @@ object PlayerAutoNextProbe {
             }
         }
         var activity: PlayerActivity? = null
-        val originalEnabled = app.interfaceSettings.autoNextEnabled.value
-        val originalSeasonEnabled = app.interfaceSettings.autoNextSeasonEnabled.value
-        val originalClockPosition = app.interfaceSettings.playerClockPosition.value
+        val originalEnabled = app.appSettings.autoNextEnabled.value
+        val originalSeasonEnabled = app.appSettings.autoNextSeasonEnabled.value
+        val originalClockPosition = app.appSettings.playerClockPosition.value
         val settings = targetContext.getSharedPreferences("interface", Context.MODE_PRIVATE)
         val originalClockValue = settings.getString("player_clock_position", null)
         val originalTheme = app.interfaceSettings.interfaceTheme.value
         val originalThemeValue = settings.getString("details_appearance", null)
-        val originalControls = app.interfaceSettings.showPlayerControls.value
+        val originalControls = app.appSettings.showPlayerControls.value
         val hadControlsSetting = settings.contains("show_player_controls")
         var expectedClock: PlayerClockPosition? = null
         val originalProxy = app.networkSettings.configuration.value.proxy
@@ -177,7 +177,7 @@ object PlayerAutoNextProbe {
             preferences.edit().remove("season-$id").commit()
             result.putBoolean("default_enabled", originalEnabled)
             result.putBoolean("default_season_enabled", originalSeasonEnabled)
-            main { app.interfaceSettings.setAutoNextEnabled(true); app.interfaceSettings.setAutoNextSeasonEnabled(false) }
+            main { app.appSettings.setAutoNextEnabled(true); app.appSettings.setAutoNextSeasonEnabled(false) }
             activity = startActivitySync(PlayerActivity.intent(targetContext, request).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
             stage("first_video"); playing(episodes[0].id);
             waitFor { main { player().currentPosition in 10_000..25_000 } }
@@ -190,12 +190,12 @@ object PlayerAutoNextProbe {
             fun control(id: Int) = checkNotNull(activity).findViewById<View>(id)
             main {
                 app.interfaceSettings.setInterfaceTheme(InterfaceTheme.GLASS)
-                app.interfaceSettings.setShowPlayerControls(true)
+                app.appSettings.setShowPlayerControls(true)
                 playerView(checkNotNull(activity).window.decorView)?.showController()
             }
             waitFor(5000) { main { controlIds.all { control(it).isShown } } }
             check(main { seekButtonIds.none { control(it)?.isShown == true } })
-            main { app.interfaceSettings.setShowPlayerControls(false) }
+            main { app.appSettings.setShowPlayerControls(false) }
             waitFor(5000) { main { control(timelineId).isShown && controlIds.none { control(it).isShown } } }
             stage("hidden_controls_keys")
             key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor(5000) { main { !player().isPlaying } }
@@ -222,12 +222,12 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { !control(timelineId).hasFocus() } }
             main {
                 app.interfaceSettings.setInterfaceTheme(originalTheme)
-                app.interfaceSettings.setShowPlayerControls(true)
+                app.appSettings.setShowPlayerControls(true)
             }
             result.putBoolean("hidden_controls_verified", true)
             stage("clock_positions")
             PlayerClockPosition.entries.forEach { position ->
-                main { app.interfaceSettings.setPlayerClockPosition(position) }
+                main { app.appSettings.setPlayerClockPosition(position) }
                 expectedClock = position
                 waitFor(5000) { clockMatches(position) }
                 capture("clock-" + position.storageId)
@@ -312,12 +312,12 @@ object PlayerAutoNextProbe {
             result.putBoolean("automatic_next", true)
             stage("manual_previous_and_disabled")
             key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); playing(episodes[0].id); Thread.sleep(2000); capture("10-previous")
-            main { app.interfaceSettings.setAutoNextEnabled(false) }
+            main { app.appSettings.setAutoNextEnabled(false) }
             endEpisode(); Thread.sleep(6000)
             check(!offer() && currentEpisode() == episodes[0].id)
             result.putBoolean("disabled_stays", true)
             stage("manual_next_and_last")
-            main { app.interfaceSettings.setAutoNextEnabled(true) }
+            main { app.appSettings.setAutoNextEnabled(true) }
             key(KeyEvent.KEYCODE_MEDIA_NEXT); playing(episodes[1].id); Thread.sleep(2000); capture("11-manual-next-a"); Thread.sleep(2000); capture("12-manual-next-b")
             endEpisode(); Thread.sleep(6000)
             check(currentEpisode() == episodes[1].id)
@@ -342,14 +342,14 @@ object PlayerAutoNextProbe {
                 seasonDetails.entry.title, seasonEpisodes, resumePositionMillis = 0, seasonNumber = seasonDetails.entry.season)
             val nextSeason = checkNotNull(runBlocking { app.nextSeasons.next(seasonRequest) })
             rememberProgress(seasonId); rememberProgress(nextSeason.seasonId)
-            main { app.interfaceSettings.setAutoNextEnabled(false); app.interfaceSettings.setAutoNextSeasonEnabled(false) }
+            main { app.appSettings.setAutoNextEnabled(false); app.appSettings.setAutoNextSeasonEnabled(false) }
             activity = startActivitySync(PlayerActivity.intent(targetContext, seasonRequest).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
             playing(last.id); endEpisode(); waitFor(5000) { offer() }
             check(main { activity?.intent?.getStringExtra("season") } == seasonId)
             result.putBoolean("season_disabled_stays", true)
             key(KeyEvent.KEYCODE_BACK); waitFor(5000) { main { activity?.isDestroyed == true } }
             stage("automatic_season")
-            main { app.interfaceSettings.setAutoNextSeasonEnabled(true) }
+            main { app.appSettings.setAutoNextSeasonEnabled(true) }
             activity = startActivitySync(PlayerActivity.intent(targetContext, seasonRequest).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
             playing(last.id)
             main { player().seekTo(60_000L.coerceAtMost(player().duration / 3)) }
@@ -403,11 +403,11 @@ object PlayerAutoNextProbe {
             }.commit()
             result.putBoolean("position_restored", originalProgress.all { (name, value) -> preferences.getString(name, null) == value })
             main {
-                app.interfaceSettings.setAutoNextEnabled(originalEnabled)
-                app.interfaceSettings.setAutoNextSeasonEnabled(originalSeasonEnabled)
-                app.interfaceSettings.setPlayerClockPosition(originalClockPosition)
+                app.appSettings.setAutoNextEnabled(originalEnabled)
+                app.appSettings.setAutoNextSeasonEnabled(originalSeasonEnabled)
+                app.appSettings.setPlayerClockPosition(originalClockPosition)
                 app.interfaceSettings.setInterfaceTheme(originalTheme)
-                app.interfaceSettings.setShowPlayerControls(originalControls)
+                app.appSettings.setShowPlayerControls(originalControls)
             }
             val saved = settings.edit().putBoolean("auto_next_episode", originalEnabled)
                 .putBoolean("auto_next_season", originalSeasonEnabled).apply {
@@ -417,7 +417,7 @@ object PlayerAutoNextProbe {
                     if (!hadControlsSetting) remove("show_player_controls")
                 }.commit()
             result.putBoolean("clock_setting_restored", saved && settings.getString("player_clock_position", null) == originalClockValue &&
-                app.interfaceSettings.playerClockPosition.value == originalClockPosition)
+                app.appSettings.playerClockPosition.value == originalClockPosition)
             result.putBoolean("settings_restored", saved && settings.getBoolean("auto_next_episode", !originalEnabled) == originalEnabled &&
                 settings.getBoolean("auto_next_season", !originalSeasonEnabled) == originalSeasonEnabled &&
                 settings.contains("show_player_controls") == hadControlsSetting &&

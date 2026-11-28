@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import ru.seasonvar.tv.ui.navigation.Section
 
-internal class MenuVisibilityPreferences(read: () -> Set<String>?, private val write: (Set<String>) -> Unit) {
+class MenuVisibilityPreferences(read: () -> Set<String>?, private val write: (Set<String>) -> Unit) {
     private val mutableHiddenSections = MutableStateFlow(
         read().orEmpty().let { stored -> Section.entries.filter { it.canHide && it.storageId in stored }.toSet() },
     )

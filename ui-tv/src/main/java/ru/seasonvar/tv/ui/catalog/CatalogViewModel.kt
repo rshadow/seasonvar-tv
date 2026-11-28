@@ -18,7 +18,6 @@ import ru.seasonvar.tv.data.CatalogRepository
 import java.time.LocalDate
 import ru.seasonvar.tv.ui.filters.*
 
-enum class LoadFailure { NETWORK, HTTP, MARKUP }
 
 data class CatalogUiState(
     val date: LocalDate = LocalDate.now(),

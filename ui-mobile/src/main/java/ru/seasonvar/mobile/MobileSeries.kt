@@ -15,7 +15,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, play: (String?) -> Unit) {
+internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, play: (String?) -> Unit, showActors: Boolean, showComments: Boolean) {
     var choice by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val detail = state.details
@@ -79,14 +79,29 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                     item { Text("Описание сезона", style = MaterialTheme.typography.titleLarge) }
                     items(detail.paragraphs) { Text(it) }
                 }
-                if (state.comments.isNotEmpty()) {
-                    item { Text("Комментарии", style = MaterialTheme.typography.titleLarge) }
-                    items(state.comments, key = { "comment-" + it.id }) { MobileComment(it) }
+                if (showActors && detail.actors.isNotEmpty()) {
+                    item { Text("Актёры", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(detail.actors) { actor ->
+                                Column(Modifier.width(96.dp)) {
+                                    Poster(actor.photoUrl, Modifier.fillMaxWidth().height(120.dp))
+                                    Text(actor.name)
+                                }
+                            }
+                        }
+                    }
                 }
-                if (state.commentsError != null) item { Failure(state.commentsError, model::loadComments) }
-                else if (state.commentPage != null) item(key = "comments-" + state.commentPage) {
-                    LaunchedEffect(state.commentPage) { model.loadComments() }
-                    Loading()
+                if (showComments) {
+                    if (state.comments.isNotEmpty()) {
+                        item { Text("Комментарии", style = MaterialTheme.typography.titleLarge) }
+                        items(state.comments, key = { "comment-" + it.id }) { MobileComment(it) }
+                    }
+                    if (state.commentsError != null) item { Failure(state.commentsError, model::loadComments) }
+                    else if (state.commentPage != null) item(key = "comments-" + state.commentPage) {
+                        LaunchedEffect(state.commentPage) { model.loadComments() }
+                        Loading()
+                    }
                 }
             }
         }

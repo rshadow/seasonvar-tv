@@ -18,7 +18,7 @@ import java.io.IOException
 
 data class TranslationChoicesState(val loading: Boolean = false, val options: List<String> = emptyList(), val failure: LoadFailure? = null)
 
-internal class TranslationSettingsViewModel(
+class TranslationSettingsViewModel(
     val preferred: StateFlow<List<String>>,
     private val save: (List<String>) -> Unit,
     private val load: suspend () -> List<String>,
@@ -67,7 +67,7 @@ internal class TranslationSettingsViewModel(
         return current.filterNot { it == value }.also(save)
     }
 
-    class Factory(private val repository: TranslationCatalogRepository, private val settings: InterfaceSettings) : ViewModelProvider.Factory {
+    class Factory(private val repository: TranslationCatalogRepository, private val settings: ru.seasonvar.tv.app.AppSettings) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(TranslationSettingsViewModel::class.java))
             @Suppress("UNCHECKED_CAST")

@@ -41,7 +41,7 @@ class HomePlaybackActivity : ComponentActivity() {
         val container = application as SeasonvarApplication
         setContent {
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
-            val fontSize by container.interfaceSettings.fontSize.collectAsStateWithLifecycle()
+            val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             SeasonvarTheme(interfaceTheme, fontSize) {
                 val d = SeasonvarTheme.dimensions
                 val retry = remember { FocusRequester() }

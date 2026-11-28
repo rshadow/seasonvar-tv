@@ -21,15 +21,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import ru.seasonvar.tv.app.AppearancePalette
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.ui.account.AccountViewModel
+import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
+import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
 class MobileActivity : ComponentActivity() {
     private val services get() = application as SeasonvarServices
@@ -40,8 +48,15 @@ class MobileActivity : ComponentActivity() {
         AccountViewModel.Factory(services.account, applicationContext)
     }
 
-    private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        model.refreshResume()
+    private val connections: ConnectionCheckViewModel by viewModels {
+        ConnectionCheckViewModel.Factory(services.networkSettings.configuration, services.pac, services::prepareNetwork)
+    }
+    private val translations: TranslationSettingsViewModel by viewModels {
+        TranslationSettingsViewModel.Factory(services.translationCatalog, services.appSettings)
+    }
+
+    private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        model.refreshResume(result.data?.getStringExtra("season"))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,9 +68,16 @@ class MobileActivity : ComponentActivity() {
         setContent {
             val user by services.account.session.collectAsStateWithLifecycle()
             val accountState by account.state.collectAsStateWithLifecycle()
-            MobileTheme {
-                MobileScreen(model, user, accountState, account) { episode ->
-                    model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) }
+            val font by services.appSettings.fontSize.collectAsStateWithLifecycle()
+            val density = LocalDensity.current
+            LaunchedEffect(accountState.busy) {
+                if (!accountState.busy) model.initialize(user.user != null)
+            }
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * font.scale)) {
+                MobileTheme(services) {
+                    MobileScreen(model, user, accountState, account, services,
+                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations) },
+                        play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
                 }
             }
         }
@@ -68,27 +90,41 @@ class MobileActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun MobileTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = Color(0xFF12151B), surface = Color(0xFF181D26),
-            surfaceContainer = Color(0xFF212834), surfaceVariant = Color(0xFF293241),
-            primary = Color(0xFFAFC6FF), onPrimary = Color(0xFF14274A),
-            secondaryContainer = Color(0xFF253959), onSecondaryContainer = Color(0xFFDDE8FF),
-            onSurface = Color(0xFFE8EDF6), onSurfaceVariant = Color(0xFFBDC9DB),
-        ),
-        content = content,
-    )
+internal fun MobileTheme(services: SeasonvarServices, content: @Composable () -> Unit) {
+    val appearance = remember(services) { services.appearance }
+    val initial = remember(services) { services.currentAppearance() }
+    val palette by appearance.collectAsStateWithLifecycle(initialValue = initial)
+    CompositionLocalProvider(LocalAppearance provides palette) {
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                background = Color(palette.background), surface = Color(palette.surface),
+                surfaceContainer = Color(palette.panel), surfaceVariant = Color(palette.inactiveSurface),
+                primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
+                secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
+                onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
+            ), content = content,
+        )
+    }
 }
+
+internal val LocalAppearance = androidx.compose.runtime.staticCompositionLocalOf<AppearancePalette> { error("Mobile theme is unavailable") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data.account.AccountSession,
-    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, play: (String?) -> Unit) {
+    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, services: SeasonvarServices, settingsScreen: @Composable () -> Unit, play: (String?) -> Unit) {
     val page = model.page
     val series = model.series
     val settings = model.settings
     val holder = rememberSaveableStateHolder()
+    val order by services.appSettings.menuOrder.collectAsStateWithLifecycle()
+    val hidden by services.appSettings.hiddenSections.collectAsStateWithLifecycle()
+    val groups = ru.seasonvar.tv.ui.navigation.Section.menuGroups(session.user != null, hidden, order)
+    val homeGroups = groups.filter { (group, _) -> group == ru.seasonvar.tv.ui.navigation.MenuGroup.CATALOG || group == ru.seasonvar.tv.ui.navigation.MenuGroup.SMART }
+    val personalPages = groups.flatMap { it.second }.filter { it.requiresAccount }.mapNotNull { it.mobilePage() }
+    val showActors by services.appSettings.showActors.collectAsStateWithLifecycle()
+    val showComments by services.appSettings.showComments.collectAsStateWithLifecycle()
+    val images by services.appSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
     val hasBack = settings || series != null || page != null
     BackHandler(hasBack || model.tab != MobileTab.HOME) { model.back() }
     Scaffold(
@@ -120,19 +156,19 @@ private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                settings -> MobileSettings()
+                settings -> settingsScreen()
                 series != null -> holder.SaveableStateProvider("series-" + series.entry.id) {
-                    MobileSeries(series, model, play)
+                    MobileSeries(series, model, play, showActors, showComments)
                 }
                 page != null -> holder.SaveableStateProvider("page-" + page.toString()) {
-                    MobileList(model, page)
+                    MobileList(model, page, prefetchImages = images)
                 }
                 else -> holder.SaveableStateProvider(model.tab.name) {
                     when (model.tab) {
-                        MobileTab.HOME -> MobileHome(model, session.user != null)
-                        MobileTab.CATALOG -> MobileCatalog(model)
-                        MobileTab.SEARCH -> MobileSearch(model)
-                        MobileTab.PERSONAL -> MobilePersonal(model, session, accountState, account)
+                        MobileTab.HOME -> MobileHome(model, homeGroups)
+                        MobileTab.CATALOG -> MobileCatalog(model, images)
+                        MobileTab.SEARCH -> MobileSearch(model, images)
+                        MobileTab.PERSONAL -> MobilePersonal(model, session, accountState, account, personalPages)
                     }
                 }
             }

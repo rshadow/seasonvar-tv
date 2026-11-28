@@ -65,3 +65,12 @@ internal data class MobileSeriesState(
 ) {
     val translation get() = details?.translations?.firstOrNull { it.id == translationId }
 }
+
+internal fun ru.seasonvar.tv.ui.navigation.Section.mobilePage(): MobilePage? = when {
+    publicFeed != null -> publicFeed?.let { MobilePage.Public(it) }
+    personalFeed != null -> personalFeed?.let { MobilePage.Personal(it) }
+    this == ru.seasonvar.tv.ui.navigation.Section.SMART_CONTINUE -> MobilePage.Continue
+    else -> null
+}
+
+internal fun ru.seasonvar.tv.ui.navigation.Section.mobileTitle(): String = mobilePage()?.title ?: storageId

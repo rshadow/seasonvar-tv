@@ -67,12 +67,12 @@ class ActorSeriesActivity : ComponentActivity() {
             container.prepareNetwork(container.networkSettings.configuration.value)
         })[ActorSeriesViewModel::class.java]
         details = ViewModelProvider(this, SeriesDetailsViewModel.Factory(container.repository, container.playbackProgress,
-            container.account, { container.interfaceSettings.preferredTranslations.value }, comments = container.comments))[SeriesDetailsViewModel::class.java]
+            container.account, { container.appSettings.preferredTranslations.value }, comments = container.comments))[SeriesDetailsViewModel::class.java]
         val actions = ViewModelProvider(this, MarkRemovalViewModel.Factory(container.account, container.accountMarks,
             onRemoved = {}))[MarkRemovalViewModel::class.java]
         setContent {
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
-            val fontSize by container.interfaceSettings.fontSize.collectAsStateWithLifecycle()
+            val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             SeasonvarTheme(interfaceTheme, fontSize) {
                 ActorSeriesScreen(name, url, container, model, details, actions,
                     onPlay = { playback.launch(PlayerActivity.intent(this, it)) }, onExit = ::finish)
@@ -101,9 +101,9 @@ private fun ActorSeriesScreen(name: String, url: String, container: SeasonvarApp
     val base by model.state.collectAsStateWithLifecycle()
     val session by container.account.session.collectAsStateWithLifecycle()
     val network by container.networkSettings.configuration.collectAsStateWithLifecycle()
-    val prefetch by container.interfaceSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
-    val showComments by container.interfaceSettings.showComments.collectAsStateWithLifecycle()
-    val showActors by container.interfaceSettings.showActors.collectAsStateWithLifecycle()
+    val prefetch by container.appSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
+    val showComments by container.appSettings.showComments.collectAsStateWithLifecycle()
+    val showActors by container.appSettings.showActors.collectAsStateWithLifecycle()
     val removal by actions.state.collectAsStateWithLifecycle()
     var previousAccount by remember { mutableLongStateOf(session.version) }
     var selectedKey by rememberSaveable(url) { mutableStateOf<String?>(null) }

@@ -58,7 +58,7 @@ internal fun ApplicationSettingsSection(startPage: Section, onStartPageChange: (
         focus.appearance, focus.menu, focus.comments, focus.fontSize, onBack, onCloseDialog, onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsChoice(R.string.font_size_title, R.string.font_size_description,
-        options = InterfaceFontSize.entries, selected = fontSize, label = InterfaceFontSize::label,
+        options = InterfaceFontSize.entries, selected = fontSize, label = { if (it == InterfaceFontSize.LARGE) R.string.font_size_large else R.string.font_size_normal },
         onChange = onFontSizeChange, focus = focus.fontSize, menu = focus.menu,
         previous = focus.appearance, next = focus.interfaceMode, onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
     Spacer(Modifier.height(d.spacingMedium))

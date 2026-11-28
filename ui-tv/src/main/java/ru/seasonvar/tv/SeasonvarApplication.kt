@@ -3,6 +3,11 @@ package ru.seasonvar.tv
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.flow.map
+import ru.seasonvar.tv.app.AppearancePalette
+import ru.seasonvar.tv.ui.settings.InterfaceTheme
+import ru.seasonvar.tv.ui.theme.resolveInterfaceTheme
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.data.playback.VideoRepository
 import ru.seasonvar.tv.data.playback.PlaybackProgress
@@ -16,6 +21,7 @@ import ru.seasonvar.tv.diagnostics.startupMeasure
 
 class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarServices {
     internal val applicationScope by lazy { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO) }
+    override val appSettings by lazy { ru.seasonvar.tv.app.AppSettings(this) }
     internal val interfaceSettings by lazy { ru.seasonvar.tv.ui.settings.InterfaceSettings(this) }
     override val networkSettings by lazy { NetworkSettings(this) }
     val sessions: ru.seasonvar.tv.data.account.SessionManager by lazy {
@@ -31,10 +37,10 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
         scope = sessions::cacheScope, currentScope = sessions::currentCacheScope) }
     val cardData by lazy { ru.seasonvar.tv.data.cache.CardDataCache(htmlCache) }
     internal val listResourcePermits = kotlinx.coroutines.sync.Semaphore(ru.seasonvar.tv.data.images.LIST_RESOURCE_CONCURRENCY)
-    val pac by lazy { ru.seasonvar.tv.data.network.pac.PacCoordinator(this, networkSettings, applicationScope) }
+    override val pac by lazy { ru.seasonvar.tv.data.network.pac.PacCoordinator(this, networkSettings, applicationScope) }
     override val siteClient by lazy { SiteClient(networkSettings, sessions, pac) }
     override val account by lazy { ru.seasonvar.tv.data.account.AccountRepository(sessions, siteClient, htmlCache, cardData) }
-    val translationCatalog by lazy { ru.seasonvar.tv.data.TranslationCatalogRepository(siteClient) }
+    override val translationCatalog by lazy { ru.seasonvar.tv.data.TranslationCatalogRepository(siteClient) }
     override val searchHistory by lazy { ru.seasonvar.tv.data.SearchHistory(ru.seasonvar.tv.data.PreferencesSearchHistoryStore(this)) }
     override val repository by lazy { CatalogRepository(File(cacheDir, "seasonvar-public"), siteClient,
         responseCache = htmlCache, cardCache = cardData,
@@ -45,9 +51,9 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
     val reviews by lazy { ru.seasonvar.tv.data.reviews.ReviewsRepository(htmlCache, siteClient) }
     internal val posterBackdrops by lazy { ru.seasonvar.tv.data.images.PosterBackdropCache() }
 
-    val nextSeasons by lazy { ru.seasonvar.tv.data.playback.NextSeasonResolver(
+    override val nextSeasons by lazy { ru.seasonvar.tv.data.playback.NextSeasonResolver(
         load = { repository.details(it, force = true) },
-        preferences = { interfaceSettings.preferredTranslations.value }) }
+        preferences = { appSettings.preferredTranslations.value }) }
 
     override val videos by lazy { VideoRepository { url, referer ->
         if (BuildConfig.DEBUG) android.util.Log.d("SeasonvarPlayback", "request=" +
@@ -63,15 +69,15 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
     override val smartContinue by lazy {
         lateinit var shared: ru.seasonvar.tv.data.smart.SharedSmartContinueSource
         val calculator = ru.seasonvar.tv.data.smart.SmartContinueRepository(account, repository,
-            { interfaceSettings.preferredTranslations.value }, { shared.foreground && continueForeground })
+            { appSettings.preferredTranslations.value }, { shared.foreground && continueForeground })
         shared = ru.seasonvar.tv.data.smart.SharedSmartContinueSource({
             val session = account.session.value
             ru.seasonvar.tv.data.smart.SmartContinueKey(session.user?.id, session.version,
                 account.marksRevision.value, account.historyRevision.value, account.readGeneration,
-                interfaceSettings.preferredTranslations.value.toList(), account.historyReset.value)
+                appSettings.preferredTranslations.value.toList(), account.historyReset.value)
         }, calculator, applicationScope,
             combine(account.session, account.marksRevision, account.historyRevision,
-                interfaceSettings.preferredTranslations) { _, _, _, _ -> Unit },
+                appSettings.preferredTranslations) { _, _, _, _ -> Unit },
             prepare = { prepareNetwork(networkSettings.configuration.value) })
         shared
     }
@@ -100,7 +106,7 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
         startupMark("application_created")
     }
 
-    suspend fun selectProxy(proxy: ru.seasonvar.tv.data.network.ProxyConfiguration) {
+    override suspend fun selectProxy(proxy: ru.seasonvar.tv.data.network.ProxyConfiguration) {
         if (proxy is ru.seasonvar.tv.data.network.ProxyConfiguration.Pac || proxy == ru.seasonvar.tv.data.network.ProxyConfiguration.AntiZapret)
             pac.activate(networkSettings.configuration.value.copy(proxy = proxy))
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { networkSettings.setProxy(proxy) }
@@ -111,11 +117,23 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { siteClient.prepareNetwork(configuration) }
     }
 
-    override val playbackSpeeds get() = interfaceSettings.playbackSpeeds
+    override val appearance get() = interfaceSettings.interfaceTheme.map(::appearancePalette)
 
-    override fun autoNextEnabled() = interfaceSettings.autoNextEnabled.value
+    override fun currentAppearance() = appearancePalette(interfaceSettings.interfaceTheme.value)
 
-    override fun preferredTranslations() = interfaceSettings.preferredTranslations.value
+    override fun availableAppearances() = interfaceSettings.themes.entries.map(::appearancePalette)
+
+    override fun setAppearance(id: String) {
+        val selected = interfaceSettings.themes.entries.firstOrNull { it.storageId == id } ?: return
+        interfaceSettings.setInterfaceTheme(selected)
+    }
+
+    private fun appearancePalette(theme: InterfaceTheme): AppearancePalette {
+        val spec = resolveInterfaceTheme(this, theme)
+        return AppearancePalette(theme.storageId, getString(theme.label), spec.pageBackground.toArgb(),
+            spec.surface.toArgb(), spec.inactiveSurface.toArgb(), spec.dialogBackground.toArgb(), spec.primary.toArgb(),
+            spec.onPrimary.toArgb(), spec.text.toArgb(), spec.secondaryText.toArgb())
+    }
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this).callFactory(siteClient)

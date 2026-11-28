@@ -1,6 +1,6 @@
 package ru.seasonvar.tv.ui.navigation
 
-internal data class MenuOrder(val keys: List<String> = emptyList()) {
+data class MenuOrder(val keys: List<String> = emptyList()) {
     fun groups(): List<Pair<MenuGroup, List<Section>>> {
         val ranks = keys.withIndex().associate { it.value to it.index }
         fun rank(key: String) = ranks[key] ?: Int.MAX_VALUE

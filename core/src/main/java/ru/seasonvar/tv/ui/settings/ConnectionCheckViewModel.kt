@@ -26,7 +26,7 @@ data class ConnectionCheckState(
     val failed get() = ConnectionTarget.entries.filter { results.getValue(it).status == ConnectionStatus.FAILED }
 }
 
-class ConnectionCheckViewModel internal constructor(
+class ConnectionCheckViewModel(
     private val configuration: StateFlow<NetworkConfiguration>,
     private val prepare: suspend (NetworkConfiguration) -> Unit = {},
     changes: StateFlow<Long>? = null,

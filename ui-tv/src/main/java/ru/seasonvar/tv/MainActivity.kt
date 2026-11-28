@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         updateModel = startupMeasure("model_update") { ViewModelProvider(this, ru.seasonvar.tv.ui.update.UpdateViewModel.Factory(
             container.updates, BuildConfig.VERSION_NAME))[ru.seasonvar.tv.ui.update.UpdateViewModel::class.java] }
         val translationSettingsModel = startupMeasure("model_translations") { ViewModelProvider(this, ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel.Factory(
-            container.translationCatalog, container.interfaceSettings))[ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel::class.java] }
+            container.translationCatalog, container.appSettings))[ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel::class.java] }
         val connectionCheckModel = startupMeasure("model_connection_checks") { ViewModelProvider(this, ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel.Factory(
             container.networkSettings.configuration, container.pac, container::prepareNetwork))[ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel::class.java] }
         val repository = startupMeasure("repository") { container.repository }
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
         }
         searchModel = startupMeasure("model_search") { ViewModelProvider(this, SearchViewModel.Factory(repository, container.searchHistory))[SearchViewModel::class.java] }
         detailsModel = startupMeasure("model_details") { ViewModelProvider(this, SeriesDetailsViewModel.Factory(repository, container.playbackProgress, container.account,
-            preferredTranslations = { container.interfaceSettings.preferredTranslations.value }, comments = container.comments))[SeriesDetailsViewModel::class.java] }
+            preferredTranslations = { container.appSettings.preferredTranslations.value }, comments = container.comments))[SeriesDetailsViewModel::class.java] }
         listRefresh = ViewModelProvider(this, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Factory(
             container.networkSettings.configuration.value, container::prepareNetwork, buildMap {
                 models.forEach { (feed, model) -> put(ru.seasonvar.tv.ui.navigation.Section.entries.first { it.publicFeed == feed },
@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
                     searchModel::cancelForNetworkChange, searchModel::networkChanged))
                 put(ru.seasonvar.tv.ui.navigation.Section.SMART_CONTINUE, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(
                     smartModel::cancelForNetworkChange, smartModel::refreshIfStarted, smartModel::preload))
-            }, preloadOnStart = container.interfaceSettings.listPrefetchEnabled.value))[ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator::class.java]
+            }, preloadOnStart = container.appSettings.listPrefetchEnabled.value))[ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator::class.java]
         val removalModel = ViewModelProvider(this, ru.seasonvar.tv.ui.account.MarkRemovalViewModel.Factory(
             container.account, container.accountMarks, onRemoved = {}))[ru.seasonvar.tv.ui.account.MarkRemovalViewModel::class.java]
         val probeStart = if (startupProbe) intent.getStringExtra("startup_probe_start")
@@ -174,27 +174,28 @@ class MainActivity : ComponentActivity() {
             val states = models.mapValues { (_, model) -> model.state.collectAsStateWithLifecycle().value }
             val network by container.networkSettings.configuration.collectAsStateWithLifecycle()
             val connectionCheck by connectionCheckModel.state.collectAsStateWithLifecycle()
-            val imagePrefetchEnabled by container.interfaceSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
-            val listPrefetchEnabled by container.interfaceSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
-            val showComments by container.interfaceSettings.showComments.collectAsStateWithLifecycle()
-            val showActors by container.interfaceSettings.showActors.collectAsStateWithLifecycle()
+            val imagePrefetchEnabled by container.appSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
+            val listPrefetchEnabled by container.appSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
+            val showComments by container.appSettings.showComments.collectAsStateWithLifecycle()
+            val showActors by container.appSettings.showActors.collectAsStateWithLifecycle()
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
-            val fontSize by container.interfaceSettings.fontSize.collectAsStateWithLifecycle()
+            val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             val catalogLayouts by container.interfaceSettings.catalogLayouts.collectAsStateWithLifecycle()
-            val startPage by container.interfaceSettings.startPage.collectAsStateWithLifecycle()
-            val hiddenSections by container.interfaceSettings.hiddenSections.collectAsStateWithLifecycle()
-            val menuOrder by container.interfaceSettings.menuOrder.collectAsStateWithLifecycle()
+            val configuredStartPage by container.appSettings.startPage.collectAsStateWithLifecycle()
+            val startPage = configuredStartPage ?: ru.seasonvar.tv.ui.navigation.Section.TODAY
+            val hiddenSections by container.appSettings.hiddenSections.collectAsStateWithLifecycle()
+            val menuOrder by container.appSettings.menuOrder.collectAsStateWithLifecycle()
             LaunchedEffect(accountState.busy, accountSession.version, hiddenSections) {
                 if (!accountState.busy) {
                     withFrameNanos { }
                     listRefresh.preloadMenuLists(accountState.busy, accountSession.user != null, hiddenSections)
                 }
             }
-            val autoNextEnabled by container.interfaceSettings.autoNextEnabled.collectAsStateWithLifecycle()
-            val autoNextSeasonEnabled by container.interfaceSettings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
-            val playbackSpeed by container.interfaceSettings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
-            val showPlayerControls by container.interfaceSettings.showPlayerControls.collectAsStateWithLifecycle()
-            val playerClockPosition by container.interfaceSettings.playerClockPosition.collectAsStateWithLifecycle()
+            val autoNextEnabled by container.appSettings.autoNextEnabled.collectAsStateWithLifecycle()
+            val autoNextSeasonEnabled by container.appSettings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
+            val playbackSpeed by container.appSettings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
+            val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
+            val playerClockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
             var previewEnabled by remember { mutableStateOf(true) }
             var startupPreview by remember { mutableStateOf<PersonalStartPreview?>(null) }
             val firstSection = remember { probeStart ?: startPage }
@@ -215,21 +216,21 @@ class MainActivity : ComponentActivity() {
             SeasonvarApp(
                 browseCatalog = browseModel,
                 updateModel = updateModel, translationSettingsModel = translationSettingsModel,
-                imagePrefetchEnabled = imagePrefetchEnabled, onImagePrefetchChange = container.interfaceSettings::setImagePrefetchEnabled,
-                listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.interfaceSettings::setListPrefetchEnabled,
-                showActors = showActors, onShowActorsChange = container.interfaceSettings::setShowActors,
-                showComments = showComments, onShowCommentsChange = container.interfaceSettings::setShowComments,
+                imagePrefetchEnabled = imagePrefetchEnabled, onImagePrefetchChange = container.appSettings::setImagePrefetchEnabled,
+                listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.appSettings::setListPrefetchEnabled,
+                showActors = showActors, onShowActorsChange = container.appSettings::setShowActors,
+                showComments = showComments, onShowCommentsChange = container.appSettings::setShowComments,
                 interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceSettings::setInterfaceTheme,
-                fontSize = fontSize, onFontSizeChange = container.interfaceSettings::setFontSize,
+                fontSize = fontSize, onFontSizeChange = container.appSettings::setFontSize,
                 catalogLayouts = catalogLayouts, onCatalogLayoutChange = container.interfaceSettings::setCatalogLayout,
-                startPage = probeStart ?: startPage, onStartPageChange = container.interfaceSettings::setStartPage,
-                hiddenSections = hiddenSections, onSectionVisibilityChange = container.interfaceSettings::setSectionVisible,
-                menuOrder = menuOrder, onMenuOrderChange = container.interfaceSettings::setMenuOrder,
-                autoNextEnabled = autoNextEnabled, onAutoNextChange = container.interfaceSettings::setAutoNextEnabled,
-                autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = container.interfaceSettings::setAutoNextSeasonEnabled,
-                playbackSpeed = playbackSpeed, onPlaybackSpeedChange = container.interfaceSettings.playbackSpeeds::setDefault,
-                showPlayerControls = showPlayerControls, onShowPlayerControlsChange = container.interfaceSettings::setShowPlayerControls,
-                playerClockPosition = playerClockPosition, onPlayerClockPositionChange = container.interfaceSettings::setPlayerClockPosition,
+                startPage = probeStart ?: startPage, onStartPageChange = container.appSettings::setStartPage,
+                hiddenSections = hiddenSections, onSectionVisibilityChange = container.appSettings::setSectionVisible,
+                menuOrder = menuOrder, onMenuOrderChange = container.appSettings::setMenuOrder,
+                autoNextEnabled = autoNextEnabled, onAutoNextChange = container.appSettings::setAutoNextEnabled,
+                autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = container.appSettings::setAutoNextSeasonEnabled,
+                playbackSpeed = playbackSpeed, onPlaybackSpeedChange = container.appSettings.playbackSpeeds::setDefault,
+                showPlayerControls = showPlayerControls, onShowPlayerControlsChange = container.appSettings::setShowPlayerControls,
+                playerClockPosition = playerClockPosition, onPlayerClockPositionChange = container.appSettings::setPlayerClockPosition,
                 detailsModel = detailsModel,
                 removalState = removalState, onRemovalActions = { entry, fromDetails -> removalModel.show(entry, fromDetails = fromDetails) },
                 onRemovalRefresh = removalModel::refreshStatus, onRemovalSetStatus = removalModel::selectStatus,

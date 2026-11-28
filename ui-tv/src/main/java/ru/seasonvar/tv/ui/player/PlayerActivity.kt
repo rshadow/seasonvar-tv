@@ -122,12 +122,12 @@ class PlayerActivity : ComponentActivity() {
             override fun handleOnBackPressed() { if (speedMenuOpen) closeSpeedMenu() else finish() }
         })
         lifecycleScope.launch {
-            container.interfaceSettings.autoNextEnabled.collect { enabled ->
+            container.appSettings.autoNextEnabled.collect { enabled ->
                 if (!enabled && request?.adjacent(1) != null) cancelAutoNext()
             }
         }
         lifecycleScope.launch {
-            container.interfaceSettings.autoNextSeasonEnabled.collect { enabled ->
+            container.appSettings.autoNextSeasonEnabled.collect { enabled ->
                 if (!enabled && seasonTransitionPending) {
                     cancelAutoNext()
                     if (playback?.playbackState == Player.STATE_ENDED) showCompletion()
@@ -135,11 +135,11 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            container.interfaceSettings.playbackSpeeds.defaultSpeed.collect { applySpeed() }
+            container.appSettings.playbackSpeeds.defaultSpeed.collect { applySpeed() }
         }
         setContent {
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
-            val fontSize by container.interfaceSettings.fontSize.collectAsStateWithLifecycle()
+            val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             val playerTheme = remember(interfaceTheme, LocalConfiguration.current) {
                 playerInterfaceTheme(this@PlayerActivity, interfaceTheme)
             }
@@ -148,8 +148,8 @@ class PlayerActivity : ComponentActivity() {
                 val d = SeasonvarTheme.dimensions
                 val markSync by container.accountMarks.state.collectAsStateWithLifecycle()
                 val accountSession by container.account.session.collectAsStateWithLifecycle()
-                val clockPosition by container.interfaceSettings.playerClockPosition.collectAsStateWithLifecycle()
-                val showPlayerControls by container.interfaceSettings.showPlayerControls.collectAsStateWithLifecycle()
+                val clockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
+                val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
                 val syncMessage = when {
                     accountSession.expired -> R.string.account_expired
                     markSync.owner != markOwner(accountSession.user) -> null
@@ -294,7 +294,7 @@ class PlayerActivity : ComponentActivity() {
                     }
                 }
                 if (speedMenuOpen) {
-                    val speeds = container.interfaceSettings.playbackSpeeds
+                    val speeds = container.appSettings.playbackSpeeds
                     val defaultSpeed by speeds.defaultSpeed.collectAsStateWithLifecycle()
                     SettingsChoiceDialog<PlaybackSpeed?>(R.string.playback_speed_title,
                         listOf(null) + PlaybackSpeed.entries, speeds.overrideFor(request?.serialId),
@@ -315,7 +315,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun applySpeed() {
-        currentSpeed = container.interfaceSettings.playbackSpeeds.effective(request?.serialId)
+        currentSpeed = container.appSettings.playbackSpeeds.effective(request?.serialId)
         playback?.playbackParameters = PlaybackParameters(currentSpeed.multiplier, 1f)
         trace("speed=" + currentSpeed.multiplier + " pitch=1.0")
     }
@@ -460,15 +460,15 @@ class PlayerActivity : ComponentActivity() {
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val current = request ?: return
         if (current.adjacent(1) == null) {
-            if (container.interfaceSettings.autoNextSeasonEnabled.value) startNextSeason(player, current)
+            if (container.appSettings.autoNextSeasonEnabled.value) startNextSeason(player, current)
             else showCompletion()
             return
         }
-        if (!container.interfaceSettings.autoNextEnabled.value || autoNextJob?.isActive == true) return
+        if (!container.appSettings.autoNextEnabled.value || autoNextJob?.isActive == true) return
         autoNextJob = lifecycleScope.launch {
             yield()
             if (playback === player && player.playbackState == Player.STATE_ENDED && failure == null &&
-                container.interfaceSettings.autoNextEnabled.value && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                container.appSettings.autoNextEnabled.value && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 switchEpisode(1)
             }
         }
@@ -484,7 +484,7 @@ class PlayerActivity : ComponentActivity() {
             try {
                 val next = container.nextSeasons.next(source)
                 ensureActive()
-                if (playback !== player || !container.interfaceSettings.autoNextSeasonEnabled.value ||
+                if (playback !== player || !container.appSettings.autoNextSeasonEnabled.value ||
                     !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 seasonTransitionPending = false
                 if (next == null) showCompletion()
@@ -607,7 +607,7 @@ class PlayerActivity : ComponentActivity() {
         if (seasonTransitionPending && failure == null) return true
         val player = playback
         if (player != null && failure == null) {
-            val showPlayerControls = container.interfaceSettings.showPlayerControls.value
+            val showPlayerControls = container.appSettings.showPlayerControls.value
             if (!navigatingControls && event.keyCode in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     navigatingControls = true
