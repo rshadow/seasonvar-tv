@@ -10,13 +10,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
@@ -65,11 +71,16 @@ class MobilePlayerActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        val insets = WindowCompat.getInsetsController(window, window.decorView)
+        insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets.hide(WindowInsetsCompat.Type.systemBars())
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             MobileTheme {
-                PlayerScreen(request ?: initial, player, speed, failure, ::finish,
-                    retry = { request?.let(::open) }, chooseSpeed = ::chooseSpeed, changeEpisode = ::adjacent)
+                Surface(color = Color.Black, contentColor = MaterialTheme.colorScheme.onSurface) {
+                    PlayerScreen(request ?: initial, player, speed, failure, ::finish,
+                        retry = { request?.let(::open) }, chooseSpeed = ::chooseSpeed, changeEpisode = ::adjacent)
+                }
             }
         }
         open(initial)
@@ -234,18 +245,43 @@ class MobilePlayerActivity : ComponentActivity() {
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: PlaybackSpeed, failure: Boolean,
     back: () -> Unit, retry: () -> Unit, chooseSpeed: (PlaybackSpeed) -> Unit, changeEpisode: (Int) -> Unit) {
     var speedOpen by remember { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Серия " + request.episodeLabel) },
-                navigationIcon = { TextButton(onClick = back) { Text("‹ Назад") } })
-        },
-        bottomBar = {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding(), horizontalArrangement = Arrangement.Center) {
+    var controlsVisible by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            failure -> Failure("Не удалось воспроизвести видео.", retry)
+            player == null -> Loading()
+            else -> AndroidView(
+                factory = { context -> PlayerView(context).apply {
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setShowNextButton(false)
+                    setShowPreviousButton(false)
+                    findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
+                    controlsVisible = isControllerFullyVisible
+                    setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
+                        controlsVisible = visibility == View.VISIBLE
+                    })
+                } },
+                update = { it.player = player },
+                onRelease = {
+                    it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?)
+                    it.player = null
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (controlsVisible || speedOpen || player == null || failure) {
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.65f))
+                    .displayCutoutPadding().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = back) { Text("‹ Назад") }
+                Text("Серия " + request.episodeLabel, Modifier.weight(1f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TextButton(onClick = { changeEpisode(-1) }, enabled = request.adjacent(-1) != null) { Text("Предыдущая") }
                 Box {
                     TextButton(onClick = { speedOpen = true }, enabled = player != null && !failure) {
@@ -259,24 +295,6 @@ private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: Pl
                     }
                 }
                 TextButton(onClick = { changeEpisode(1) }, enabled = request.adjacent(1) != null) { Text("Следующая") }
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            when {
-                failure -> Failure("Не удалось воспроизвести видео.", retry)
-                player == null -> Loading()
-                else -> AndroidView(
-                    factory = { context -> PlayerView(context).apply {
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        setShowNextButton(false)
-                        setShowPreviousButton(false)
-                        findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
-                    } },
-                    update = { it.player = player },
-                    onRelease = { it.player = null },
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
         }
     }
