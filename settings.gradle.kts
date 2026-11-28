@@ -15,5 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SeasonvarTV"
-include(":app", ":core", ":ui-tv")
+include(":app", ":core", ":ui-tv", ":ui-mobile")
 include(":baselineprofile")

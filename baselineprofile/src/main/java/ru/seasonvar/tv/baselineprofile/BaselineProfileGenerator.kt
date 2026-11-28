@@ -17,13 +17,14 @@ import org.junit.runner.RunWith
 class BaselineProfileGenerator {
     @get:Rule val profile = BaselineProfileRule()
     private val packageName = "ru.seasonvar.tv.baseline"
+    private val launcher = "ru.seasonvar.app.LauncherActivity"
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
     @Test fun startup() {
         check(Build.MODEL.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = true) {
             pressHome()
-            startActivityAndWait(Intent().setClassName(packageName, "ru.seasonvar.tv.MainActivity"))
+            startActivityAndWait(Intent().setClassName(packageName, launcher))
         }
     }
 
@@ -48,9 +49,8 @@ class BaselineProfileGenerator {
     @Test fun returnFromLauncher() {
         check(Build.MODEL.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {
-            val mainActivity = "ru.seasonvar.tv.MainActivity"
             pressHome()
-            startActivityAndWait(Intent().setClassName(packageName, mainActivity))
+            startActivityAndWait(Intent().setClassName(packageName, launcher))
             check(device.wait(Until.hasObject(By.focused(true).hasDescendant(By.text("Сегодня"))), 10_000))
             device.pressDPadDown()
             val selected = By.focused(true).hasDescendant(By.text("Обновления"))
@@ -59,7 +59,7 @@ class BaselineProfileGenerator {
             pressHome()
             val launcherFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
             device.executeShellCommand("am start -W -a ${Intent.ACTION_MAIN} " +
-                "-c ${Intent.CATEGORY_LEANBACK_LAUNCHER} -f $launcherFlags -n $packageName/$mainActivity")
+                "-c ${Intent.CATEGORY_LEANBACK_LAUNCHER} -f $launcherFlags -n $packageName/$launcher")
             check(device.wait(Until.hasObject(selected), 10_000)) { "Launcher return changed the selected section" }
         }
     }

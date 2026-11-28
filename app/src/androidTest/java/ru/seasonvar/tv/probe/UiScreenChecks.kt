@@ -78,7 +78,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         root(Section.SETTINGS); click(text(R.string.settings_title))
         val rows = listOf(R.string.start_page_title, R.string.menu_visibility_title, R.string.home_settings_title,
             R.string.preferred_translation_title, R.string.show_actors_title, R.string.comments_setting_title,
-            R.string.interface_theme_title, R.string.font_size_title,
+            R.string.interface_theme_title, R.string.font_size_title, R.string.interface_mode_title,
             R.string.auto_next_setting_title, R.string.auto_next_season_setting_title, R.string.player_clock_title,
             R.string.playback_speed_default_title, R.string.show_player_controls_title, R.string.image_prefetch_title, R.string.list_prefetch_title,
             R.string.connection_refresh, R.string.bypass_title, R.string.dns_setting_title, R.string.proxy_title)
@@ -312,7 +312,8 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         root(Section.SETTINGS); capture("settings-application")
         for ((name, id) in listOf("start" to R.string.start_page_title, "menu" to R.string.menu_visibility_title,
             "channels" to R.string.home_settings_title, "font_size" to R.string.font_size_title, "clock" to R.string.player_clock_title,
-            "speed" to R.string.playback_speed_default_title, "dns" to R.string.dns_setting_title)) {
+            "interface_mode" to R.string.interface_mode_title, "speed" to R.string.playback_speed_default_title,
+            "dns" to R.string.dns_setting_title)) {
             stage("settings_" + name)
             click(text(id))
             if (name in listOf("menu", "channels")) centered(text(R.string.menu_visibility_done))
@@ -355,6 +356,12 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 check(fontSize.value == ru.seasonvar.tv.ui.settings.InterfaceFontSize.NORMAL)
                 waitFor { control(text(R.string.font_size_title))?.isFocused == true }
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
+            }
+            if (name == "interface_mode") {
+                val modes = listOf(R.string.interface_mode_automatic, R.string.interface_mode_television,
+                    R.string.interface_mode_mobile)
+                modes.forEach { id -> check(find(uiAutomation.rootInActiveWindow, text(id)) != null) }
+                check(modes.count { optionFocused(text(it)) } == 1)
             }
             if (name == "speed") {
                 capture("settings-speed-open")

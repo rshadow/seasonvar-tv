@@ -2,12 +2,19 @@ package ru.seasonvar.tv.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import ru.seasonvar.tv.R
+import ru.seasonvar.tv.app.InterfaceMode
+import ru.seasonvar.tv.app.InterfaceModeSettings
 import ru.seasonvar.tv.data.network.DnsProvider
 import ru.seasonvar.tv.data.network.ProxyConfiguration
 import ru.seasonvar.tv.ui.navigation.MenuOrder
@@ -53,7 +60,19 @@ internal fun ApplicationSettingsSection(startPage: Section, onStartPageChange: (
     SettingsChoice(R.string.font_size_title, R.string.font_size_description,
         options = InterfaceFontSize.entries, selected = fontSize, label = InterfaceFontSize::label,
         onChange = onFontSizeChange, focus = focus.fontSize, menu = focus.menu,
-        previous = focus.appearance, next = focus.autoNext, onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
+        previous = focus.appearance, next = focus.interfaceMode, onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
+    Spacer(Modifier.height(d.spacingMedium))
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf(InterfaceModeSettings.read(context)) }
+    SettingsChoice(R.string.interface_mode_title, R.string.interface_mode_description,
+        options = InterfaceMode.entries, selected = mode, label = { value -> when (value) {
+            InterfaceMode.AUTOMATIC -> R.string.interface_mode_automatic
+            InterfaceMode.TELEVISION -> R.string.interface_mode_television
+            InterfaceMode.MOBILE -> R.string.interface_mode_mobile
+        } },
+        onChange = { mode = it; InterfaceModeSettings.change(context, it) },
+        focus = focus.interfaceMode, menu = focus.menu, previous = focus.fontSize, next = focus.autoNext,
+        onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
 }
 
 @Composable
@@ -66,7 +85,7 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
     val d = SeasonvarTheme.dimensions
     SettingsGroupTitle(R.string.player_settings_title)
     SettingsToggle(R.string.auto_next_setting_title, R.string.auto_next_setting_description, autoNextEnabled,
-        { onInteraction(); onAutoNextChange(it) }, focus.autoNext, focus.menu, focus.fontSize, focus.autoSeason)
+        { onInteraction(); onAutoNextChange(it) }, focus.autoNext, focus.menu, focus.interfaceMode, focus.autoSeason)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(R.string.auto_next_season_setting_title, R.string.auto_next_season_setting_description, autoNextSeasonEnabled,
         { onInteraction(); onAutoNextSeasonChange(it) }, focus.autoSeason, focus.menu, focus.autoNext, focus.clock)

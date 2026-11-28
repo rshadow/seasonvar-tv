@@ -103,6 +103,7 @@ internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester
     val comments = FocusRequester()
     val appearance = FocusRequester()
     val fontSize = FocusRequester()
+    val interfaceMode = FocusRequester()
     val autoNext = FocusRequester()
     val autoSeason = FocusRequester()
     val clock = FocusRequester()

@@ -1809,6 +1809,10 @@
       "-use-keycode-forwarding"
     ]
   },
+  "mobile_avd": {
+    "api": 34,
+    "tag": "google_apis"
+  },
   "workflow_lint": {
     "darwin-arm64": {
       "version": "1.7.12",

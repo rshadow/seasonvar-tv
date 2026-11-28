@@ -70,7 +70,11 @@ kotlin {
 
 dependencies {
     baselineProfile(project(":baselineprofile"))
+    implementation(project(":core"))
     implementation(project(":ui-tv"))
+    implementation(project(":ui-mobile"))
+    implementation(platform("androidx.compose:compose-bom:2026.06.01"))
+    implementation("androidx.compose.runtime:runtime")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     testImplementation("junit:junit:4.13.2")

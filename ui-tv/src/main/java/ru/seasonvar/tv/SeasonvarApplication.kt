@@ -3,6 +3,7 @@ package ru.seasonvar.tv
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.data.playback.VideoRepository
 import ru.seasonvar.tv.data.playback.PlaybackProgress
 import ru.seasonvar.tv.data.SiteClient
@@ -13,10 +14,10 @@ import kotlinx.coroutines.flow.combine
 import ru.seasonvar.tv.diagnostics.startupMark
 import ru.seasonvar.tv.diagnostics.startupMeasure
 
-class SeasonvarApplication : Application(), ImageLoaderFactory {
+class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarServices {
     internal val applicationScope by lazy { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO) }
     internal val interfaceSettings by lazy { ru.seasonvar.tv.ui.settings.InterfaceSettings(this) }
-    val networkSettings by lazy { NetworkSettings(this) }
+    override val networkSettings by lazy { NetworkSettings(this) }
     val sessions: ru.seasonvar.tv.data.account.SessionManager by lazy {
         ru.seasonvar.tv.data.account.SessionManager(ru.seasonvar.tv.data.account.DeviceSessionStore(this)) {
             val current = sessions.currentCacheScope()
@@ -31,16 +32,16 @@ class SeasonvarApplication : Application(), ImageLoaderFactory {
     val cardData by lazy { ru.seasonvar.tv.data.cache.CardDataCache(htmlCache) }
     internal val listResourcePermits = kotlinx.coroutines.sync.Semaphore(ru.seasonvar.tv.data.images.LIST_RESOURCE_CONCURRENCY)
     val pac by lazy { ru.seasonvar.tv.data.network.pac.PacCoordinator(this, networkSettings, applicationScope) }
-    val siteClient by lazy { SiteClient(networkSettings, sessions, pac) }
-    val account by lazy { ru.seasonvar.tv.data.account.AccountRepository(sessions, siteClient, htmlCache, cardData) }
+    override val siteClient by lazy { SiteClient(networkSettings, sessions, pac) }
+    override val account by lazy { ru.seasonvar.tv.data.account.AccountRepository(sessions, siteClient, htmlCache, cardData) }
     val translationCatalog by lazy { ru.seasonvar.tv.data.TranslationCatalogRepository(siteClient) }
-    val searchHistory by lazy { ru.seasonvar.tv.data.SearchHistory(ru.seasonvar.tv.data.PreferencesSearchHistoryStore(this)) }
-    val repository by lazy { CatalogRepository(File(cacheDir, "seasonvar-public"), siteClient,
+    override val searchHistory by lazy { ru.seasonvar.tv.data.SearchHistory(ru.seasonvar.tv.data.PreferencesSearchHistoryStore(this)) }
+    override val repository by lazy { CatalogRepository(File(cacheDir, "seasonvar-public"), siteClient,
         responseCache = htmlCache, cardCache = cardData,
         onLoad = if (BuildConfig.BUILD_TYPE == "profile") {
             { feed -> ru.seasonvar.tv.diagnostics.StartupDiagnostics.request(feed.name) }
         } else null) }
-    val comments by lazy { ru.seasonvar.tv.data.comments.CommentsRepository(htmlCache, siteClient) }
+    override val comments by lazy { ru.seasonvar.tv.data.comments.CommentsRepository(htmlCache, siteClient) }
     val reviews by lazy { ru.seasonvar.tv.data.reviews.ReviewsRepository(htmlCache, siteClient) }
     internal val posterBackdrops by lazy { ru.seasonvar.tv.data.images.PosterBackdropCache() }
 
@@ -48,7 +49,7 @@ class SeasonvarApplication : Application(), ImageLoaderFactory {
         load = { repository.details(it, force = true) },
         preferences = { interfaceSettings.preferredTranslations.value }) }
 
-    val videos by lazy { VideoRepository { url, referer ->
+    override val videos by lazy { VideoRepository { url, referer ->
         if (BuildConfig.DEBUG) android.util.Log.d("SeasonvarPlayback", "request=" +
             if (java.net.URI(url).path.startsWith("/serial-")) "page" else "playlist")
         siteClient.resource(url, referer)
@@ -56,10 +57,10 @@ class SeasonvarApplication : Application(), ImageLoaderFactory {
     val updateInstaller by lazy { ru.seasonvar.tv.data.update.UpdateInstaller(this) }
     val updates by lazy { ru.seasonvar.tv.data.update.UpdateRepository(
         ru.seasonvar.tv.data.update.GitHubUpdateSource(configure = pac::githubClient), File(cacheDir, "updates"), updateInstaller::verify) }
-    val playbackProgress by lazy { PlaybackProgress(this) }
+    override val playbackProgress by lazy { PlaybackProgress(this) }
     @Volatile internal var continueForeground = false
     val smartContinueCache by lazy { ru.seasonvar.tv.data.smart.PreferencesSmartContinueCache(this) }
-    val smartContinue by lazy {
+    override val smartContinue by lazy {
         lateinit var shared: ru.seasonvar.tv.data.smart.SharedSmartContinueSource
         val calculator = ru.seasonvar.tv.data.smart.SmartContinueRepository(account, repository,
             { interfaceSettings.preferredTranslations.value }, { shared.foreground && continueForeground })
@@ -80,9 +81,9 @@ class SeasonvarApplication : Application(), ImageLoaderFactory {
         ru.seasonvar.tv.ui.filters.ListFilterPreferences(
             { store.getString(it, null) }, { key, value -> store.edit().putString(key, value).apply() })
     }
-    val accountMarks by lazy { ru.seasonvar.tv.data.playback.AccountMarkWriter(applicationScope, account,
+    override val accountMarks by lazy { ru.seasonvar.tv.data.playback.AccountMarkWriter(applicationScope, account,
         ru.seasonvar.tv.data.playback.PreferencesMarkOutbox(this)) }
-    val playbackHistory by lazy { ru.seasonvar.tv.data.playback.PlaybackHistoryWriter(applicationScope, account) }
+    override val playbackHistory by lazy { ru.seasonvar.tv.data.playback.PlaybackHistoryWriter(applicationScope, account) }
     val homeChannels by lazy { ru.seasonvar.tv.data.home.HomeChannels(this, applicationScope) }
 
     override fun onCreate() {
@@ -105,10 +106,16 @@ class SeasonvarApplication : Application(), ImageLoaderFactory {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { networkSettings.setProxy(proxy) }
     }
 
-    suspend fun prepareNetwork(configuration: ru.seasonvar.tv.data.network.NetworkConfiguration) {
+    override suspend fun prepareNetwork(configuration: ru.seasonvar.tv.data.network.NetworkConfiguration) {
         pac.prepare(configuration)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { siteClient.prepareNetwork(configuration) }
     }
+
+    override val playbackSpeeds get() = interfaceSettings.playbackSpeeds
+
+    override fun autoNextEnabled() = interfaceSettings.autoNextEnabled.value
+
+    override fun preferredTranslations() = interfaceSettings.preferredTranslations.value
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this).callFactory(siteClient)
