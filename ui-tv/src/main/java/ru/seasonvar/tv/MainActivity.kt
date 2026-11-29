@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
                 onSearchSubmit = searchModel::submit,
                 onSearchRecall = searchModel::recall, onSearchClearHistory = searchModel::clearHistory,
                 onSearchRemember = searchModel::rememberCurrentQuery,
-                onSearchVisible = { visible -> if (visible) searchModel.activate() else searchModel.deactivate() },
+                onSearchSelected = searchModel::setSectionSelected,
                 onRefresh = { feed -> models.getValue(feed).refresh() },
                 onFeedVisible = { feed -> models.getValue(feed).activate() },
                 onListVisibilityChange = browsing::setVisible,

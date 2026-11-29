@@ -101,6 +101,11 @@ class MobileActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        model.search.rememberPendingQuery()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         model.resume()
