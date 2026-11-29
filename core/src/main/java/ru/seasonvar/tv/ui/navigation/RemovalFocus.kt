@@ -1,6 +1,6 @@
 package ru.seasonvar.tv.ui.navigation
 
-internal fun removalNeighbor(previous: List<String>, remaining: List<String>, selected: String): String? {
+fun removalNeighbor(previous: List<String>, remaining: List<String>, selected: String): String? {
     val available = remaining.toSet()
     if (selected in available) return selected
     val index = previous.indexOf(selected)

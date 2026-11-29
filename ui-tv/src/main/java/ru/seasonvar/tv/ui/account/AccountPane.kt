@@ -1,9 +1,6 @@
 package ru.seasonvar.tv.ui.account
 
 import ru.seasonvar.core.R as SharedR
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +20,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.account.AccountSession
@@ -110,21 +105,14 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
                 }
                 val fallback = painterResource(R.drawable.ic_person)
                 AsyncImage(
-                    model = ImageRequest.Builder(context).data(user.avatarUrl)
-                        .diskCachePolicy(CachePolicy.DISABLED)
-                        .memoryCacheKey("account-pane-avatar-${user.id}-${session.version}-${user.avatarUrl}").build(),
+                    model = accountAvatarRequest(context, user, session.version),
                     contentDescription = stringResource(SharedR.string.account_avatar), contentScale = ContentScale.Crop,
                     placeholder = fallback, error = fallback, fallback = fallback,
                     modifier = Modifier.size(d.accountAvatarSize).clip(RoundedCornerShape(d.cardCornerRadius))
                         .background(c.surfaceVariant))
             }
             Column(Modifier.padding(top = d.spacingLarge), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                val premiumText = when (val premium = user.premium) {
-                    is AccountPremium.Until -> stringResource(SharedR.string.account_premium_until,
-                        premium.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu", java.util.Locale.ROOT)))
-                    AccountPremium.Inactive -> stringResource(SharedR.string.account_premium_inactive)
-                    AccountPremium.Unknown -> stringResource(SharedR.string.account_premium_unknown)
-                }
+                val premiumText = accountPremiumText(context, user.premium)
                 Text(premiumText, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                 Text(if (user.premium is AccountPremium.Until) stringResource(SharedR.string.account_premium_hd_hint) else "",
                     style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant,
@@ -148,17 +136,11 @@ private fun RegistrationGuide(focus: FocusRequester, signInFocus: FocusRequester
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val steps = listOf(
-        SharedR.string.account_registration_step_form,
-        SharedR.string.account_registration_step_email,
-        SharedR.string.account_registration_step_sign_in,
-    )
-
     Column(modifier, verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
         Text(stringResource(SharedR.string.account_registration_title),
             style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
         Column(verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-            steps.forEachIndexed { index, step ->
+            accountRegistrationSteps.forEachIndexed { index, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                     Text("${index + 1}.", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                     Text(stringResource(step), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
@@ -168,14 +150,7 @@ private fun RegistrationGuide(focus: FocusRequester, signInFocus: FocusRequester
         ThemeButton(
             stringResource(SharedR.string.account_registration_open),
             onClick = {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REGISTRATION_URL))
-                        .addCategory(Intent.CATEGORY_BROWSABLE))
-                } catch (_: ActivityNotFoundException) {
-                    showShortMessage(context, R.string.account_registration_no_browser)
-                } catch (_: SecurityException) {
-                    showShortMessage(context, R.string.account_registration_no_browser)
-                }
+                if (!openAccountRegistration(context)) showShortMessage(context, SharedR.string.account_registration_no_browser)
             },
             modifier = Modifier.height(d.headerButtonSize).focusRequester(focus)
                 .focusProperties { left = signInFocus },

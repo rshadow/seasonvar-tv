@@ -161,18 +161,8 @@ internal class SeriesListEngine(
         }
         described.keys.toList().forEach { if (it !in desiredDescriptions) described.remove(it) }
         val pending = desiredDescriptions.filterKeys { it !in described }
-        val imagesByUrl = plan.images.groupBy { it.url }
-        val ordered = buildList {
-            for (slot in plan.slots) if (slot.index in plan.window.visible || slot.entry.key == selectedKey) {
-                pending[descriptionKey(slot.entry)]?.let(::add)
-            }
-            for (slot in plan.slots) {
-                pending[descriptionKey(slot.entry)]?.let(::add)
-                for (url in listOfNotNull(slot.entry.posterUrl, slot.entry.largePosterUrl))
-                    imagesByUrl[url]?.forEach { add(Resource.Image(it)) }
-            }
-        }
-        resources.update(ordered)
+        resources.update(orderedCardResources(plan.slots.map { IndexedValue(it.index, it.entry) },
+            plan.window.visible, selectedKey, plan.images, { pending[descriptionKey(it)] }, { Resource.Image(it) }))
     }
 
     private fun clearDescriptions() {

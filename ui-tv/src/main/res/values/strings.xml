@@ -34,7 +34,6 @@
     <string name="home_play_loading">Готовлю просмотр…</string>
     <string name="home_play_unavailable">Продолжение недоступно. Обновите ленту или откройте сериал в приложении.</string>
     <string name="home_play_error">Не удалось прочитать данные для продолжения просмотра.</string>
-    <string name="player_clock_accessibility">Текущее время %1$s</string>
     <string name="menu_catalog">Каталог</string>
     <string name="menu_personal">Мои списки</string>
     <string name="menu_system">Система</string>
@@ -140,7 +139,6 @@
     <string name="actor_series_error">Не удалось распознать список сериалов актёра</string>
     <string name="details_markup_error">Не удалось прочитать карточку сериала</string>
     <string name="details_reload">Обновить данные</string>
-    <string name="account_registration_no_browser">Откройте seasonvar.ru на телефоне или компьютере и перейдите к регистрации.</string>
     <string name="account_signed_in_hint">Вы вошли в Seasonvar. Личные разделы доступны в меню.</string>
     <string name="personal_start_requires_session">Дождитесь проверки сессии аккаунта</string>
     <string name="personal_updates_title">Есть обновления</string>
@@ -153,8 +151,6 @@
     <string name="history_title">История просмотров</string>
     <string name="personal_watched_title">Посмотрел</string>
     <string name="personal_empty_hint">В этой вкладке вашей учётной записи пока нет сериалов.</string>
-    <string name="account_progress_seasons">сезоны %1$d из %2$d</string>
-    <string name="account_progress_episodes">серии %1$d из %2$d</string>
     <string name="account_progress_error">Не удалось обновить прогресс аккаунта.</string>
     <string name="account_mark_progress">Прогресс: %1$s</string>
     <string name="resume_title">На чём остановились</string>
@@ -177,7 +173,6 @@
     <string name="smart_continue_hint">Продолжение по отметкам аккаунта</string>
     <string name="smart_continue_empty">Пока нечего продолжать</string>
     <string name="smart_continue_empty_hint">Здесь появятся сериалы из истории просмотра, у которых остались непросмотренные серии.</string>
-    <string name="device_diagnostics_settings_unavailable">Не удалось открыть экран Android. Проверьте разрешение на установку неизвестных приложений в настройках приставки.</string>
     <string name="reviews_button">Рецензии · %1$s</string>
     <string name="reviews_author_unknown">Автор не указан</string>
     <string name="reviews_loading">Загружаю рецензии…</string>
@@ -218,11 +213,4 @@
     <string name="interface_theme_neon">Неон</string>
     <string name="interface_theme_winter_lights">Зимние огни</string>
     <string name="show_player_controls_description">Управление с пульта доступно всегда. Если снять галочку, в панели останутся только шкала перемотки и кнопка скорости.</string>
-    <string name="playback_speed_half">0,5×</string>
-    <string name="playback_speed_three_quarters">0,75×</string>
-    <string name="playback_speed_normal">1×</string>
-    <string name="playback_speed_one_quarter">1,25×</string>
-    <string name="playback_speed_one_half">1,5×</string>
-    <string name="playback_speed_one_three_quarters">1,75×</string>
-    <string name="playback_speed_double">2×</string>
 </resources>

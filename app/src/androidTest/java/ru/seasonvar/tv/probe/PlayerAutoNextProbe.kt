@@ -105,7 +105,7 @@ object PlayerAutoNextProbe {
         fun clockMatches(position: PlayerClockPosition): Boolean {
             val root = uiAutomation.rootInActiveWindow ?: return false
             val clocks = mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
-            val prefix = targetContext.getString(R.string.player_clock_accessibility, "")
+            val prefix = targetContext.getString(SharedR.string.player_clock_accessibility, "")
             fun collect(node: android.view.accessibility.AccessibilityNodeInfo) {
                 if (node.contentDescription?.startsWith(prefix) == true) clocks += node
                 for (index in 0 until node.childCount) node.getChild(index)?.let(::collect)
@@ -114,7 +114,7 @@ object PlayerAutoNextProbe {
             if (position == PlayerClockPosition.OFF) return clocks.isEmpty()
             val clock = clocks.singleOrNull() ?: return false
             if (clock.isFocusable || clock.isFocused) return false
-            val current = targetContext.getString(R.string.player_clock_accessibility,
+            val current = targetContext.getString(SharedR.string.player_clock_accessibility,
                 formatPlayerClock(System.currentTimeMillis(), ZoneId.systemDefault()))
             if (clock.contentDescription?.toString() != current) return false
             val screen = Rect().also(root::getBoundsInScreen)

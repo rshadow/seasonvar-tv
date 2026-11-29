@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.details
 
+import ru.seasonvar.tv.ui.account.entryForMark
+
 import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -95,9 +97,7 @@ internal fun SeriesDetailsActions(state: DetailsUiState, entry: SeriesEntry, mod
             }
             if (canOpenActions) ThemeButton(stringResource(SharedR.string.series_actions_menu), {
                 onInteraction(); restoreActions = true
-                onActions(entry.copy(initialSelection = ru.seasonvar.tv.data.EntrySelection(
-                    episodeId = state.episode?.id, episodeLabel = state.episode?.label,
-                    translationId = state.translationId, translationLabel = state.translation?.label)))
+                state.entryForMark(source = entry)?.let(onActions)
             }, Modifier.then(actionScrolling(actionsMenu)).focusRequester(actionsMenu).focusProperties {
                 up = FocusRequester.Cancel; right = if (canOpenReviews) reviews else FocusRequester.Cancel
                 left = when { (details?.translations?.size ?: 0) > 1 -> translation; (details?.seasons?.size ?: 0) > 1 -> season; else -> play }

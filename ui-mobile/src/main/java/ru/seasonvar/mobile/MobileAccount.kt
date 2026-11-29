@@ -15,25 +15,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import ru.seasonvar.core.R
 import ru.seasonvar.tv.data.account.AccountPremium
 import ru.seasonvar.tv.data.account.AccountSession
 import ru.seasonvar.tv.ui.account.AccountUiState
 import ru.seasonvar.tv.ui.account.AccountViewModel
-import ru.seasonvar.tv.ui.account.REGISTRATION_URL
 import ru.seasonvar.tv.ui.account.canCheckSession
 import ru.seasonvar.tv.ui.account.errorMessage
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import ru.seasonvar.tv.ui.account.accountAvatarRequest
+import ru.seasonvar.tv.ui.account.accountPremiumText
+import ru.seasonvar.tv.ui.account.accountRegistrationSteps
+import ru.seasonvar.tv.ui.account.openAccountRegistration
 
 @Composable
 internal fun MobilePersonal(model: MobileBrowseModel, session: AccountSession, state: AccountUiState, account: AccountViewModel, pages: List<MobilePage>) {
@@ -84,15 +82,15 @@ private fun MobileLogin(state: AccountUiState, account: AccountViewModel, versio
 
 @Composable
 private fun MobileRegistration() {
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     var browserError by remember { mutableStateOf(false) }
     Text(stringResource(R.string.account_registration_title), style = MaterialTheme.typography.titleLarge)
-    listOf(R.string.account_registration_step_form, R.string.account_registration_step_email, R.string.account_registration_step_sign_in)
+    accountRegistrationSteps
         .forEachIndexed { index, step -> Text("${index + 1}. ${stringResource(step)}") }
-    TextButton(onClick = { browserError = runCatching { uri.openUri(REGISTRATION_URL) }.isFailure }) {
+    TextButton(onClick = { browserError = !openAccountRegistration(context) }) {
         Text(stringResource(R.string.account_registration_open))
     }
-    if (browserError) Text("Откройте seasonvar.ru в браузере и перейдите к регистрации.")
+    if (browserError) Text(stringResource(R.string.account_registration_no_browser))
 }
 
 @Composable
@@ -103,18 +101,13 @@ private fun MobileSignedIn(session: AccountSession, state: AccountUiState, accou
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val avatar = remember(context, user.id, user.avatarUrl, session.version) {
-                ImageRequest.Builder(context).data(user.avatarUrl).diskCachePolicy(CachePolicy.DISABLED)
-                    .memoryCacheKey("account-pane-avatar-${user.id}-${session.version}-${user.avatarUrl}").build()
+                accountAvatarRequest(context, user, session.version)
             }
             if (user.avatarUrl != null) AsyncImage(avatar, stringResource(R.string.account_avatar), contentScale = ContentScale.Crop,
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
             Text(user.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         }
-        Text(when (val premium = user.premium) {
-            is AccountPremium.Until -> stringResource(R.string.account_premium_until, premium.date.format(DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT)))
-            AccountPremium.Inactive -> stringResource(R.string.account_premium_inactive)
-            AccountPremium.Unknown -> stringResource(R.string.account_premium_unknown)
-        })
+        Text(accountPremiumText(context, user.premium))
         if (user.premium is AccountPremium.Until) Text(stringResource(R.string.account_premium_hd_hint))
         if (!state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
         for (page in pages) ListLink(page.title) { openPage(page) }

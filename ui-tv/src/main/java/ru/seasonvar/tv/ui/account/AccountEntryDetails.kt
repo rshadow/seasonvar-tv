@@ -10,18 +10,7 @@ import ru.seasonvar.tv.data.SeriesEntry
 
 @Composable
 internal fun accountProgressValue(source: SeriesEntry, compact: Boolean = false): String? {
-    val entry = currentCardEntry(source)
-    val seasons = entry.accountProgress?.seasons?.let {
-        stringResource(if (compact) SharedR.string.details_progress_season else R.string.account_progress_seasons, it.marked, it.total)
-    }
-    val episodes = entry.accountProgress?.episodes?.takeIf { it.seasonId == entry.id }?.counter?.let {
-        stringResource(if (compact) SharedR.string.details_progress_episode else R.string.account_progress_episodes, it.marked, it.total)
-    }
-    val parts = listOfNotNull(seasons, episodes)
-    if (entry.accountProgress != null) return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-    return entry.accountMark?.progress?.trim()
-        ?.replaceFirst(Regex("""^Отмечено\b\s*:?\s*""", RegexOption.IGNORE_CASE), "")
-        ?.trim()?.takeIf { it.isNotBlank() }
+    return accountProgressText(androidx.compose.ui.platform.LocalContext.current, currentCardEntry(source), compact)
 }
 
 @Composable

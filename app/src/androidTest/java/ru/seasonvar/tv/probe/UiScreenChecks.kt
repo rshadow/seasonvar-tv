@@ -366,7 +366,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             }
             if (name == "speed") {
                 capture("settings-speed-open")
-                check(optionFocused(text(R.string.playback_speed_normal)))
+                check(optionFocused(text(SharedR.string.playback_speed_normal)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
                 check(playbackSpeed.value == PlaybackSpeed.NORMAL)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
@@ -374,7 +374,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 check(control(text(SharedR.string.playback_speed_default_title))?.isFocused == true)
                 capture("settings-speed-selected")
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
-                check(optionFocused(text(R.string.playback_speed_one_quarter)))
+                check(optionFocused(text(SharedR.string.playback_speed_one_quarter)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
                 check(playbackSpeed.value == PlaybackSpeed.ONE_QUARTER)
             }

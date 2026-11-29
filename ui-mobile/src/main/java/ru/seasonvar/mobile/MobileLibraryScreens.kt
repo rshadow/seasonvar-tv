@@ -1,6 +1,5 @@
 package ru.seasonvar.mobile
 
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -10,7 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import ru.seasonvar.tv.ui.openBrowser
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,7 +95,9 @@ internal fun MobileReviews(model: ReviewsViewModel) {
 @Composable
 internal fun MobileAbout(services: SeasonvarServices, model: UpdateViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    val presentation = state.presentation(context)
+    val notesToShow = remember(state.notes) { state.notes.map { it.presentation(BuildConfig.VERSION_NAME) } }
     val url = stringResource(R.string.about_github_url)
     var linkError by remember { mutableStateOf(false) }
     val installer = services.updateInstaller
@@ -115,42 +117,26 @@ internal fun MobileAbout(services: SeasonvarServices, model: UpdateViewModel) {
         item { Text(stringResource(R.string.about_description)) }
         item { Text(stringResource(R.string.about_source)) }
         item { TextButton(onClick = {
-            linkError = try { uri.openUri(url); false }
-            catch (_: ActivityNotFoundException) { true }
-            catch (_: IllegalArgumentException) { true }
-            catch (_: SecurityException) { true }
+            linkError = !openBrowser(context, url)
         }) { Text(stringResource(R.string.about_github)) } }
         if (linkError) item { Text(url) }
         if (state.checking) item { Text(stringResource(R.string.update_checking)); Loading() }
-        state.release?.let { release -> item { Text(stringResource(R.string.update_latest, release.version)) } }
-        if (state.checked && state.failure == null) item {
-            Text(stringResource(when {
-                state.available -> R.string.update_available
-                state.release == null -> R.string.update_none
-                else -> R.string.update_current
-            }))
-        }
-        if (state.available && state.release?.asset == null) item { Text(stringResource(R.string.update_asset_missing)) }
+        presentation.releaseVersion?.let { version -> item { Text(stringResource(R.string.update_latest, version)) } }
+        presentation.releaseStatus?.let { label -> item { Text(stringResource(label)) } }
+        if (presentation.assetMissing) item { Text(stringResource(R.string.update_asset_missing)) }
         state.failure?.let { error -> item { Text(stringResource(updateFailureText(error)), color = MaterialTheme.colorScheme.error) } }
-        if (state.available && state.release?.asset != null) item {
+        presentation.installText?.let { text -> item {
             if (state.downloading) LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = model::install, enabled = !state.checking && !state.downloading && !state.installing) {
-                Text(when {
-                    state.downloading -> stringResource(R.string.update_downloading, state.percent)
-                    state.ready != null -> stringResource(R.string.update_install)
-                    else -> stringResource(R.string.update_download)
-                })
-            }
-        }
+            Button(onClick = model::install, enabled = presentation.canInstall) { Text(text) }
+        } }
         item { Text(stringResource(R.string.release_notes_title), style = MaterialTheme.typography.titleLarge) }
-        if (state.notesLoading && state.notes.isEmpty()) item { Loading() }
-        if (state.notesFailed) item {
-            Text(stringResource(if (state.notes.isEmpty()) R.string.release_notes_error else R.string.release_notes_cached))
-        } else if (!state.notesLoading && state.notes.isEmpty()) item { Text(stringResource(R.string.release_notes_empty)) }
-        items(state.notes, key = { it.version }) { notes ->
+        if (presentation.notesChecking) item { Loading() }
+        presentation.notesStatus?.let { label -> item { Text(stringResource(label)) } }
+        items(notesToShow, key = { it.version }) { notes ->
             Column(Modifier.fillMaxWidth()) {
                 Text(notes.version, style = MaterialTheme.typography.titleMedium)
-                if (notes.isInstalled(BuildConfig.VERSION_NAME)) Text(stringResource(R.string.release_notes_installed))
+                if (notes.installed) Text(stringResource(R.string.release_notes_installed))
+                Text(notes.date, style = MaterialTheme.typography.labelMedium)
                 Text(notes.body.ifBlank { stringResource(R.string.release_notes_missing) })
             }
         }

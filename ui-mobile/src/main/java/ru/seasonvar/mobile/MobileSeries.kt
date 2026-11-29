@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import ru.seasonvar.tv.ui.account.accountProgressText
 import androidx.compose.ui.res.stringResource
 import ru.seasonvar.core.R
 import androidx.compose.ui.unit.dp
@@ -26,6 +28,7 @@ internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, mode
     val entry = state.entry ?: return
     val detail = state.details
     val failure = state.failure
+    val progress = accountProgressText(LocalContext.current, entry, compact = true)
     val commentFeed = remember(entry.id) { ru.seasonvar.tv.ui.details.SeasonCommentFeed() }
     val comments by commentFeed.entriesFlow.collectAsStateWithLifecycle()
     val commentsFailed by commentFeed.failedFlow.collectAsStateWithLifecycle()
@@ -66,15 +69,7 @@ internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, mode
                     }
                 }
                 if (state.selectionFailure != null) item { Text("Озвучка или серия из списка недоступна. Выберите другую.") }
-                entry.accountProgress?.let { progress ->
-                    if (progress.seasons != null || progress.episodes != null) item {
-                        val values = listOfNotNull(
-                            progress.seasons?.let { stringResource(R.string.details_progress_season, it.marked, it.total) },
-                            progress.episodes?.let { stringResource(R.string.details_progress_episode, it.counter.marked, it.counter.total) },
-                        )
-                        Text(values.joinToString(" · "))
-                    }
-                }
+                progress?.let { item { Text(it) } }
                 item { TextButton(onClick = model::openReviews) { Text(stringResource(R.string.reviews_read)) } }
                 if (canPlay) {
                     val initial = if (expanded) episodes else {

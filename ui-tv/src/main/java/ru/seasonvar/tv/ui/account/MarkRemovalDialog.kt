@@ -33,10 +33,9 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit, onAsk: () -> Unit,
     onConfirm: () -> Unit, onInteraction: () -> Unit, onRefresh: () -> Unit = {},
     onSelectStatus: (AccountListStatus) -> Unit = {}, onMarkEpisode: () -> Unit = {}) {
-    val error = stringResource(if (state.stage != RemovalStage.CONFIRM) SharedR.string.mark_list_error else SharedR.string.mark_remove_error)
-    ShortMessageEffect(if (state.failure != null) error else null)
-    val entry = state.entry ?: return
-    if (!state.visible) return
+    val dialog = state.presentation(androidx.compose.ui.platform.LocalContext.current) ?: return
+    ShortMessageEffect(dialog.error?.let { stringResource(it) })
+    val entry = checkNotNull(state.entry)
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
     val first = remember { FocusRequester() }
@@ -49,9 +48,8 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
     var initialFocusPlaced by remember(entry.key) { mutableStateOf(false) }
     val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val confirm = state.stage != RemovalStage.ACTIONS
-    val episodeConfirmation = state.stage == RemovalStage.EPISODE_CONFIRM
-    val episode = state.episodeMark?.episode
-    val pending = state.loadingStatus || state.busy
+    val episodeAction = dialog.episodeAction
+    val pending = dialog.pending
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BackHandler(onBack = onDismiss)
         Column(Modifier.width(d.dialogWidth)
@@ -77,37 +75,26 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
             verticalArrangement = Arrangement.spacedBy(if (confirm) d.spacingMedium else d.spacingSmall)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-                Text(stringResource(when (state.stage) {
-                    RemovalStage.ACTIONS -> SharedR.string.mark_actions_title
-                    RemovalStage.CONFIRM -> SharedR.string.mark_remove_question
-                    RemovalStage.EPISODE_CONFIRM -> SharedR.string.mark_episode_replace_question
-                }),
+                Text(stringResource(dialog.heading),
                     modifier = Modifier.weight(1f), color = c.onBackground, style = MaterialTheme.typography.headlineSmall)
                 if (!confirm) ThemeButton(stringResource(SharedR.string.mark_list_refresh), onRefresh,
                     Modifier.focusRequester(refresh).focusProperties {
                         val target = lastChoice ?: choices[state.status?.ordinal ?: 0]
                         left = target; down = target; up = FocusRequester.Cancel; right = FocusRequester.Cancel
                     }, icon = R.drawable.ic_reload, loading = pending, actionEnabled = !pending,
-                    loadingLabel = stringResource(if (state.busy) SharedR.string.mark_list_saving else SharedR.string.mark_list_loading))
+                    loadingLabel = stringResource(dialog.loadingAction))
             }
-            Text(listOfNotNull(entry.title, entry.season?.let { stringResource(SharedR.string.season_number, it) }).joinToString(" · "),
-                color = c.onBackground, style = MaterialTheme.typography.titleMedium)
+            Text(dialog.season, color = c.onBackground, style = MaterialTheme.typography.titleMedium)
             if (confirm) {
-                val explanation = if (episodeConfirmation) {
-                    val previous = checkNotNull(state.episodeConflict)
-                    val label = previous.mark?.let { stringResource(SharedR.string.episode_number, it.episode) }
-                        ?: stringResource(listStatusLabel(checkNotNull(AccountListStatus.from(previous))))
-                    stringResource(SharedR.string.mark_episode_replace_explanation, label, checkNotNull(episode))
-                } else stringResource(SharedR.string.mark_remove_explanation)
-                Text(explanation, color = c.onSurfaceVariant,
+                Text(dialog.explanation.orEmpty(), color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                     ThemeButton(stringResource(SharedR.string.mark_remove_cancel), onDismiss,
                         Modifier.height(d.headerButtonSize).focusRequester(first).focusProperties { left = FocusRequester.Cancel; right = second })
-                    ThemeButton(stringResource(if (episodeConfirmation) SharedR.string.mark_episode_confirm else SharedR.string.mark_remove_action), onConfirm,
+                    ThemeButton(stringResource(dialog.confirmAction), onConfirm,
                         Modifier.height(d.headerButtonSize).focusRequester(second).focusProperties { left = first; right = FocusRequester.Cancel },
                         loading = state.busy, actionEnabled = !state.busy,
-                        loadingLabel = stringResource(if (episodeConfirmation) SharedR.string.mark_list_saving else SharedR.string.mark_removing))
+                        loadingLabel = stringResource(dialog.loadingAction))
                 }
             } else {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -118,11 +105,11 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
                                 .onFocusChanged { if (it.isFocused) { lastChoice = choices[index] } }
                                 .focusProperties {
                                     up = choices.getOrNull(index - 1) ?: refresh
-                                    down = choices.getOrNull(index + 1) ?: if (episode == null) delete else episodeFocus
+                                    down = choices.getOrNull(index + 1) ?: if (episodeAction == null) delete else episodeFocus
                                     left = FocusRequester.Cancel; right = refresh
                                 }, active = state.status == option, actionEnabled = !pending, checked = state.status == option)
                     }
-                    if (episode != null) ThemeButton(stringResource(SharedR.string.mark_episode_action, episode), onMarkEpisode,
+                    if (episodeAction != null) ThemeButton(episodeAction, onMarkEpisode,
                         Modifier.fillMaxWidth().height(d.headerButtonSize).focusRequester(episodeFocus)
                             .onFocusChanged { if (it.isFocused) lastChoice = episodeFocus }
                             .focusProperties {
@@ -132,9 +119,9 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
                         Modifier.fillMaxWidth().height(d.headerButtonSize).focusRequester(delete)
                             .onFocusChanged { if (it.isFocused) { lastChoice = delete } }
                             .focusProperties {
-                                up = if (episode == null) choices.last() else episodeFocus
+                                up = if (episodeAction == null) choices.last() else episodeFocus
                                 down = FocusRequester.Cancel; left = FocusRequester.Cancel; right = refresh
-                            }, actionEnabled = !pending && entry.accountListMark != null, reserveCheckSpace = true)
+                            }, actionEnabled = dialog.canRemove, reserveCheckSpace = true)
                 }
             }
         }

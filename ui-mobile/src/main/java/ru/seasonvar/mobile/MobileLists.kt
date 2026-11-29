@@ -29,19 +29,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.withContext
-import ru.seasonvar.tv.data.ParsedSeriesEntries
-import ru.seasonvar.tv.data.work.BackgroundCpu
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
-import ru.seasonvar.tv.ui.catalog.LoadFailure
-import ru.seasonvar.tv.ui.catalog.reconcileCatalogEntries
+import ru.seasonvar.tv.ui.catalog.CatalogRows
+import ru.seasonvar.tv.ui.catalog.window
+import ru.seasonvar.tv.data.images.CardResourcePrefetcher
 import ru.seasonvar.tv.data.SeriesEntry
-import ru.seasonvar.tv.data.seriesListWindow
-import ru.seasonvar.tv.data.images.PrefetchImage
-import ru.seasonvar.tv.data.images.WindowPrefetcher
-import ru.seasonvar.tv.data.images.imagePrefetchPlan
 import ru.seasonvar.tv.data.images.prefetchPageSize
 import ru.seasonvar.tv.ui.navigation.MenuGroup
 import ru.seasonvar.tv.ui.navigation.Section
@@ -84,30 +76,19 @@ internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit)
 internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: CatalogUiState,
     modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null) {
     val list = rememberLazyListState()
-    val window = state.parsingWindow ?: (state.entries as? ParsedSeriesEntries)?.window
+    val window = state.window
     val parsed = window?.state?.collectAsStateWithLifecycle()?.value
-    val incoming = parsed?.entries ?: state.entries
-    val waitingForTail = parsed?.hasMore == true || state.hasMore || parsed?.failed == true
-    val exclusions = parsed?.excludedSeasons.orEmpty()
-    var entries by remember(page) { mutableStateOf(incoming, referentialEqualityPolicy()) }
-    LaunchedEffect(incoming, waitingForTail, exclusions, state.loaded) {
-        if (!state.loaded && incoming.isEmpty()) entries = emptyList()
-        else entries = withContext(BackgroundCpu.dispatcher) {
-            reconcileCatalogEntries(entries, incoming, waitingForTail, exclusions)
-        }
-    }
-    LaunchedEffect(page, window, incoming.size, parsed?.hasMore, state.hasMore, state.moreFailure, parsed?.failed) {
-        if (waitingForTail && incoming.isNotEmpty() && state.moreFailure == null && parsed?.failed != true) {
-            snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }.distinctUntilChanged()
-                .filter { it >= incoming.lastIndex - 5 }.collect { index ->
-                    if (parsed?.hasMore == true) window.advance(index)
-                    else if (state.hasMore) model.more(page)
-                }
+    val rows = CatalogRows(state, parsed)
+    var entries by remember(page) { mutableStateOf(rows.entries, referentialEqualityPolicy()) }
+    LaunchedEffect(page, rows.updateKey) { entries = rows.reconcile(entries) }
+    LaunchedEffect(page, window, rows.entries.size, rows.parsing, state.hasMore, rows.error) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }.collect { index ->
+            rows.approachedEnd(index) { model.more(page) }
         }
     }
     if (prefetchImages) PrefetchCards(model, entries, list)
     LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp)) {
-        val failure = state.failure ?: state.moreFailure ?: LoadFailure.MARKUP.takeIf { parsed?.failed == true }
+        val failure = rows.error
         when {
             entries.isEmpty() && state.loading -> item { Loading() }
             entries.isEmpty() && failure != null -> item { Failure(failure.message()) { model.reload(page) } }
@@ -117,7 +98,7 @@ internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: Catal
             else -> {
                 seriesRows(entries, model, onMarks)
                 if (failure != null) item { Failure(failure.message()) { model.reload(page) } }
-                if (state.loading || state.loadingMore || parsed?.loading == true) item { Loading() }
+                if (state.loading || rows.loadingMore) item { Loading() }
             }
         }
     }
@@ -148,58 +129,28 @@ internal fun MobileFeed(model: MobileBrowseModel, page: MobilePage, images: Bool
     }
 }
 
-private sealed interface CardResource {
-    val key: String
-    data class Description(val entry: SeriesEntry) : CardResource {
-        override val key get() = "description:${entry.id}:${entry.url}"
-    }
-    data class Image(val image: PrefetchImage) : CardResource {
-        override val key get() = "image:${image.key}"
-    }
-}
-
 @Composable
 private fun PrefetchCards(model: MobileBrowseModel, entries: List<SeriesEntry>, list: LazyListState) {
     val density = LocalDensity.current
     val posterWidth = with(density) { 64.dp.roundToPx() }
     val posterHeight = with(density) { 94.dp.roundToPx() }
-    LaunchedEffect(model, entries, list, posterWidth, posterHeight) {
-        val queue = WindowPrefetcher<CardResource>(this, CardResource::key, load = { resource ->
-            when (resource) {
-                is CardResource.Description -> model.prepareDescription(resource.entry)
-                is CardResource.Image -> model.preparePoster(resource.image)
-            }
-        }, permits = model.listResourcePermits)
+    val currentEntries by rememberUpdatedState(entries)
+    LaunchedEffect(model, list, posterWidth, posterHeight) {
+        val prefetch = CardResourcePrefetcher(this, model::prepareDescription, model::preparePoster, model.listResourcePermits)
         try {
             snapshotFlow {
                 val layout = list.layoutInfo
-                val visible = layout.visibleItemsInfo.filter { it.index in entries.indices }
+                val current = currentEntries
+                val visible = layout.visibleItemsInfo.filter { it.index in current.indices }
                 val first = visible.firstOrNull()
                 val last = visible.lastOrNull()
-                if (first == null || last == null) null else {
-                    val pageSize = prefetchPageSize(1, layout.viewportEndOffset - layout.viewportStartOffset, first.size)
-                    seriesListWindow(entries.size, first.index, pageSize, first.index..last.index, prefetchEnabled = true)
-                }
-            }.collect { window ->
-                if (window == null) queue.clear()
-                else {
-                    val first = window.visible.first
-                    val images = imagePrefetchPlan(entries, first, window, posterWidth, posterHeight, selectedPosterVisible = false)
-                        .filter { it.url.isNotBlank() }
-                    val imagesByUrl = images.groupBy(PrefetchImage::url)
-                    queue.update(buildList {
-                        window.visible.forEach { add(CardResource.Description(entries[it])) }
-                        for (index in window.preparationOrder(first)) {
-                            val entry = entries[index]
-                            if (index !in window.visible) add(CardResource.Description(entry))
-                            listOfNotNull(entry.posterUrl, entry.largePosterUrl).forEach { url ->
-                                imagesByUrl[url]?.forEach { add(CardResource.Image(it)) }
-                            }
-                        }
-                    })
-                }
+                val range = if (first != null && last != null) first.index..last.index else IntRange.EMPTY
+                val pageSize = prefetchPageSize(1, layout.viewportEndOffset - layout.viewportStartOffset, first?.size ?: 0)
+                Triple(current, range, pageSize)
+            }.collect { (current, visible, pageSize) ->
+                prefetch.update(current, visible, pageSize, posterWidth, posterHeight)
             }
-        } finally { queue.clear() }
+        } finally { prefetch.clear() }
     }
 }
 

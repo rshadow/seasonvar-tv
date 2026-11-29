@@ -42,9 +42,7 @@ import ru.seasonvar.tv.BuildConfig
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ShortMessageEffect
 import ru.seasonvar.tv.SeasonvarApplication
-import ru.seasonvar.tv.data.playback.markOwner
 import ru.seasonvar.tv.data.playback.MarkEvent
-import ru.seasonvar.tv.data.playback.MarkSyncPhase
 import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.data.playback.PlaybackSession
 import ru.seasonvar.tv.data.playback.navigationResult
@@ -106,7 +104,6 @@ class PlayerActivity : ComponentActivity() {
             val failure = playbackState.failure
             val loading = playbackState.loading
             val completionVisible = playbackState.completionVisible
-            val seasonTransitionPending = playbackState.seasonTransitionPending
             val currentSpeed = playbackState.speed
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
@@ -120,13 +117,7 @@ class PlayerActivity : ComponentActivity() {
                 val accountSession by container.account.session.collectAsStateWithLifecycle()
                 val clockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
                 val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
-                val syncMessage = when {
-                    accountSession.expired -> SharedR.string.account_expired
-                    markSync.owner != markOwner(accountSession.user) -> null
-                    markSync.phase == MarkSyncPhase.RETRYING -> SharedR.string.player_progress_sync_retry
-                    markSync.phase == MarkSyncPhase.FAILED -> SharedR.string.player_progress_sync_error
-                    else -> null
-                }
+                val syncMessage = playerSyncMessage(accountSession, markSync)
                 ShortMessageEffect(syncMessage?.let { stringResource(it) })
                 val retry = remember { FocusRequester() }
                 val surface = remember { FocusRequester() }
@@ -171,8 +162,8 @@ class PlayerActivity : ComponentActivity() {
                             native.player = controlsPlayer
                             if (controlsPlayer != null) native.requestFocus()
                         }
-                        native.useController = failure == null && !completionVisible && !seasonTransitionPending
-                        native.isFocusable = failure == null && !completionVisible && !seasonTransitionPending
+                        native.useController = playbackState.controlsAvailable
+                        native.isFocusable = playbackState.controlsAvailable
                     }, modifier = Modifier.fillMaxSize())
                     Column(
                         Modifier.align(Alignment.TopStart).fillMaxWidth().padding(d.spacingLarge),
@@ -184,10 +175,7 @@ class PlayerActivity : ComponentActivity() {
                                 if (titleVisible) Spacer(Modifier.width(d.spacingMedium))
                             }
                             if (titleVisible) {
-                                val selected = checkNotNull(request)
-                                val title = selected.seasonNumber?.let { season ->
-                                    stringResource(SharedR.string.player_title_with_season, selected.title, season, selected.episodeLabel)
-                                } ?: stringResource(SharedR.string.player_title, selected.title, selected.episodeLabel)
+                                val title = checkNotNull(request).playerTitle(this@PlayerActivity)
                                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f).alignByBaseline().then(
                                         if (clockPosition == PlayerClockPosition.CENTER || clockPosition == PlayerClockPosition.RIGHT)
@@ -201,7 +189,7 @@ class PlayerActivity : ComponentActivity() {
                             if (clockPosition == PlayerClockPosition.CENTER) Spacer(Modifier.weight(1f))
                         }
                     }
-                    if (controlsVisible && failure == null && !completionVisible && !seasonTransitionPending) {
+                    if (controlsVisible && playbackState.controlsAvailable) {
                         ThemeButton(stringResource(playbackSpeedLabel(currentSpeed)), {
                             view?.controllerShowTimeoutMs = 0
                             speedMenuOpen = true
@@ -216,7 +204,7 @@ class PlayerActivity : ComponentActivity() {
                             }.focusProperties {
                                 left = FocusRequester.Cancel; right = FocusRequester.Cancel
                                 down = FocusRequester.Cancel
-                            }, enabled = !request?.serialId.isNullOrBlank() && playback != null,
+                            }, enabled = playbackState.canChooseSpeed,
                             showOutline = false)
                     }
                     if (completionVisible) {
@@ -238,11 +226,11 @@ class PlayerActivity : ComponentActivity() {
                         Text(stringResource(failure ?: SharedR.string.player_loading), color = MaterialTheme.colorScheme.onBackground,
                             style = MaterialTheme.typography.titleLarge)
                         if (failure != null) Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-                            if (request?.adjacent(-1) != null) ThemeButton(stringResource(SharedR.string.player_previous_episode),
+                            if (playbackState.canSwitchPrevious) ThemeButton(stringResource(SharedR.string.player_previous_episode),
                                 { switchEpisode(-1) }, Modifier.height(d.headerButtonSize))
                             ThemeButton(stringResource(SharedR.string.retry), { retryPlayback() },
                                 Modifier.focusRequester(retry).height(d.headerButtonSize))
-                            if (request?.adjacent(1) != null) ThemeButton(stringResource(SharedR.string.player_next_episode),
+                            if (playbackState.canSwitchNext) ThemeButton(stringResource(SharedR.string.player_next_episode),
                                 { switchEpisode(1) }, Modifier.height(d.headerButtonSize))
                         }
                     }
@@ -260,7 +248,7 @@ class PlayerActivity : ComponentActivity() {
                 LaunchedEffect(restoreSpeedFocus) {
                     if (restoreSpeedFocus) {
                         repeat(2) { withFrameNanos { } }
-                        if (controlsVisible && failure == null && !completionVisible && !seasonTransitionPending) {
+                        if (controlsVisible && playbackState.controlsAvailable) {
                             speedFocus.requestFocus()
                         }
                         restoreSpeedFocus = false
@@ -270,10 +258,9 @@ class PlayerActivity : ComponentActivity() {
                     val speeds = container.appSettings.playbackSpeeds
                     val defaultSpeed by speeds.defaultSpeed.collectAsStateWithLifecycle()
                     SettingsChoiceDialog<PlaybackSpeed?>(SharedR.string.playback_speed_title,
-                        listOf(null) + PlaybackSpeed.entries, speeds.overrideFor(request?.serialId),
+                        playbackSpeedOptions, speeds.overrideFor(request?.serialId),
                         label = { playbackSpeedLabel(it ?: defaultSpeed) },
-                        textLabel = { speed -> speed?.let { getString(playbackSpeedLabel(it)) }
-                            ?: getString(SharedR.string.playback_speed_inherit, getString(playbackSpeedLabel(defaultSpeed))) },
+                        textLabel = { playbackSpeedOptionText(this@PlayerActivity, it, defaultSpeed) },
                         onSelect = { speed ->
                             session.chooseSpeed(speed)
                             closeSpeedMenu()

@@ -24,6 +24,7 @@ import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
+import ru.seasonvar.tv.ui.player.playbackSpeedLabel
 import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
 import ru.seasonvar.tv.ui.settings.InterfaceFontSize
 import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
@@ -157,7 +158,7 @@ private fun PlaybackSettings(services: SeasonvarServices) {
         }
     }, change = settings::setPlayerClockPosition)
     SettingChoice(stringResource(R.string.playback_speed_default_title), speed, PlaybackSpeed.entries,
-        label = { it.storageId.replace('.', ',') + "×" }, change = settings.playbackSpeeds::setDefault,
+        label = { stringResource(playbackSpeedLabel(it)) }, change = settings.playbackSpeeds::setDefault,
         description = stringResource(R.string.playback_speed_default_description))
     SettingToggle(stringResource(R.string.show_player_controls_title), "При отключении останутся пауза, перемотка и скорость", controls, settings::setShowPlayerControls)
 }

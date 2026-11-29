@@ -37,7 +37,7 @@ object HomeChannelProbe {
         val progressKeys = listOf("season-2779", "updated-2779", "completed-2779")
         val savedProgress = progressKeys.associateWith { progress.all[it] }
         val savedEnabled = home.store.enabled.value
-        val field = SeasonvarApplication::class.java.getDeclaredField("sessions\$delegate").apply { isAccessible = true }
+        val field = ru.seasonvar.tv.app.SeasonvarServicesApplication::class.java.getDeclaredField("sessions\$delegate").apply { isAccessible = true }
         val originalSessions = field.get(app)
         val mutex = HomeChannels::class.java.getDeclaredField("mutex").apply { isAccessible = true }.get(home) as Mutex
         val directory = File(checkNotNull(targetContext.getExternalFilesDir("home-probe")), "run-" + System.currentTimeMillis())

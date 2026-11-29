@@ -40,7 +40,12 @@ data class PlaybackSessionState(
     val failure: Int? = null,
     val seasonTransitionPending: Boolean = false,
     val completionVisible: Boolean = false,
-)
+) {
+    val controlsAvailable get() = failure == null && !completionVisible && !seasonTransitionPending
+    val canChooseSpeed get() = controlsAvailable && player != null && !request?.serialId.isNullOrBlank()
+    val canSwitchPrevious get() = request?.adjacent(-1) != null
+    val canSwitchNext get() = request?.adjacent(1) != null
+}
 
 /** The same playback and persistence rules drive both Android surfaces. Call on the main thread. */
 @OptIn(UnstableApi::class)

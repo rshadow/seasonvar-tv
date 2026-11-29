@@ -29,23 +29,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import ru.seasonvar.tv.ui.player.*
 import ru.seasonvar.core.R
 import ru.seasonvar.tv.app.SeasonvarServices
-import ru.seasonvar.tv.data.playback.MarkSyncPhase
 import ru.seasonvar.tv.data.playback.PlaybackSession
 import ru.seasonvar.tv.data.playback.PlaybackSessionState
 import ru.seasonvar.tv.data.playback.navigationResult
 import ru.seasonvar.tv.data.playback.playbackRequestFrom
 import ru.seasonvar.tv.data.playback.toBundle
-import ru.seasonvar.tv.data.playback.markOwner
 import ru.seasonvar.tv.data.playback.MarkEvent
 import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
-import ru.seasonvar.tv.ui.player.PlayerClockPosition
-import ru.seasonvar.tv.ui.player.formatPlayerClock
-import java.time.ZoneId
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class MobilePlayerActivity : ComponentActivity() {
@@ -81,13 +79,7 @@ class MobilePlayerActivity : ComponentActivity() {
                     val defaultSpeed by speeds.defaultSpeed.collectAsStateWithLifecycle()
                     val markSync by services.accountMarks.state.collectAsStateWithLifecycle()
                     val accountSession by services.account.session.collectAsStateWithLifecycle()
-                    val syncMessage = when {
-                        accountSession.expired -> R.string.account_expired
-                        markSync.owner == null || markSync.owner != markOwner(accountSession.user) -> null
-                        markSync.phase == MarkSyncPhase.RETRYING -> R.string.player_progress_sync_retry
-                        markSync.phase == MarkSyncPhase.FAILED -> R.string.player_progress_sync_error
-                        else -> null
-                    }
+                    val syncMessage = playerSyncMessage(accountSession, markSync)
                     PlayerScreen(state.request ?: initial, state, defaultSpeed, controls, clock, playerViewId, syncMessage,
                         ::finish, session::retry, session::chooseSpeed, session::switchEpisode)
                 }
@@ -142,6 +134,7 @@ class MobilePlayerActivity : ComponentActivity() {
 private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, defaultSpeed: PlaybackSpeed,
     allControls: Boolean, clock: PlayerClockPosition, playerViewId: Int, syncMessage: Int?, back: () -> Unit,
     retry: () -> Unit, chooseSpeed: (PlaybackSpeed?) -> Unit, changeEpisode: (Int) -> Unit) {
+    val context = LocalContext.current
     val player = state.player
     val failure = state.failure
     var speedOpen by remember { mutableStateOf(false) }
@@ -163,7 +156,7 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                     })
                 } },
                 update = {
-                    it.useController = failure == null && !state.completionVisible && !state.seasonTransitionPending
+                    it.useController = state.controlsAvailable
                     it.player = player
                 },
                 onRelease = {
@@ -178,11 +171,11 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(failure ?: R.string.player_loading))
             if (failure != null) Row {
-                if (request.adjacent(-1) != null) TextButton(onClick = { changeEpisode(-1) }) {
+                if (state.canSwitchPrevious) TextButton(onClick = { changeEpisode(-1) }) {
                     Text(stringResource(R.string.player_previous_episode))
                 }
                 TextButton(onClick = retry) { Text(stringResource(R.string.retry)) }
-                if (request.adjacent(1) != null) TextButton(onClick = { changeEpisode(1) }) {
+                if (state.canSwitchNext) TextButton(onClick = { changeEpisode(1) }) {
                     Text(stringResource(R.string.player_next_episode))
                 }
             }
@@ -201,42 +194,36 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = back) { Text("‹ Назад") }
-                val title = request.seasonNumber?.let { season ->
-                    stringResource(R.string.player_title_with_season, request.title, season, request.episodeLabel)
-                } ?: stringResource(R.string.player_title, request.title, request.episodeLabel)
+                val title = request.playerTitle(context)
                 Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (allControls) TextButton(onClick = { changeEpisode(-1) }, enabled = request.adjacent(-1) != null) { Text("Предыдущая") }
+                if (allControls) TextButton(onClick = { changeEpisode(-1) }, enabled = state.canSwitchPrevious) { Text("Предыдущая") }
                 Box {
-                    TextButton(onClick = { speedOpen = true }, enabled = player != null && failure == null && !request.serialId.isNullOrBlank()) {
-                        Text(state.speed.storageId.replace('.', ',') + "×")
+                    TextButton(onClick = { speedOpen = true }, enabled = state.canChooseSpeed) {
+                        Text(stringResource(playbackSpeedLabel(state.speed)))
                     }
                     DropdownMenu(expanded = speedOpen, onDismissRequest = { speedOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.playback_speed_inherit, defaultSpeed.storageId.replace('.', ',') + "×")) },
-                            onClick = { chooseSpeed(null); speedOpen = false },
-                        )
-                        PlaybackSpeed.entries.forEach { option ->
-                            DropdownMenuItem(text = { Text(option.storageId.replace('.', ',') + "×") },
+                        playbackSpeedOptions.forEach { option ->
+                            DropdownMenuItem(text = { Text(playbackSpeedOptionText(context, option, defaultSpeed)) },
                                 onClick = { chooseSpeed(option); speedOpen = false })
                         }
                     }
                 }
-                if (allControls) TextButton(onClick = { changeEpisode(1) }, enabled = request.adjacent(1) != null) { Text("Следующая") }
+                if (allControls) TextButton(onClick = { changeEpisode(1) }, enabled = state.canSwitchNext) { Text("Следующая") }
             }
         }
         if (clock != PlayerClockPosition.OFF && failure == null) {
-            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(Unit) {
-                while (true) { delay(60_000 - now % 60_000); now = System.currentTimeMillis() }
-            }
+            val clockSource = remember(context) { observePlayerClock(context) }
+            val time by clockSource.collectAsStateWithLifecycle(initialValue = currentPlayerClock())
+            val clockDescription = stringResource(R.string.player_clock_accessibility, time)
             val alignment = when (clock) {
                 PlayerClockPosition.LEFT -> Alignment.TopStart
                 PlayerClockPosition.CENTER -> Alignment.TopCenter
                 else -> Alignment.TopEnd
             }
-            Text(formatPlayerClock(now, ZoneId.systemDefault()), Modifier.align(alignment).displayCutoutPadding()
+            Text(time, Modifier.align(alignment).displayCutoutPadding()
                 .padding(top = if (controlsVisible) 54.dp else 8.dp, start = 12.dp, end = 12.dp)
-                .background(Color.Black.copy(alpha = 0.55f)).padding(4.dp))
+                .background(Color.Black.copy(alpha = 0.55f)).padding(4.dp)
+                .semantics { contentDescription = clockDescription })
         }
     }
 }
