@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.account
 
+import ru.seasonvar.core.R as SharedR
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -25,7 +27,7 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 @Composable
 internal fun HistoryClearDialog(controller: HistoryClearController, onInteraction: () -> Unit = {}) {
     val state by controller.state.collectAsStateWithLifecycle()
-    ShortMessageEffect(if (state.failure != null) stringResource(R.string.history_clear_error) else null)
+    ShortMessageEffect(if (state.failure != null) stringResource(SharedR.string.history_clear_error) else null)
     if (!state.visible) return
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
@@ -44,15 +46,15 @@ internal fun HistoryClearDialog(controller: HistoryClearController, onInteractio
             .backNavigationKeys(dismiss, onInteraction)
             .background(c.background, RoundedCornerShape(d.cardCornerRadius)).padding(d.spacingLarge),
             verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-            Text(stringResource(R.string.history_clear_question), color = c.onBackground,
+            Text(stringResource(SharedR.string.history_clear_question), color = c.onBackground,
                 style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.history_clear_explanation), color = c.onSurfaceVariant,
+            Text(stringResource(SharedR.string.history_clear_explanation), color = c.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-                ThemeButton(stringResource(if (state.busy) R.string.history_clear_close else R.string.history_clear_cancel),
+                ThemeButton(stringResource(if (state.busy) SharedR.string.history_clear_close else SharedR.string.history_clear_cancel),
                     dismiss, Modifier.weight(1f).height(d.navigationButtonHeight).focusRequester(cancel)
                         .focusProperties { left = FocusRequester.Cancel; right = confirm; up = FocusRequester.Cancel; down = FocusRequester.Cancel })
-                ThemeButton(stringResource(if (state.busy) R.string.history_clearing else R.string.history_clear_action),
+                ThemeButton(stringResource(if (state.busy) SharedR.string.history_clearing else SharedR.string.history_clear_action),
                     controller::confirm, Modifier.weight(1f).height(d.navigationButtonHeight).focusRequester(confirm)
                         .focusProperties { left = cancel; right = FocusRequester.Cancel; up = FocusRequester.Cancel; down = FocusRequester.Cancel },
                     actionEnabled = !state.busy)

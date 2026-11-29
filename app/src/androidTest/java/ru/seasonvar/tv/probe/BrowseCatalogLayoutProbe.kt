@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
+
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -26,7 +28,7 @@ import java.io.File
 internal object BrowseCatalogLayoutProbe {
     fun run(probe: Instrumentation, theme: InterfaceTheme) = with(probe) {
         val result = Bundle()
-        val resetLabel = targetContext.getString(R.string.catalog_reset_filters)
+        val resetLabel = targetContext.getString(SharedR.string.catalog_reset_filters)
         var phase = "start"
         var activity: MarkMenuPreviewActivity? = null
         val store = ViewModelStore()

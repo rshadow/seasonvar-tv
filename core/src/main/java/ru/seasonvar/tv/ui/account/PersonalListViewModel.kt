@@ -17,7 +17,7 @@ import java.io.IOException
 import ru.seasonvar.tv.ui.filters.*
 import ru.seasonvar.tv.data.playback.markOwner
 
-class PersonalListViewModel internal constructor(
+class PersonalListViewModel(
     private val session: StateFlow<AccountSession>,
     private val load: suspend () -> AccountPage,
     private val loadNext: suspend (String) -> AccountPage = { throw MarkupChangedException() },

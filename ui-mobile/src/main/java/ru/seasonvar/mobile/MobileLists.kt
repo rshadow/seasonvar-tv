@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -30,7 +31,12 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import ru.seasonvar.tv.data.CatalogFilters
+import kotlinx.coroutines.withContext
+import ru.seasonvar.tv.data.ParsedSeriesEntries
+import ru.seasonvar.tv.data.work.BackgroundCpu
+import ru.seasonvar.tv.ui.catalog.CatalogUiState
+import ru.seasonvar.tv.ui.catalog.LoadFailure
+import ru.seasonvar.tv.ui.catalog.reconcileCatalogEntries
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.seriesListWindow
 import ru.seasonvar.tv.data.images.PrefetchImage
@@ -42,12 +48,13 @@ import ru.seasonvar.tv.ui.navigation.Section
 
 @Composable
 internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, List<Section>>>, onMarks: ((SeriesEntry) -> Unit)?) {
+    val continuing by model.rows(MobilePage.Continue).collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         groups.forEach { (group, sections) ->
             if (group == MenuGroup.SMART) {
                 item { ListLink("Продолжить", "Все →") { model.openPage(MobilePage.Continue) } }
-                val first = model.rows(MobilePage.Continue).entries.firstOrNull()
+                val first = continuing.entries.firstOrNull()
                 if (first != null) item {
                     Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).padding(bottom = 12.dp)) {
                         SeriesRow(currentEntry(model, first), onMarks = onMarks?.let { open -> { open(first) } }, onClick = null)
@@ -74,31 +81,70 @@ internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit)
 }
 
 @Composable
-internal fun MobileList(model: MobileBrowseModel, page: MobilePage, modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null) {
-    val state = model.rows(page)
+internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: CatalogUiState,
+    modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null) {
     val list = rememberLazyListState()
-    LaunchedEffect(page, state.entries.size, state.hasMore, state.error) {
-        if (state.hasMore && state.entries.isNotEmpty() && state.error == null) {
-            snapshotFlow { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= state.entries.lastIndex - 5 }
-                .distinctUntilChanged().filter { it }.collect { model.more(page) }
+    val window = state.parsingWindow ?: (state.entries as? ParsedSeriesEntries)?.window
+    val parsed = window?.state?.collectAsStateWithLifecycle()?.value
+    val incoming = parsed?.entries ?: state.entries
+    val waitingForTail = parsed?.hasMore == true || state.hasMore || parsed?.failed == true
+    val exclusions = parsed?.excludedSeasons.orEmpty()
+    var entries by remember(page) { mutableStateOf(incoming, referentialEqualityPolicy()) }
+    LaunchedEffect(incoming, waitingForTail, exclusions, state.loaded) {
+        if (!state.loaded && incoming.isEmpty()) entries = emptyList()
+        else entries = withContext(BackgroundCpu.dispatcher) {
+            reconcileCatalogEntries(entries, incoming, waitingForTail, exclusions)
         }
     }
-    if (prefetchImages) PrefetchCards(model, state.entries, list)
+    LaunchedEffect(page, window, incoming.size, parsed?.hasMore, state.hasMore, state.moreFailure, parsed?.failed) {
+        if (waitingForTail && incoming.isNotEmpty() && state.moreFailure == null && parsed?.failed != true) {
+            snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }.distinctUntilChanged()
+                .filter { it >= incoming.lastIndex - 5 }.collect { index ->
+                    if (parsed?.hasMore == true) window.advance(index)
+                    else if (state.hasMore) model.more(page)
+                }
+        }
+    }
+    if (prefetchImages) PrefetchCards(model, entries, list)
     LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp)) {
+        val failure = state.failure ?: state.moreFailure ?: LoadFailure.MARKUP.takeIf { parsed?.failed == true }
         when {
-            state.entries.isEmpty() && state.loading -> item { Loading() }
-            state.entries.isEmpty() && state.error != null -> item { Failure(state.error) { model.load(page, force = true) } }
-            state.entries.isEmpty() && state.loaded -> item {
+            entries.isEmpty() && state.loading -> item { Loading() }
+            entries.isEmpty() && failure != null -> item { Failure(failure.message()) { model.reload(page) } }
+            entries.isEmpty() && state.loaded -> item {
                 Text(if (page == MobilePage.Search) "Ничего не найдено" else "В списке пока нет сериалов", Modifier.padding(16.dp))
             }
             else -> {
-                seriesRows(state.entries, model, onMarks)
-                if (state.error != null) item {
-                    Failure(state.error) { if (state.hasMore) model.more(page) else model.load(page, force = true) }
-                }
-                if (state.loading) item { Loading() }
+                seriesRows(entries, model, onMarks)
+                if (failure != null) item { Failure(failure.message()) { model.reload(page) } }
+                if (state.loading || state.loadingMore || parsed?.loading == true) item { Loading() }
             }
         }
+    }
+}
+
+@Composable
+internal fun MobileFeed(model: MobileBrowseModel, page: MobilePage, images: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
+    val state by model.rows(page).collectAsStateWithLifecycle()
+    val filters = model.filters(page)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+            if (filters != null) {
+                val filterState by filters.state.collectAsStateWithLifecycle()
+                TextButton(onClick = filters::open) {
+                    Text(if (filterState.activeCount == 0) "Фильтры" else "Фильтры (${filterState.activeCount})")
+                }
+                MobileListFilters(filters, filterState)
+            }
+            if (page == MobilePage.Personal(ru.seasonvar.tv.data.account.PersonalFeed.HISTORY)) {
+                val clearing by model.historyClear.state.collectAsStateWithLifecycle()
+                TextButton(onClick = model.historyClear::ask, enabled = state.entries.isNotEmpty() && !state.loading && !clearing.busy) {
+                    Text(stringResource(R.string.history_clear_action))
+                }
+            }
+            TextButton(onClick = { model.reload(page) }, enabled = !state.loading) { Text("Обновить") }
+        }
+        MobileList(model, page, state, Modifier.weight(1f), images, onMarks)
     }
 }
 
@@ -199,75 +245,43 @@ internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, onClic
 
 @Composable
 internal fun Poster(url: String, modifier: Modifier) {
+    var previous by remember { mutableStateOf<Painter?>(null) }
     AsyncImage(model = url.takeIf { it.isNotBlank() }, contentDescription = null, contentScale = ContentScale.Crop,
+        placeholder = previous, error = previous, onSuccess = { previous = it.painter },
         modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun MobileCatalog(model: MobileBrowseModel, prefetchImages: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
-    var panel by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(CatalogFilters()) }
-    Column(Modifier.fillMaxSize()) {
-        TextButton(onClick = { draft = model.filters; model.loadFilterOptions(); panel = true },
-            modifier = Modifier.padding(start = 12.dp)) { Text("Фильтры и сортировка") }
-        key(model.catalogRevision) { MobileList(model, MobilePage.Catalog, Modifier.weight(1f), prefetchImages, onMarks) }
-    }
-    if (panel) ModalBottomSheet(onDismissRequest = { panel = false }) {
-        val fields = listOf("country" to "Страна", "genres" to "Жанр", "year" to "Год", "sort" to "Сортировка")
-        val options = model.filterOptions
-        Text("Фильтры каталога", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-        when {
-            options != null -> Column(Modifier.padding(horizontal = 20.dp)) {
-                for ((field, label) in fields) FilterChoice(label, draft[field], options.choices[field].orEmpty()) {
-                    draft = draft.with(field, it)
-                }
-            }
-            model.filtersLoading -> Loading()
-            model.filterError != null -> Failure(checkNotNull(model.filterError), model::loadFilterOptions)
-        }
-        Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { draft = CatalogFilters() }) { Text("Сбросить") }
-            Button(onClick = { model.applyFilters(draft); panel = false }, enabled = options != null) { Text("Применить") }
-        }
-    }
-}
-
-@Composable
-private fun FilterChoice(label: String, value: String, options: List<ru.seasonvar.tv.data.account.FilterOption>, change: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        val selected = options.firstOrNull { it.value == value }?.label ?: "Все"
-        ListLink(label, "$selected ▾") { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(text = { Text(option.label) }, onClick = { change(option.value); expanded = false })
-            }
-        }
-    }
 }
 
 @Composable
 internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
     val keyboard = LocalSoftwareKeyboardController.current
-    fun submit(query: String = model.query) { keyboard?.hide(); model.search(query) }
-    val rows = model.rows(MobilePage.Search)
+    val search = model.search
+    val state by search.state.collectAsStateWithLifecycle()
+    fun submit() { keyboard?.hide(); search.submit() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = model.query, onValueChange = model::editQuery,
+            OutlinedTextField(value = state.query, onValueChange = search::queryChanged,
                 label = { Text("Название сериала") }, singleLine = true,
                 modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit() }))
-            Button(onClick = { submit() }, enabled = model.query.isNotBlank()) { Text("Найти") }
+            Button(onClick = ::submit, enabled = state.query.isNotBlank()) { Text("Найти") }
         }
-        if (!rows.loaded && !rows.loading && rows.error == null) {
+        if (state.showHistory) {
             LazyColumn(contentPadding = PaddingValues(16.dp)) {
-                if (model.recentQueries.isNotEmpty()) item { Text("Недавние запросы", style = MaterialTheme.typography.titleMedium) }
-                items(model.recentQueries, key = { it }) { recent -> ListLink(recent) { submit(recent) } }
+                if (state.recentQueries.isNotEmpty()) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Недавние запросы", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = search::clearHistory, enabled = !state.historyClearing) { Text("Очистить") }
+                        }
+                    }
+                    items(state.recentQueries, key = { it }) { recent -> ListLink(recent) { search.recall(recent) } }
+                }
+                if (state.historyLoading) item { Loading() }
+                if (state.historyFailed) item { Text("Не удалось загрузить историю поиска.") }
             }
-        } else key(model.searchRevision) {
-            MobileList(model, MobilePage.Search, Modifier.weight(1f), prefetchImages, onMarks)
+        } else key(state.query) {
+            MobileList(model, MobilePage.Search, state.results, Modifier.weight(1f), prefetchImages, onMarks)
         }
     }
 }

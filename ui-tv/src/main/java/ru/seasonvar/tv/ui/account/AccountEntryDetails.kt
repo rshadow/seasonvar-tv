@@ -12,10 +12,10 @@ import ru.seasonvar.tv.data.SeriesEntry
 internal fun accountProgressValue(source: SeriesEntry, compact: Boolean = false): String? {
     val entry = currentCardEntry(source)
     val seasons = entry.accountProgress?.seasons?.let {
-        stringResource(if (compact) R.string.details_progress_season else R.string.account_progress_seasons, it.marked, it.total)
+        stringResource(if (compact) SharedR.string.details_progress_season else R.string.account_progress_seasons, it.marked, it.total)
     }
     val episodes = entry.accountProgress?.episodes?.takeIf { it.seasonId == entry.id }?.counter?.let {
-        stringResource(if (compact) R.string.details_progress_episode else R.string.account_progress_episodes, it.marked, it.total)
+        stringResource(if (compact) SharedR.string.details_progress_episode else R.string.account_progress_episodes, it.marked, it.total)
     }
     val parts = listOfNotNull(seasons, episodes)
     if (entry.accountProgress != null) return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")

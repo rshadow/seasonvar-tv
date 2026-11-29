@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
+
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
@@ -93,7 +95,7 @@ object PlayerAutoNextProbe {
             }
             return contains(uiAutomation.rootInActiveWindow)
         }
-        fun offer(): Boolean = visibleText(targetContext.getString(R.string.player_auto_next_none))
+        fun offer(): Boolean = visibleText(targetContext.getString(SharedR.string.player_auto_next_none))
         fun endEpisode(next: String? = null) {
             main { val media = player(); check(media.duration > 2000); media.seekTo(media.duration - 250); media.play() }
             if (next == null) waitFor { main { player().playbackState == Player.STATE_ENDED } }
@@ -215,9 +217,9 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_DPAD_DOWN)
             capture("speed-focused")
             key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor(5000) { visibleText(targetContext.getString(R.string.playback_speed_title)) }
+            waitFor(5000) { visibleText(targetContext.getString(SharedR.string.playback_speed_title)) }
             key(KeyEvent.KEYCODE_BACK)
-            waitFor(5000) { !visibleText(targetContext.getString(R.string.playback_speed_title)) }
+            waitFor(5000) { !visibleText(targetContext.getString(SharedR.string.playback_speed_title)) }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { control(timelineId).hasFocus() } }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { !control(timelineId).hasFocus() } }
             main {
@@ -321,7 +323,7 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_MEDIA_NEXT); playing(episodes[1].id); Thread.sleep(2000); capture("11-manual-next-a"); Thread.sleep(2000); capture("12-manual-next-b")
             endEpisode(); Thread.sleep(6000)
             check(currentEpisode() == episodes[1].id)
-            check(visibleText(targetContext.getString(R.string.player_auto_next_none)))
+            check(visibleText(targetContext.getString(SharedR.string.player_auto_next_none)))
             capture("13-last-episode")
             result.putBoolean("last_stays", true)
             stage("return")
@@ -361,7 +363,7 @@ object PlayerAutoNextProbe {
             Thread.sleep(2500); capture("14-next-season-a"); Thread.sleep(2500); capture("15-next-season-b")
             result.putBoolean("automatic_season", true)
             key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor(5000) { main { !player().isPlaying } }
-            val seasonTitle = targetContext.getString(R.string.player_title_with_season,
+            val seasonTitle = targetContext.getString(SharedR.string.player_title_with_season,
                 nextSeason.title, checkNotNull(nextSeason.seasonNumber), nextSeason.episodeLabel)
             check(visibleText(seasonTitle))
             check(main { activity?.intent?.getIntExtra("season_number", -1) } == nextSeason.seasonNumber)

@@ -9,7 +9,7 @@
     <uses-feature android:name="android.software.webview" android:required="false" />
 
     <application
-        android:name="ru.seasonvar.tv.SeasonvarApplication"
+        android:name="ru.seasonvar.app.SeasonvarApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

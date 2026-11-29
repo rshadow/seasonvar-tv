@@ -90,7 +90,7 @@ internal class UiScreensFixtures : AutoCloseable {
 }
 
 internal class UiProbeFilters : ListFiltersController {
-    private val fields = listOf(ListFilterField("genre", R.string.filter_genre,
+    private val fields = listOf(ListFilterField("genre", SharedR.string.filter_genre,
         listOf(FilterOption("all", "Все жанры"), FilterOption("comedy", "Комедия"))))
     override val state = MutableStateFlow(ListFiltersState(fields = fields, values = mapOf("genre" to "all"), draft = mapOf("genre" to "all")))
     override fun open() { state.value = state.value.copy(open = true) }

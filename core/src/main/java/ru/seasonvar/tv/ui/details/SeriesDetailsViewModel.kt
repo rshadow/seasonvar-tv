@@ -46,11 +46,11 @@ class SeriesDetailsViewModel(
     private val preferredTranslations: () -> List<String> = { emptyList() },
     private val currentEntry: (SeriesEntry) -> SeriesEntry = { it },
     private val hasConfirmedMark: (String) -> Boolean = { false },
-    internal val loadComments: (suspend (SeriesEntry, Int) -> ru.seasonvar.tv.data.comments.CommentsPage)? = null,
-    internal val refreshComments: (suspend (SeriesEntry, Int) -> ru.seasonvar.tv.data.comments.CommentsPage)? = null,
-    internal val commentAccount: kotlinx.coroutines.flow.StateFlow<ru.seasonvar.tv.data.account.AccountSession> =
+    val loadComments: (suspend (SeriesEntry, Int) -> ru.seasonvar.tv.data.comments.CommentsPage)? = null,
+    val refreshComments: (suspend (SeriesEntry, Int) -> ru.seasonvar.tv.data.comments.CommentsPage)? = null,
+    val commentAccount: kotlinx.coroutines.flow.StateFlow<ru.seasonvar.tv.data.account.AccountSession> =
         MutableStateFlow(ru.seasonvar.tv.data.account.AccountSession()),
-    internal val publishComment: (suspend (SeriesEntry, Long, String?, String) -> Unit)? = null,
+    val publishComment: (suspend (SeriesEntry, Long, String?, String) -> Unit)? = null,
     private val load: suspend (SeriesEntry) -> SeriesDetails,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DetailsUiState())
@@ -156,6 +156,13 @@ class SeriesDetailsViewModel(
         }
     }
 
+    fun applyCardMark(change: ru.seasonvar.tv.data.cache.CardMarkChange) {
+        val current = state.value
+        val entry = current.entry?.takeIf { it.id == change.entry.id } ?: return
+        val updated = change.apply(entry, current.details)
+        mutableState.value = current.copy(entry = updated, details = current.details?.copy(entry = updated))
+    }
+
     fun markChanged(target: ru.seasonvar.tv.data.account.AccountListMark) {
         val current = state.value
         if (current.entry?.id != target.seasonId || current.details == null) return
@@ -254,13 +261,15 @@ class SeriesDetailsViewModel(
     class Factory(private val repository: CatalogRepository, private val progress: PlaybackProgress,
         private val account: ru.seasonvar.tv.data.account.AccountRepository? = null,
         private val preferredTranslations: () -> List<String> = { emptyList() },
-        private val comments: ru.seasonvar.tv.data.comments.CommentsRepository? = null) : ViewModelProvider.Factory {
+        private val comments: ru.seasonvar.tv.data.comments.CommentsRepository? = null,
+        private val prepare: suspend () -> Unit = {}) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(SeriesDetailsViewModel::class.java))
             suspend fun loadDetails(entry: SeriesEntry, force: Boolean): SeriesDetails =
                 try {
+                    prepare()
                     val details = repository.details(entry, force)
-                    if (ru.seasonvar.tv.BuildConfig.DEBUG && (entry.initialSelection.hasEpisode || entry.initialSelection.hasTranslation)) {
+                    if (ru.seasonvar.core.BuildConfig.DEBUG && (entry.initialSelection.hasEpisode || entry.initialSelection.hasTranslation)) {
                         val selected = EntrySelectionResolver.resolve(details, entry.initialSelection, null)
                         android.util.Log.d("SeasonvarDetails", "selectionContext episodeKnown=" + entry.initialSelection.hasEpisode +
                             " voiceKnown=" + entry.initialSelection.hasTranslation + " voiceSelected=" + (selected.translationId != null) +
@@ -269,7 +278,7 @@ class SeriesDetailsViewModel(
                     }
                     details
                 } catch (e: Exception) {
-                    if (e !is CancellationException && ru.seasonvar.tv.BuildConfig.DEBUG) {
+                    if (e !is CancellationException && ru.seasonvar.core.BuildConfig.DEBUG) {
                         android.util.Log.w("SeasonvarDetails", "season=" + entry.id + " " + failureSummary(e))
                     }
                     throw e
@@ -281,7 +290,7 @@ class SeriesDetailsViewModel(
                 loadAccountMark = { entry -> account?.listMark(ru.seasonvar.tv.data.account.AccountListMark(entry.id, entry.url)) },
                 loadAccountProgress = { details -> account?.progressSnapshot()?.let { snapshot ->
                     val parsed = ru.seasonvar.tv.data.account.AccountProgressParser.forDetails(details, snapshot)
-                    if (ru.seasonvar.tv.BuildConfig.DEBUG) {
+                    if (ru.seasonvar.core.BuildConfig.DEBUG) {
                         val direct = snapshot.episodeCounters[details.entry.id]
                         val standard = EntrySelectionResolver.standard(details)
                         val sourceEpisode = details.entry.initialSelection.episodeId?.substringBefore('_')?.toIntOrNull()

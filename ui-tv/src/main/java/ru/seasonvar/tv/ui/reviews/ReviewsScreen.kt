@@ -89,9 +89,9 @@ internal fun ReviewsScreen(title: String, state: ReviewsUiState, onRefresh: (Str
             verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                Text(stringResource(R.string.reviews_title, title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                Text(stringResource(SharedR.string.reviews_title, title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = c.onBackground)
-                ThemeButton(stringResource(R.string.reviews_refresh), { onRefresh(selected?.key) },
+                ThemeButton(stringResource(SharedR.string.reviews_refresh), { onRefresh(selected?.key) },
                     Modifier.focusRequester(refresh).onPreviewKeyEvent { event ->
                         if (event.key == Key.DirectionDown && selected != null) {
                             if (event.type == KeyEventType.KeyDown) scope.launch { focusSelected() }
@@ -120,8 +120,8 @@ internal fun ReviewsScreen(title: String, state: ReviewsUiState, onRefresh: (Str
                         Text(stringResource(when {
                             state.loading -> R.string.reviews_loading
                             state.loadingMore -> R.string.reviews_loading_more
-                            failure != null -> R.string.reviews_failed
-                            state.entries.isEmpty() -> R.string.reviews_empty
+                            failure != null -> SharedR.string.reviews_failed
+                            state.entries.isEmpty() -> SharedR.string.reviews_empty
                             state.total != null -> R.string.reviews_loaded_total
                             else -> R.string.reviews_loaded
                         }, state.entries.size, state.total ?: state.entries.size), Modifier.weight(1f),
@@ -143,7 +143,7 @@ internal fun ReviewsScreen(title: String, state: ReviewsUiState, onRefresh: (Str
                     }
                     key(selected?.key) {
                         ReviewText(selected, if (state.loading) stringResource(R.string.reviews_loading)
-                            else if (failure != null) stringResource(R.string.reviews_failed) else stringResource(R.string.reviews_empty),
+                            else if (failure != null) stringResource(SharedR.string.reviews_failed) else stringResource(SharedR.string.reviews_empty),
                             reader, refresh, Modifier.weight(1f)) { scope.launch { focusSelected() } }
                     }
                     Text(stringResource(R.string.reviews_hint), Modifier.height(d.reviewsStatusHeight).wrapContentHeight(),
@@ -180,7 +180,7 @@ private fun ReviewText(review: SeriesReview?, placeholder: String, focus: FocusR
     val scope = rememberCoroutineScope()
     val step = with(LocalDensity.current) { d.headerButtonSize.toPx() }
     var focused by remember { mutableStateOf(false) }
-    val description = stringResource(R.string.reviews_read)
+    val description = stringResource(SharedR.string.reviews_read)
     Box(modifier.fillMaxWidth().border(d.focusBorderWidth, if (focused) c.primary else c.surface,
         RoundedCornerShape(d.cardCornerRadius)).focusRequester(focus)
         .focusProperties { canFocus = review != null; up = refresh; right = FocusRequester.Cancel; down = FocusRequester.Cancel }

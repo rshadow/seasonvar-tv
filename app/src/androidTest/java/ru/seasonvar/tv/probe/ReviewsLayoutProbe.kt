@@ -71,15 +71,15 @@ object ReviewsLayoutProbe {
             image.recycle()
         }
         fun readerImageHash(): Int {
-            val area = bounds(targetContext.getString(R.string.reviews_read)).apply { inset(8, 8) }
+            val area = bounds(targetContext.getString(SharedR.string.reviews_read)).apply { inset(8, 8) }
             val image = checkNotNull(uiAutomation.takeScreenshot())
             val pixels = IntArray(area.width() * area.height())
             image.getPixels(pixels, 0, area.width(), area.left, area.top, area.width(), area.height())
             image.recycle()
             return pixels.contentHashCode()
         }
-        val refresh = targetContext.getString(R.string.reviews_refresh)
-        val reader = targetContext.getString(R.string.reviews_read)
+        val refresh = targetContext.getString(SharedR.string.reviews_refresh)
+        val reader = targetContext.getString(SharedR.string.reviews_read)
         try {
             check(android.os.Build.MODEL.contains("sdk", true) || android.os.Build.FINGERPRINT.contains("generic"))
             activity = startActivitySync(Intent(targetContext, MarkMenuPreviewActivity::class.java)
@@ -138,7 +138,7 @@ object ReviewsLayoutProbe {
             capture("06-retry")
             phase = "empty"
             runOnMainSync { state.value = ReviewsUiState(loading = false, loaded = true, total = 0) }
-            await { node(targetContext.getString(R.string.reviews_empty)) != null }
+            await { node(targetContext.getString(SharedR.string.reviews_empty)) != null }
             check(bounds(reader) == readerBounds && buttonBounds(refresh) == refreshBounds)
             capture("07-empty")
             result.putBoolean("geometry_stable", true)

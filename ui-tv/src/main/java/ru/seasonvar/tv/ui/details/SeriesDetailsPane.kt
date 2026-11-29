@@ -81,6 +81,10 @@ internal fun SeriesDetailsPane(
     val navigation = rememberDetailsNavigation()
     val loadComments = model.loadComments.takeIf { showComments }
     val commentFeed = remember(entry.id, loadComments) { SeasonCommentFeed() }
+    val commentEntries by commentFeed.entriesFlow.collectAsStateWithLifecycle()
+    val commentNext by commentFeed.nextFlow.collectAsStateWithLifecycle()
+    val commentLoading by commentFeed.loadingFlow.collectAsStateWithLifecycle()
+    val commentFailed by commentFeed.failedFlow.collectAsStateWithLifecycle()
     val commentsFocus = remember { FocusRequester() }
     val writeFocus = remember { FocusRequester() }
     val publishComment = model.publishComment.takeIf { loadComments != null && !preparing }
@@ -94,9 +98,9 @@ internal fun SeriesDetailsPane(
     val rejectedMessage = stringResource(R.string.comment_rejected)
     val loginMessage = stringResource(R.string.comment_login_required)
     val failedMessage = stringResource(R.string.comment_send_failed)
-    val commentsReady = commentFeed.entries.isNotEmpty() || commentFeed.failed || publishComment != null
+    val commentsReady = commentEntries.isNotEmpty() || commentFailed || publishComment != null
     val afterDescription = when {
-        commentFeed.entries.isNotEmpty() || commentFeed.failed -> commentsFocus
+        commentEntries.isNotEmpty() || commentFailed -> commentsFocus
         publishComment != null -> writeFocus
         else -> FocusRequester.Cancel
     }
@@ -123,10 +127,10 @@ internal fun SeriesDetailsPane(
     LaunchedEffect(commentFeed, preparing) {
         if (preparing || loadComments == null) return@LaunchedEffect
         snapshotFlow {
-            val page = commentFeed.next
+            val page = commentNext
             val lastVisible = navigation.scroll.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            page.takeIf { !commentFeed.loading && !commentFeed.failed &&
-                (page == 1 || lastVisible >= commentFeed.entries.size - 2) }
+            page.takeIf { !commentLoading && !commentFailed &&
+                (page == 1 || lastVisible >= commentEntries.size - 2) }
         }.filterNotNull().collect { page -> commentFeed.append(page, entry, loadComments) }
     }
     val posterImage = remember(entry.posterUrl) { mutableStateOf<Bitmap?>(null) }
@@ -178,9 +182,9 @@ internal fun SeriesDetailsPane(
                         SeriesSynopsis(state)
                     }
                 }
-                val firstComment = commentFeed.entries.firstOrNull()
+                val firstComment = commentEntries.firstOrNull()
                 if (publishComment != null || firstComment != null) item(key = "comments-start") {
-                    SeasonCommentsHeading(writeFocus, commentsFocus.takeIf { firstComment != null || commentFeed.failed },
+                    SeasonCommentsHeading(writeFocus, commentsFocus.takeIf { firstComment != null || commentFailed },
                         { navigation.returnFromComments(beforeDescription) },
                         if (publishComment != null) ({ writeComment(null, writeFocus) }) else null)
                     if (firstComment != null) key(firstComment.id) {
@@ -190,13 +194,13 @@ internal fun SeriesDetailsPane(
                         }, if (publishComment != null) ({ focus -> writeComment(firstComment, focus) }) else null)
                     }
                 }
-                items(commentFeed.entries.drop(1), key = { comment -> "${entry.id}:${comment.id}" }) { comment ->
+                items(commentEntries.drop(1), key = { comment -> "${entry.id}:${comment.id}" }) { comment ->
                     SeasonCommentRow(comment, null, null,
                         if (publishComment != null) ({ focus -> writeComment(comment, focus) }) else null)
                 }
-                if (commentFeed.loading || commentFeed.failed) item(key = "comments-status") {
-                    if (commentFeed.failed) {
-                        val first = commentFeed.entries.isEmpty()
+                if (commentLoading || commentFailed) item(key = "comments-status") {
+                    if (commentFailed) {
+                        val first = commentEntries.isEmpty()
                         ThemeButton(stringResource(R.string.comments_retry), commentFeed::retry,
                             if (first) Modifier.focusRequester(commentsFocus).returnFromFirstComment {
                                 if (publishComment != null) writeFocus.requestFocus()
@@ -337,7 +341,7 @@ private fun SeriesSynopsis(state: DetailsUiState) {
             else -> R.string.details_markup_error
         }))
         state.details?.paragraphs.isNullOrEmpty() -> listOf(stringResource(R.string.description_empty))
-        else -> state.details.paragraphs
+        else -> state.details?.paragraphs.orEmpty()
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
         Text(paragraphs.joinToString("\n\n"), color = c.onBackground, style = MaterialTheme.typography.bodyLarge)

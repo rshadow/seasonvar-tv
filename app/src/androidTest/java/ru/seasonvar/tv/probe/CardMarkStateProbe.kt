@@ -91,7 +91,7 @@ internal object CardMarkStateProbe {
             while (!test()) { check(SystemClock.elapsedRealtime() < end) { phase }; Thread.sleep(40) }
         }
         fun progress(value: Int) = targetContext.getString(R.string.account_mark_progress,
-            targetContext.getString(R.string.details_progress_episode, value, 8))
+            targetContext.getString(SharedR.string.details_progress_episode, value, 8))
         fun capture(name: String) {
             check(artifacts.isDirectory || artifacts.mkdirs())
             val image = checkNotNull(uiAutomation.takeScreenshot())

@@ -1,6 +1,6 @@
 package ru.seasonvar.tv.ui.account
 
-import ru.seasonvar.tv.R
+import ru.seasonvar.core.R
 import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.ui.filters.*
 

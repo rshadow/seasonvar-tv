@@ -32,7 +32,7 @@ internal suspend fun prefetchImage(context: Context, loader: ImageLoader, image:
             }
         }.build()
     val result = loader.execute(request)
-    if (ru.seasonvar.tv.BuildConfig.DEBUG) android.util.Log.d("SeasonvarPrefetch",
+    if (ru.seasonvar.core.BuildConfig.DEBUG) android.util.Log.d("SeasonvarPrefetch",
         "kind=" + image.kind + " success=" + (result is SuccessResult) +
             (if (result is SuccessResult) " source=" + result.dataSource else ""))
 }

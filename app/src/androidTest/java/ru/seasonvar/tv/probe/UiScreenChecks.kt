@@ -404,16 +404,16 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
 
     fun aboutAndUpdate() = with(ui) { with(fixture) {
         root(Section.ABOUT)
-        centered(text(R.string.about_github), text(R.string.update_download)); capture("about-update")
+        centered(text(SharedR.string.about_github), text(SharedR.string.update_download)); capture("about-update")
     } }
 
     fun filterDialogs() = with(ui) { with(fixture) {
         stage("filter_dialogs")
         root(Section.RESUME); click(text(R.string.filters))
-        centered(text(R.string.filters_apply), text(R.string.filters_reset), text(R.string.filters_back)); capture("filters-personal")
-        click(text(R.string.filter_genre)); capture("filters-options"); back(); back()
+        centered(text(SharedR.string.filters_apply), text(R.string.filters_reset), text(R.string.filters_back)); capture("filters-personal")
+        click(text(SharedR.string.filter_genre)); capture("filters-options"); back(); back()
         root(Section.BEST); click(text(R.string.filters))
-        centered(text(R.string.filters_apply), text(R.string.filters_reset)); capture("filters-best")
+        centered(text(SharedR.string.filters_apply), text(R.string.filters_reset)); capture("filters-best")
         main { filterController.state.value = filterController.state.value.copy(applying = true) }; settle()
         centered(text(R.string.filters_applying), text(R.string.filters_reset)); capture("filters-applying")
         main { filterController.state.value = filterController.state.value.copy(applying = false) }; back()

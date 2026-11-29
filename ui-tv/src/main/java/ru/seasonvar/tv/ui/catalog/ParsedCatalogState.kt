@@ -9,12 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ru.seasonvar.tv.data.ListParsingWindow
 import ru.seasonvar.tv.data.ParsedSeriesEntries
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.work.BackgroundCpu
@@ -68,16 +63,4 @@ internal fun parsedCatalogState(
 private class IncomingEntries(private val entries: List<SeriesEntry>) {
     override fun equals(other: Any?) = other is IncomingEntries && entries === other.entries
     override fun hashCode() = System.identityHashCode(entries)
-}
-
-internal fun <T> manageListParsing(scope: CoroutineScope, states: StateFlow<T>, entries: (T) -> List<SeriesEntry>) {
-    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        var previous: ListParsingWindow? = null
-        try {
-            states.collect { state ->
-                val current = (entries(state) as? ParsedSeriesEntries)?.window
-                if (current !== previous) { previous?.close(); previous = current }
-            }
-        } finally { previous?.close() }
-    }
 }

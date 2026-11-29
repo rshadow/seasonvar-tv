@@ -1,11 +1,7 @@
 package ru.seasonvar.mobile
 
 import ru.seasonvar.tv.data.PublicFeed
-import ru.seasonvar.tv.data.ResumePoint
-import ru.seasonvar.tv.data.SeriesDetails
-import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.account.PersonalFeed
-import ru.seasonvar.tv.data.comments.SeasonComment
 
 internal enum class MobileTab(val label: String, val icon: String) {
     HOME("Главная", "⌂"), CATALOG("Каталог", "▦"), SEARCH("Поиск", "⌕"), PERSONAL("Моё", "♡"),
@@ -39,44 +35,14 @@ internal sealed interface MobilePage {
     data object Continue : MobilePage { override val title = "Продолжить" }
     data object Catalog : MobilePage { override val title = "Каталог" }
     data object Search : MobilePage { override val title = "Результаты поиска" }
+    data object About : MobilePage { override val title = "О программе" }
+    data class Actor(val name: String, val url: String) : MobilePage { override val title get() = name }
 }
 
-internal data class MobileRows(
-    val entries: List<SeriesEntry> = emptyList(),
-    val loading: Boolean = false,
-    val loaded: Boolean = false,
-    val error: String? = null,
-    val hasMore: Boolean = false,
-)
-
-internal data class MobileSeriesState(
-    val entry: SeriesEntry,
-    val details: SeriesDetails? = null,
-    val loading: Boolean = true,
-    val error: String? = null,
-    val selectionHint: String? = null,
-    val translationId: String? = null,
-    val episodeId: String? = null,
-    val resume: ResumePoint? = null,
-    val comments: List<SeasonComment> = emptyList(),
-    val commentPage: Int? = 1,
-    val commentsLoading: Boolean = false,
-    val commentsError: String? = null,
-) {
-    val translation get() = details?.translations?.firstOrNull { it.id == translationId }
-    fun resumeFor(episodeId: String) = resume?.takeIf {
-        it.seasonId == entry.id && it.translationId == translationId && it.episodeId == episodeId
-    }
-
-    fun playButtonLabel(): String? {
-        val episode = translation?.episodes?.firstOrNull { it.id == episodeId } ?: return null
-        val position = resumeFor(episode.id)?.positionMillis
-        return when {
-            position == null -> "Смотреть серию ${episode.label}"
-            position > 0 -> "Продолжить · серия ${episode.label} · ${time(position)}"
-            else -> "Продолжить · серия ${episode.label}"
-        }
-    }
+internal fun ru.seasonvar.tv.ui.details.DetailsUiState.playButtonLabel(): String? {
+    val label = episode?.label ?: return null
+    val position = resume?.positionMillis ?: return "Смотреть серию $label"
+    return if (position > 0) "Продолжить · серия $label · ${time(position)}" else "Продолжить · серия $label"
 }
 
 internal fun ru.seasonvar.tv.ui.navigation.Section.mobilePage(): MobilePage? = when {

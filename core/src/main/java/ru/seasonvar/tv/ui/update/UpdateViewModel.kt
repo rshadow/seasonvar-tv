@@ -30,7 +30,7 @@ data class UpdateUiState(
     val failure: UpdateFailure? = null,
 )
 
-class UpdateViewModel internal constructor(
+class UpdateViewModel(
     private val installedVersion: String,
     private val latest: suspend () -> GitHubRelease?,
     private val download: suspend (GitHubRelease, (Int) -> Unit) -> File,

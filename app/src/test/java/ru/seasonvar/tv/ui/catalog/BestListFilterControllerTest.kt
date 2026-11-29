@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.catalog
 
+import ru.seasonvar.core.R as SharedR
+
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
@@ -14,8 +16,8 @@ class BestListFilterControllerTest {
     private val defaults = mapOf("genre" to "", "period" to "1")
     private class Source : ListFilterSource<List<String>> {
         override val fields = listOf(
-            ListFilterField("genre", R.string.filter_genre, listOf(FilterOption("", "Любой жанр"), FilterOption("17", "Комедия")), ""),
-            ListFilterField("period", R.string.filter_period, listOf(FilterOption("1", "1 день"), FilterOption("7", "1 неделя"), FilterOption("31", "1 месяц")), "1"))
+            ListFilterField("genre", SharedR.string.filter_genre, listOf(FilterOption("", "Любой жанр"), FilterOption("17", "Комедия")), ""),
+            ListFilterField("period", SharedR.string.filter_period, listOf(FilterOption("1", "1 день"), FilterOption("7", "1 неделя"), FilterOption("31", "1 месяц")), "1"))
         val queries = mutableListOf<Map<String, String>>()
         val saved = mutableMapOf<String, Map<String, String>>()
         var fail = false

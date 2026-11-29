@@ -1,90 +1,101 @@
 package ru.seasonvar.mobile
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import ru.seasonvar.tv.data.cache.CardMarkChange
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import ru.seasonvar.tv.app.SeasonvarServices
+import ru.seasonvar.tv.data.*
 import ru.seasonvar.tv.data.account.PersonalFeed
 import ru.seasonvar.tv.data.images.PrefetchImage
+import ru.seasonvar.tv.data.playback.PlaybackResult
+import ru.seasonvar.tv.ui.account.HistoryClearViewModel
+import ru.seasonvar.tv.ui.account.PersonalListViewModel
+import ru.seasonvar.tv.ui.actor.ActorSeriesViewModel
+import ru.seasonvar.tv.ui.catalog.*
+import ru.seasonvar.tv.ui.details.SeriesDetailsViewModel
 import ru.seasonvar.tv.ui.navigation.Section
-import ru.seasonvar.tv.app.SeasonvarServices
-import ru.seasonvar.tv.data.CatalogFilterOptions
-import ru.seasonvar.tv.data.CatalogFilters
-import ru.seasonvar.tv.data.EntrySelection
-import ru.seasonvar.tv.data.EntrySelectionResolver
-import ru.seasonvar.tv.data.ListParsingWindow
-import ru.seasonvar.tv.data.MarkupChangedException
-import ru.seasonvar.tv.data.ParsedSeriesEntries
-import ru.seasonvar.tv.data.ResumePoint
-import ru.seasonvar.tv.data.SeasonOption
-import ru.seasonvar.tv.data.SearchHistoryQueries
-import ru.seasonvar.tv.data.SeriesEntry
-import ru.seasonvar.tv.data.SiteHttpException
-import ru.seasonvar.tv.data.account.SessionExpiredException
-import ru.seasonvar.tv.data.playback.PlaybackRequest
-import java.io.IOException
-import java.time.LocalDate
+import ru.seasonvar.tv.ui.reviews.ReviewsViewModel
+import ru.seasonvar.tv.ui.search.SearchViewModel
+import ru.seasonvar.tv.ui.smart.SmartContinueViewModel
 
 internal class MobileBrowseModel(private val services: SeasonvarServices) : ViewModel() {
+    private val children = ViewModelStore()
+    private class ActorRoute(val parent: MobilePage?, val parentDetails: SeriesDetailsViewModel,
+        val store: ViewModelStore, val list: ActorSeriesViewModel)
+
+    private val actorRoutes = ArrayDeque<ActorRoute>()
+    private val reviewStore = ViewModelStore()
+    private fun <T : ViewModel> child(key: String, factory: ViewModelProvider.Factory, type: Class<T>,
+        store: ViewModelStore = children): T = ViewModelProvider(store, factory)[key, type]
+
+    private val owner = { services.account.session.value.user?.id }
+    private val public = PublicFeed.entries.associateWith { feed ->
+        child(feed.name, CatalogViewModel.Factory(services.repository, feed, services.listFilterPreferences,
+            services.account, owner), CatalogViewModel::class.java)
+    }
+    private val personal = PersonalFeed.entries.associateWith { feed ->
+        child("personal-${feed.name}", PersonalListViewModel.Factory(services.account, feed,
+            services.listFilterPreferences), PersonalListViewModel::class.java)
+    }
+    val catalog = child("catalog", BrowseCatalogViewModel.Factory(services.repository,
+        services.listFilterPreferences, services.account, owner), BrowseCatalogViewModel::class.java)
+    val search = child("search", SearchViewModel.Factory(services.repository, services.searchHistory), SearchViewModel::class.java)
+    private fun createDetails(store: ViewModelStore) = child("details",
+        SeriesDetailsViewModel.Factory(services.repository, services.playbackProgress, services.account,
+            { services.appSettings.preferredTranslations.value }, services.comments, ::prepare),
+        SeriesDetailsViewModel::class.java, store)
+
+    private val mainDetails = createDetails(children)
+    var details by mutableStateOf(mainDetails)
+        private set
+    val actorDepth get() = actorRoutes.size
+    private val smart = child("continue", SmartContinueViewModel.Factory(services.account, services.smartContinueCache,
+        services.smartContinue), SmartContinueViewModel::class.java)
+    val historyClear = child("history-clear", HistoryClearViewModel.Factory(services.account,
+        { personal.getValue(PersonalFeed.HISTORY).invalidate() },
+        { personal.getValue(PersonalFeed.HISTORY).historyCleared(); smart.historyCleared() }), HistoryClearViewModel::class.java)
+    private val refresh = child("list-refresh", ListRefreshCoordinator.Factory(services.networkSettings.configuration.value,
+        services::prepareNetwork, buildMap {
+            public.forEach { (feed, model) -> put(Section.entries.first { it.publicFeed == feed },
+                ListRefreshCoordinator.Target(model::cancelForNetworkChange, model::refreshIfStarted, model::activate)) }
+            personal.forEach { (feed, model) -> put(Section.entries.first { it.personalFeed == feed },
+                ListRefreshCoordinator.Target(model::cancelForNetworkChange, model::refreshIfStarted, model::activate)) }
+            put(Section.CATALOG, ListRefreshCoordinator.Target(catalog::cancelForNetworkChange, catalog::refreshIfStarted))
+            put(Section.SEARCH, ListRefreshCoordinator.Target(search::cancelForNetworkChange, search::networkChanged))
+            put(Section.SMART_CONTINUE, ListRefreshCoordinator.Target(smart::cancelForNetworkChange, smart::refreshIfStarted, smart::preload))
+        }, preloadOnStart = services.appSettings.listPrefetchEnabled.value), ListRefreshCoordinator::class.java)
+
     var tab by mutableStateOf(MobileTab.HOME)
         private set
     var page by mutableStateOf<MobilePage?>(null)
         private set
-    var series by mutableStateOf<MobileSeriesState?>(null)
-        private set
     var settings by mutableStateOf(false)
         private set
-    var query by mutableStateOf("")
+    var reviews by mutableStateOf<ReviewsViewModel?>(null)
         private set
-    var recentQueries by mutableStateOf(emptyList<String>())
-        private set
-    var filters by mutableStateOf(CatalogFilters())
-        private set
-    var filterOptions by mutableStateOf<CatalogFilterOptions?>(null)
-        private set
-    var filtersLoading by mutableStateOf(false)
-        private set
-    var filterError by mutableStateOf<String?>(null)
-        private set
-    var catalogRevision by mutableStateOf(0)
-        private set
-    var searchRevision by mutableStateOf(0)
-        private set
-
-    private val rows = mutableStateMapOf<MobilePage, MobileRows>()
-    private val jobs = mutableMapOf<MobilePage, Job>()
-    private val windows = mutableMapOf<MobilePage, ListParsingWindow>()
-    private val nextPersonal = mutableMapOf<MobilePage.Personal, String>()
-    private var detailsJob: Job? = null
-    private var commentsJob: Job? = null
-    private var submittedQuery = ""
     private var initialized = false
-    private val preloadOnStart = services.appSettings.listPrefetchEnabled.value
-    private val stalePrivatePages = mutableSetOf<MobilePage>()
-
-    val listResourcePermits get() = services.listResourcePermits
-    suspend fun prepareDescription(entry: SeriesEntry) { services.repository.description(entry) }
-    suspend fun preparePoster(image: PrefetchImage) = services.preparePoster(image)
-    fun cardMark(id: String) = services.repository.cardMark(id)
-    fun cardMarks(id: String) = services.repository.observeCardMark(id)
 
     init {
         viewModelScope.launch {
             services.account.session.map { it.version to (it.user != null) }.distinctUntilChanged().drop(1).collect { (_, signedIn) ->
-                val privatePages = (rows.keys + jobs.keys).filter { it == MobilePage.Continue || it is MobilePage.Personal }.toSet()
-                privatePages.forEach(::discard)
+                public.values.forEach(CatalogViewModel::sessionChanged)
+                catalog.sessionChanged()
+                search.sessionChanged()
+                if (actorRoutes.isNotEmpty()) {
+                    details.close()
+                    actorRoutes.forEach { route -> route.parentDetails.close(); route.list.refresh(clear = true) }
+                }
                 if (!signedIn && (page is MobilePage.Personal || page == MobilePage.Continue)) {
-                    closeSeries()
+                    details.close()
                     page = null
                 }
             }
@@ -92,126 +103,118 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         viewModelScope.launch {
             var applied = services.account.marksRevision.value
             services.account.marksRevision.collect { revision ->
-                if (revision == applied) return@collect
-                val changes = services.repository.cardMarkChangesSince(applied)
-                applied = revision
-                val owner = services.account.session.value.user?.id ?: return@collect
-                for (change in changes) {
-                    if (change.scope?.owner != owner) continue
-                    series?.takeIf { it.entry.id == change.entry.id }?.let { state ->
-                        series = state.copy(entry = change.apply(state.entry, state.details))
-                    }
-                    rows.keys.filterIsInstance<MobilePage.Personal>().forEach { updatePersonalAfterMark(it, change) }
+                if (applied == revision) return@collect
+                for (change in services.repository.cardMarkChangesSince(applied)) {
+                    if (change.scope?.owner?.let { it != owner() } == true) continue
+                    personal.forEach { (feed, model) -> model.markChanged(feed, change) }
+                    val current = details.state.value
+                    if (current.entry?.id == change.entry.id) details.applyCardMark(change)
+                    smart.markChanged(change, services.repository.cardData.knownDetails(change.entry.id))
                 }
-                invalidatePrivate(MobilePage.Continue)
+                applied = revision
             }
         }
         viewModelScope.launch {
             services.account.historyRevision.drop(1).collect {
-                invalidatePrivate(MobilePage.Personal(PersonalFeed.HISTORY))
-                invalidatePrivate(MobilePage.Continue)
+                personal.getValue(PersonalFeed.HISTORY).invalidate()
+                smart.invalidate()
             }
+        }
+        viewModelScope.launch {
+            services.appSettings.preferredTranslations.drop(1).collect { smart.invalidate() }
         }
         viewModelScope.launch {
             services.networkSettings.configuration.drop(1).collect {
                 services.account.invalidateSharedReads()
                 services.smartContinue.invalidateIfChanged()
-                val visible = page ?: when (tab) {
-                    MobileTab.CATALOG -> MobilePage.Catalog
-                    MobileTab.SEARCH -> MobilePage.Search
-                    else -> null
-                }
-                (rows.keys + jobs.keys).toSet().forEach(::discard)
-                visible?.let { load(it) }
-                accountReady(services.account.session.value.user != null)
+                refresh.networkChanged(it)
+                actorRoutes.lastOrNull()?.list?.refresh()
             }
-        }
-        viewModelScope.launch {
-            services.searchHistory.load()
-            services.searchHistory.queries.collect { recentQueries = it }
         }
     }
 
-    fun initialize(signedIn: Boolean) {
-        if (initialized) return
-        initialized = true
-        val settings = services.appSettings
-        settings.startPage.value?.availableAtStart(signedIn, settings.hiddenSections.value, settings.menuOrder.value)
-            ?.mobilePage()?.let { initial ->
-                tab = if (initial is MobilePage.Personal) MobileTab.PERSONAL else MobileTab.HOME
-                openPage(initial)
-            }
-    }
-
-    fun accountReady(signedIn: Boolean) {
+    fun activate(signedIn: Boolean, busy: Boolean) {
         val hidden = services.appSettings.hiddenSections.value
-        if (signedIn) {
-            if (homeContinueVisible()) load(MobilePage.Continue)
-            (page as? MobilePage.Personal)?.let { load(it) }
-            if (page == MobilePage.Continue) load(MobilePage.Continue)
+        if (!initialized && !busy) {
+            initialized = true
+            services.appSettings.startPage.value?.availableAtStart(signedIn, hidden,
+                services.appSettings.menuOrder.value)?.mobilePage()?.let {
+                tab = if (it is MobilePage.Personal) MobileTab.PERSONAL else MobileTab.HOME
+                openPage(it)
+            }
         }
-        if (preloadOnStart) Section.preloadPages(signedIn, hidden).mapNotNull { it.mobilePage() }.forEach { load(it) }
+        val visible = visiblePage()
+        val searchVisible = visible == MobilePage.Search
+        if (searchVisible) search.activate() else search.deactivate()
+        val smartVisible = signedIn && (visible == MobilePage.Continue ||
+            visible == null && tab == MobileTab.HOME && details.state.value.entry == null && !settings &&
+            Section.SMART_CONTINUE !in hidden)
+        smart.setVisible(smartVisible)
+        refresh.setVisible(visible?.section() ?: Section.SMART_CONTINUE.takeIf { smartVisible })
+        if (!busy) {
+            when (visible) {
+                is MobilePage.Personal -> if (signedIn) personal.getValue(visible.feed).activate()
+                is MobilePage.Public -> public.getValue(visible.feed).activate()
+                MobilePage.Catalog -> catalog.activate()
+                else -> Unit
+            }
+        }
+        refresh.preloadMenuLists(busy, signedIn, hidden)
     }
 
-    private fun homeContinueVisible() = tab == MobileTab.HOME && page == null && series == null && !settings &&
-        Section.SMART_CONTINUE !in services.appSettings.hiddenSections.value
-
-    private fun invalidatePrivate(target: MobilePage) {
-        if (target !in rows) return
-        jobs.remove(target)?.cancel()
-        rows[target] = rows(target).copy(loading = false)
-        stalePrivatePages.add(target)
-        if (page == target || target == MobilePage.Continue && homeContinueVisible()) load(target)
+    private fun visiblePage(): MobilePage? = when {
+        settings || reviews != null || details.state.value.entry != null -> null
+        page != null -> page
+        tab == MobileTab.SEARCH -> MobilePage.Search
+        tab == MobileTab.CATALOG -> MobilePage.Catalog
+        else -> null
     }
 
-    private suspend fun updatePersonalAfterMark(target: MobilePage.Personal, change: CardMarkChange) {
-        if (target.feed == PersonalFeed.HISTORY) return
-        val current = rows(target)
-        val existing = current.entries.firstOrNull { it.id == change.entry.id }
-        val belongs = change.belongsTo(target.feed, existing ?: change.entry)
-        if (!current.loaded || belongs == null || belongs && existing == null && change.entry.title.isBlank()) {
-            invalidatePrivate(target)
-            return
-        }
-        if (belongs == (existing != null)) {
-            if (current.loading) invalidatePrivate(target)
-            return
-        }
-        jobs.remove(target)?.cancel()
-        val window = windows[target]
-        val added = change.apply(change.entry).copy(sourceKey = "local-mark:" + change.entry.id)
-        val updated = if (window != null) {
-            if (belongs) window.prependSeason(added, change.revision) else window.excludeSeason(change.entry.id, change.revision)
-            if (windows[target] !== window) return
-            window.state.value.entries
-        } else {
-            if (belongs) listOf(added) + current.entries else current.entries.filterNot { it.id == change.entry.id }
-        }
-        rows[target] = current.copy(entries = updated, loading = false)
+    private fun MobilePage.section(): Section? = when (this) {
+        is MobilePage.Public -> Section.entries.first { it.publicFeed == feed }
+        is MobilePage.Personal -> Section.entries.first { it.personalFeed == feed }
+        MobilePage.Catalog -> Section.CATALOG
+        MobilePage.Search -> Section.SEARCH
+        MobilePage.Continue -> Section.SMART_CONTINUE
+        else -> null
     }
 
-    fun rows(page: MobilePage) = rows[page] ?: MobileRows()
+    fun resume() {
+        services.accountMarks.retry()
+        public.values.forEach(CatalogViewModel::refreshIfDateChanged)
+        details.refreshResume()
+        smart.invalidate()
+    }
 
     fun selectTab(target: MobileTab) {
         if (tab == target && page == null) return
-        closeSeries()
+        clearReviews()
+        actorRoutes.forEach { it.store.clear() }
+        actorRoutes.clear()
+        details = mainDetails
+        details.close()
         settings = false
         page = null
         tab = target
-        if (target == MobileTab.CATALOG) load(MobilePage.Catalog)
     }
 
-    fun openPage(target: MobilePage) {
-        page = target
-        load(target)
-    }
-
+    fun openPage(target: MobilePage) { page = target }
     fun openSettings() { settings = true }
+    fun openAbout() { page = MobilePage.About; settings = false }
 
     fun back(): Boolean {
+        val parent = page as? MobilePage.Actor
         when {
+            reviews != null -> clearReviews()
             settings -> settings = false
-            series != null -> closeSeries()
+            details.state.value.entry != null -> details.close()
+            parent != null -> {
+                val route = actorRoutes.removeLast()
+                route.store.clear()
+                details = route.parentDetails
+                page = route.parent
+            }
+            page == MobilePage.About -> { page = null; settings = true }
             page != null -> page = null
             tab != MobileTab.HOME -> selectTab(MobileTab.HOME)
             else -> return false
@@ -219,255 +222,96 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         return true
     }
 
-    fun editQuery(value: String) { query = value }
-
-    fun search(value: String = query) {
-        val text = SearchHistoryQueries.normalize(value) ?: return
-        val changed = submittedQuery != text
-        query = text
-        submittedQuery = text
-        if (changed) {
-            discard(MobilePage.Search)
-            searchRevision++
-        }
-        load(MobilePage.Search, force = true)
-        viewModelScope.launch { services.searchHistory.remember(text) }
+    fun rows(page: MobilePage): StateFlow<CatalogUiState> = when (page) {
+        is MobilePage.Public -> public.getValue(page.feed).state
+        is MobilePage.Personal -> personal.getValue(page.feed).state
+        is MobilePage.Actor -> actorRoutes.last().list.state
+        MobilePage.Continue -> smart.state
+        else -> error("Use the catalog or search state directly")
     }
 
-    fun loadFilterOptions() {
-        if (filtersLoading || filterOptions != null) return
-        filtersLoading = true
-        filterError = null
-        viewModelScope.launch {
-            try {
-                val cached = services.repository.cachedCatalogOptions()
-                filterOptions = cached ?: run {
-                    prepare()
-                    services.repository.catalogOptions()
-                }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { filterError = message(error) }
-            finally { filtersLoading = false }
+    fun filters(page: MobilePage) = when (page) {
+        is MobilePage.Public -> public.getValue(page.feed).filters
+        is MobilePage.Personal -> personal.getValue(page.feed).filters
+        else -> null
+    }
+
+    fun reload(page: MobilePage) {
+        when (page) {
+            is MobilePage.Public -> public.getValue(page.feed).refresh()
+            is MobilePage.Personal -> personal.getValue(page.feed).retryOrRefresh()
+            is MobilePage.Actor -> actorRoutes.last().list.refresh()
+            MobilePage.Continue -> smart.refresh()
+            MobilePage.Catalog -> catalog.refresh()
+            MobilePage.Search -> search.submit()
+            MobilePage.About -> Unit
         }
     }
 
-    fun applyFilters(value: CatalogFilters) {
-        if (filters == value) return
-        filters = value
-        catalogRevision++
-        discard(MobilePage.Catalog)
-        load(MobilePage.Catalog, force = true)
+    fun more(page: MobilePage, retry: Boolean = false) {
+        if (page is MobilePage.Personal) personal.getValue(page.feed).loadMore(retry)
     }
 
-    fun load(target: MobilePage, force: Boolean = false) {
-        val previous = rows(target)
-        if (jobs[target]?.isActive == true || (!force && previous.loaded && target !in stalePrivatePages)) return
-        if (target == MobilePage.Search && submittedQuery.isBlank()) return
-        rows[target] = previous.copy(loading = true, error = null)
-        val filter = filters
-        val search = submittedQuery
-        jobs[target] = viewModelScope.launch {
-            try {
-                if (!previous.loaded) {
-                    val cached = when (target) {
-                        is MobilePage.Public -> services.repository.cached(LocalDate.now(), target.feed)?.entries
-                        is MobilePage.Personal -> services.account.cachedPersonalList(target.feed, windowed = true)?.entries
-                        MobilePage.Catalog -> services.repository.cachedCatalog(filter)?.entries
-                        MobilePage.Continue -> services.account.session.value.user?.id?.let(services.smartContinue::cached)
-                        MobilePage.Search -> null
-                    }
-                    if (cached != null) publish(target, cached, refreshing = true)
-                }
-                prepare()
-                val entries = when (target) {
-                    is MobilePage.Public -> services.repository.load(LocalDate.now(), target.feed).entries
-                    is MobilePage.Personal -> services.account.personalList(target.feed, windowed = true).let {
-                        saveNext(target, it.nextPage)
-                        it.entries
-                    }
-                    MobilePage.Catalog -> services.repository.catalog(filter).entries
-                    MobilePage.Continue -> services.smartContinue.load(foreground = page == MobilePage.Continue || homeContinueVisible()).let {
-                        if (it.entries.isEmpty() && it.failure != null) throw checkNotNull(it.failure)
-                        it.entries
-                    }
-                    MobilePage.Search -> services.repository.search(search)
-                }
-                ensureActive()
-                publish(target, entries)
-                stalePrivatePages.remove(target)
-            } catch (cancelled: CancellationException) {
-                if (kotlin.coroutines.coroutineContext[Job]?.isActive == true) {
-                    rows[target] = rows(target).copy(loading = false, error = "Данные изменились. Обновите список.")
-                }
-                throw cancelled
-            } catch (error: Exception) {
-                rows[target] = rows(target).copy(loading = false, error = message(error))
-            }
-        }
-    }
+    val listResourcePermits get() = services.listResourcePermits
+    suspend fun prepareDescription(entry: SeriesEntry) { services.repository.description(entry) }
+    suspend fun preparePoster(image: PrefetchImage) = services.preparePoster(image)
+    fun cardMark(id: String) = services.repository.cardMark(id)
+    fun cardMarks(id: String) = services.repository.observeCardMark(id)
 
-    fun more(target: MobilePage) {
-        val current = rows(target)
-        if (!current.hasMore || current.loading || jobs[target]?.isActive == true) return
-        val window = windows[target]
-        val next = (target as? MobilePage.Personal)?.let(nextPersonal::get)
-        rows[target] = current.copy(loading = true, error = null)
-        jobs[target] = viewModelScope.launch {
-            try {
-                if (window?.state?.value?.hasMore == true) {
-                    window.advance(current.entries.lastIndex.coerceAtLeast(0))
-                    ensureActive()
-                    val updated = window.state.value
-                    rows[target] = current.copy(entries = updated.entries, loading = false,
-                        hasMore = updated.hasMore || next != null)
-                } else if (target is MobilePage.Personal && next != null) {
-                    prepare()
-                    val fetched = services.account.personalList(target.feed, pageUrl = next)
-                    saveNext(target, fetched.nextPage?.takeUnless { it == next })
-                    rows[target] = current.copy(entries = (current.entries + fetched.entries).distinctBy { it.key },
-                        loading = false, hasMore = target in nextPersonal)
-                }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { rows[target] = current.copy(loading = false, error = message(error)) }
-        }
-    }
-
-    private fun saveNext(page: MobilePage.Personal, next: String?) {
-        if (next == null) nextPersonal.remove(page) else nextPersonal[page] = next
-    }
-
-    private fun publish(target: MobilePage, entries: List<SeriesEntry>, refreshing: Boolean = false) {
-        windows.remove(target)?.close()
-        val window = (entries as? ParsedSeriesEntries)?.window
-        if (window != null) windows[target] = window
-        rows[target] = MobileRows(entries, refreshing, loaded = true,
-            hasMore = window?.state?.value?.hasMore == true || target in nextPersonal)
-    }
-
-    private fun discard(target: MobilePage) {
-        jobs.remove(target)?.cancel()
-        windows.remove(target)?.close()
-        stalePrivatePages.remove(target)
-        rows.remove(target)
-        if (target is MobilePage.Personal) nextPersonal.remove(target)
-    }
-
-    private fun closeSeries() {
-        detailsJob?.cancel()
-        commentsJob?.cancel()
-        series = null
-    }
-
-    fun openSeries(source: SeriesEntry) {
-        val entry = services.repository.currentEntry(source)
-        detailsJob?.cancel()
-        commentsJob?.cancel()
-        series = MobileSeriesState(entry)
-        detailsJob = viewModelScope.launch {
-            try {
-                prepare()
-                val details = services.repository.details(entry)
-                val hint = entry.initialSelection
-                val local = EntrySelectionResolver.validResume(services.playbackProgress.read(entry.id), details)
-                val selected = EntrySelectionResolver.resolve(details, hint, local, services.appSettings.preferredTranslations.value)
-                val position = hint.positionMillis
-                val voice = selected.translationId
-                val episode = selected.episodeId
-                val resume = if (position != null && position >= 0 && voice != null && episode != null) {
-                    ResumePoint(details.entry.id, voice, episode, position)
-                } else local
-                series = MobileSeriesState(details.entry, details, loading = false,
-                    selectionHint = selected.failure?.let { "Озвучка или серия из списка недоступна. Выберите другую." },
-                    translationId = voice, episodeId = episode, resume = resume)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) { series = MobileSeriesState(entry, loading = false, error = message(error)) }
-        }
-    }
-
-    fun season(option: SeasonOption) {
-        val entry = series?.entry ?: return
-        if (option.id == entry.id) return
-        openSeries(entry.copy(id = option.id, url = option.url, season = option.number,
-            initialSelection = EntrySelection(), accountMark = null, accountProgress = null))
-    }
-
-    fun translation(id: String) {
-        val current = series ?: return
-        val details = current.details ?: return
-        val selected = EntrySelectionResolver.resolve(details, EntrySelection(translationId = id), null)
-        series = current.copy(translationId = id, episodeId = selected.episodeId, selectionHint = null)
-    }
-
+    fun openSeries(entry: SeriesEntry) = details.open(entry)
+    fun season(option: SeasonOption) = details.selectSeason(option.id)
+    fun translation(id: String) = details.selectTranslation(id)
     fun markEntry(episodeId: String? = null): SeriesEntry? {
-        val current = series ?: return null
+        val current = details.state.value
         val voice = current.translation
-        val episode = voice?.episodes?.firstOrNull { it.id == (episodeId ?: current.episodeId) }
-        return current.entry.copy(initialSelection = EntrySelection(episodeId = episode?.id, episodeLabel = episode?.label,
+        val episode = current.episodes?.firstOrNull { it.id == (episodeId ?: current.episodeId) }
+        return current.entry?.copy(initialSelection = EntrySelection(episodeId = episode?.id, episodeLabel = episode?.label,
             translationId = voice?.id, translationLabel = voice?.label))
     }
 
-    fun playback(episodeId: String? = null): PlaybackRequest? {
-        val current = series ?: return null
-        val details = current.details ?: return null
-        if (details.playbackUnavailableReason != null) return null
-        val translation = current.translation ?: return null
-        val episodes = translation.episodes ?: return null
-        val episode = episodes.firstOrNull { it.id == (episodeId ?: current.episodeId) } ?: return null
-        val resume = current.resumeFor(episode.id)
-        series = current.copy(episodeId = episode.id)
-        return PlaybackRequest(details.entry.id, details.entry.url, translation.id, episode.id, episode.label,
-            details.entry.title, episodes.toList(), resume?.positionMillis, details.entry.season, details.serialId)
+    fun playback(episodeId: String?): ru.seasonvar.tv.data.playback.PlaybackRequest? {
+        if (episodeId == null) return details.playbackRequest()
+        details.selectEpisode(episodeId)
+        return details.playbackRequest(episodeId)
     }
 
-    fun refreshResume(seasonId: String?) {
-        val current = series ?: return
-        val details = current.details ?: return
-        if (seasonId != null && seasonId != current.entry.id) {
-            details.seasons.firstOrNull { it.id == seasonId }?.let(::season)
-            return
-        }
-        viewModelScope.launch {
-            val saved = services.playbackProgress.latest(listOf(current.entry.id)) ?: return@launch
-            val latest = series?.takeIf { it.entry.id == current.entry.id } ?: return@launch
-            val selected = saved.point.takeIf {
-                it.translationId == latest.translationId &&
-                    latest.translation?.episodes.orEmpty().any { episode -> episode.id == it.episodeId }
-            }
-            series = latest.copy(episodeId = selected?.episodeId ?: latest.episodeId,
-                resume = saved.point.takeUnless { saved.completed })
-        }
+    fun onPlaybackFinished(result: PlaybackResult?) {
+        if (result != null) details.onPlaybackFinished(result.seasonId, result.translationId, result.episodeId)
+        details.refreshResume()
     }
 
-    fun loadComments() {
-        val current = series ?: return
-        val page = current.commentPage ?: return
-        if (current.commentsLoading || current.details == null) return
-        series = current.copy(commentsLoading = true, commentsError = null)
-        commentsJob = viewModelScope.launch {
-            try {
-                val result = services.comments.load(current.entry, page)
-                val latest = series?.takeIf { it.entry.id == current.entry.id } ?: return@launch
-                series = latest.copy(comments = (latest.comments + result.entries).distinctBy { it.id },
-                    commentPage = result.next?.takeIf { it > page }, commentsLoading = false)
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: Exception) {
-                val latest = series?.takeIf { it.entry.id == current.entry.id } ?: return@launch
-                series = latest.copy(commentsLoading = false, commentsError = message(error))
-            }
-        }
+    fun openActor(name: String, url: String) {
+        if (details.state.value.entry == null) return
+        val store = ViewModelStore()
+        val actor = child("actor", ActorSeriesViewModel.Factory(services.repository, url, ::prepare),
+            ActorSeriesViewModel::class.java, store)
+        actorRoutes.addLast(ActorRoute(page, details, store, actor))
+        page = MobilePage.Actor(name, url)
+        details = createDetails(store)
+        actor.refresh()
+    }
+
+    fun openReviews() {
+        val entry = details.state.value.entry ?: return
+        reviews = child("reviews", ReviewsViewModel.Factory(services.reviews, entry), ReviewsViewModel::class.java, reviewStore)
+            .also { it.refresh() }
+    }
+
+    private fun clearReviews() {
+        reviews = null
+        reviewStore.clear()
     }
 
     private suspend fun prepare() = services.prepareNetwork(services.networkSettings.configuration.value)
-
     override fun onCleared() {
-        windows.values.forEach(ListParsingWindow::close)
+        reviewStore.clear()
+        actorRoutes.forEach { it.store.clear() }
+        children.clear()
     }
+}
 
-    private fun message(error: Exception): String = when (error) {
-        is SessionExpiredException -> "Сессия истекла. Войдите снова."
-        is SiteHttpException -> "Сайт временно недоступен."
-        is IOException -> "Не удалось подключиться к сайту."
-        is MarkupChangedException -> "Не удалось прочитать данные сайта."
-        else -> "Не удалось загрузить данные."
-    }
+internal fun LoadFailure.message(): String = when (this) {
+    LoadFailure.NETWORK -> "Не удалось подключиться к Seasonvar."
+    LoadFailure.HTTP -> "Сайт вернул ошибку."
+    LoadFailure.MARKUP -> "Не удалось прочитать данные Seasonvar."
 }

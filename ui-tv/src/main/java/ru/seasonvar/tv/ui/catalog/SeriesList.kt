@@ -20,12 +20,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import coil.imageLoader
 import ru.seasonvar.tv.R
+import coil.imageLoader
 import ru.seasonvar.tv.SeasonvarApplication
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.SeriesDescription
-import ru.seasonvar.tv.data.images.prefetchImage
 import ru.seasonvar.tv.data.images.prefetchPageSize
 import ru.seasonvar.tv.ui.SeriesThumbnail
 import ru.seasonvar.tv.ui.details.PosterBackdropSource
@@ -127,7 +126,7 @@ internal fun rememberSeriesListEngine(loadDescription: (suspend (SeriesEntry) ->
                 entry.season?.let { context.getString(SharedR.string.season_number, it) }.orEmpty()
             }
             SeriesCardContent(latestCardData.value?.entry(entry) ?: entry, subtitle)
-        }, loadImage = { prefetchImage(context, loader, it) },
+        }, loadImage = { (context as SeasonvarApplication).preparePoster(it) },
             permits = (context as SeasonvarApplication).listResourcePermits,
             nextFrame = { withFrameNanos { } }, loadDescription = loadDescription,
             cachedDescription = { cardData?.description(it.id) },

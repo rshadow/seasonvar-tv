@@ -59,7 +59,7 @@ fun ListFilterPanel(title: String, state: ListFiltersState, controller: ListFilt
                 verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = d.headerButtonSize), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-                    Text(if (selectedField == null) stringResource(R.string.filters_title, title) else stringResource(selectedField.title),
+                    Text(if (selectedField == null) stringResource(SharedR.string.filters_title, title) else stringResource(selectedField.title),
                         Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, color = c.onBackground)
                     ThemeButton(stringResource(R.string.filters_back), ::back, Modifier.focusRequester(backFocus).height(d.headerButtonSize))
@@ -94,7 +94,7 @@ fun ListFilterPanel(title: String, state: ListFiltersState, controller: ListFilt
                         ThemeButton(stringResource(when {
                             state.failure != null -> SharedR.string.retry
                             state.applying -> R.string.filters_applying
-                            else -> R.string.filters_apply
+                            else -> SharedR.string.filters_apply
                         }), if (state.failure != null) controller::open else controller::apply,
                             Modifier.weight(1f).height(d.navigationButtonHeight).focusRequester(applyFocus)
                                 .focusProperties { left = FocusRequester.Cancel; right = resetFocus; down = FocusRequester.Cancel },

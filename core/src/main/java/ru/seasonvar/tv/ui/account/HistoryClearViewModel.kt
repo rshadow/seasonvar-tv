@@ -25,7 +25,7 @@ interface HistoryClearController {
     fun confirm()
 }
 
-class HistoryClearViewModel internal constructor(
+class HistoryClearViewModel(
     private val session: StateFlow<AccountSession>,
     private val clear: suspend (Long) -> Unit,
     private val onStarted: () -> Unit,

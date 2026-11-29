@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
+
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -77,31 +79,31 @@ object HistoryClearLayoutProbe {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { HistoryClearDialog(controller) }
             } } }
             stage("cancel_default")
-            main { controller.ask() }; waitFor { focus(R.string.history_clear_cancel) }
-            val cancelBounds = bounds(R.string.history_clear_cancel)
-            val clearBounds = bounds(R.string.history_clear_action)
+            main { controller.ask() }; waitFor { focus(SharedR.string.history_clear_cancel) }
+            val cancelBounds = bounds(SharedR.string.history_clear_cancel)
+            val clearBounds = bounds(SharedR.string.history_clear_action)
             check(cancelBounds.right <= clearBounds.left)
-            ButtonAlignmentChecks.centered(probe, targetContext.getString(R.string.history_clear_cancel))
-            ButtonAlignmentChecks.centered(probe, targetContext.getString(R.string.history_clear_action))
+            ButtonAlignmentChecks.centered(probe, targetContext.getString(SharedR.string.history_clear_cancel))
+            ButtonAlignmentChecks.centered(probe, targetContext.getString(SharedR.string.history_clear_action))
             capture("01-confirmation")
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             check(!controller.state.value.visible); check(confirmations == 0)
-            main { controller.ask() }; waitFor { focus(R.string.history_clear_cancel) }
+            main { controller.ask() }; waitFor { focus(SharedR.string.history_clear_cancel) }
             key(KeyEvent.KEYCODE_BACK); check(!controller.state.value.visible); check(confirmations == 0)
             stage("confirmed_clear")
-            main { controller.ask() }; waitFor { focus(R.string.history_clear_cancel) }
-            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(R.string.history_clear_action) }
+            main { controller.ask() }; waitFor { focus(SharedR.string.history_clear_cancel) }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(SharedR.string.history_clear_action) }
             key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { controller.state.value.busy }
             key(KeyEvent.KEYCODE_DPAD_CENTER); check(confirmations == 1)
-            waitFor { control(R.string.history_clear_close) != null && control(R.string.history_clearing) != null }
-            check(bounds(R.string.history_clear_close) == cancelBounds)
-            check(bounds(R.string.history_clearing) == clearBounds)
-            ButtonAlignmentChecks.centered(probe, targetContext.getString(R.string.history_clear_close))
-            ButtonAlignmentChecks.centered(probe, targetContext.getString(R.string.history_clearing))
-            check(focus(R.string.history_clearing)); capture("02-clearing")
+            waitFor { control(SharedR.string.history_clear_close) != null && control(SharedR.string.history_clearing) != null }
+            check(bounds(SharedR.string.history_clear_close) == cancelBounds)
+            check(bounds(SharedR.string.history_clearing) == clearBounds)
+            ButtonAlignmentChecks.centered(probe, targetContext.getString(SharedR.string.history_clear_close))
+            ButtonAlignmentChecks.centered(probe, targetContext.getString(SharedR.string.history_clearing))
+            check(focus(SharedR.string.history_clearing)); capture("02-clearing")
             stage("failure_retry")
             main { controller.state.value = controller.state.value.copy(busy = false, failure = LoadFailure.NETWORK) }
-            settle(); waitFor { control(R.string.history_clear_action) != null }; check(bounds(R.string.history_clear_action) == clearBounds); check(focus(R.string.history_clear_action))
+            settle(); waitFor { control(SharedR.string.history_clear_action) != null }; check(bounds(SharedR.string.history_clear_action) == clearBounds); check(focus(SharedR.string.history_clear_action))
             key(KeyEvent.KEYCODE_DPAD_CENTER); check(confirmations == 2)
             main { controller.state.value = HistoryClearUiState() }; settle()
             result.putBoolean("geometry_stable", true)

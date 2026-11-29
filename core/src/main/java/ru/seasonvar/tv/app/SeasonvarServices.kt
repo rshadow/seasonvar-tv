@@ -22,6 +22,11 @@ interface SeasonvarServices {
     val listResourcePermits: Semaphore
     suspend fun preparePoster(image: PrefetchImage)
     val account: AccountRepository
+    val listFilterPreferences: ru.seasonvar.tv.ui.filters.ListFilterPreferences
+    val reviews: ru.seasonvar.tv.data.reviews.ReviewsRepository
+    val updates: ru.seasonvar.tv.data.update.UpdateRepository
+    val updateInstaller: ru.seasonvar.tv.data.update.UpdateInstaller
+    val smartContinueCache: ru.seasonvar.tv.data.smart.PreferencesSmartContinueCache
     val comments: CommentsRepository
     val searchHistory: SearchHistory
     val networkSettings: NetworkSettings

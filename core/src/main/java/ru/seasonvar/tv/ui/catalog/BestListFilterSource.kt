@@ -1,6 +1,6 @@
 package ru.seasonvar.tv.ui.catalog
 
-import ru.seasonvar.tv.R
+import ru.seasonvar.core.R
 import ru.seasonvar.tv.data.*
 import ru.seasonvar.tv.ui.filters.*
 import java.time.LocalDate

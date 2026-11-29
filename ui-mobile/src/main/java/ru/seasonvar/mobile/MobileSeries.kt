@@ -1,5 +1,8 @@
 package ru.seasonvar.mobile
 
+import androidx.compose.foundation.clickable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,10 +20,18 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, play: (String?) -> Unit, showActors: Boolean, showComments: Boolean, onEpisodeMarks: ((String) -> Unit)? = null) {
+internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, model: MobileBrowseModel, play: (String?) -> Unit, showActors: Boolean, showComments: Boolean, onEpisodeMarks: ((String) -> Unit)? = null) {
     var choice by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val entry = state.entry ?: return
     val detail = state.details
+    val failure = state.failure
+    val commentFeed = remember(entry.id) { ru.seasonvar.tv.ui.details.SeasonCommentFeed() }
+    val comments by commentFeed.entriesFlow.collectAsStateWithLifecycle()
+    val commentsFailed by commentFeed.failedFlow.collectAsStateWithLifecycle()
+    val nextPage by commentFeed.nextFlow.collectAsStateWithLifecycle()
+    val commentLoader = model.details.loadComments
+    val scope = rememberCoroutineScope()
     val selectedTranslation = state.translation
     val episodes = selectedTranslation?.episodes.orEmpty()
     val canPlay = detail != null && detail.playbackUnavailableReason == null
@@ -29,7 +40,7 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Poster(state.entry.largePosterUrl ?: state.entry.posterUrl, Modifier.width(108.dp).height(156.dp))
+                Poster(entry.largePosterUrl ?: entry.posterUrl, Modifier.width(108.dp).height(156.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     detail?.facts?.filter { it.second.isNotBlank() }?.take(4)?.forEach { (name, value) ->
                         Text("$name · $value", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -39,13 +50,13 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
         }
         when {
             state.loading -> item { Loading() }
-            state.error != null -> item { Failure(state.error) { model.openSeries(state.entry) } }
+            failure != null -> item { Failure(failure.message(), model.details::retry) }
             detail != null -> {
                 if (canPlay) state.playButtonLabel()?.let { action ->
                     item { Button(onClick = { play(null) }, modifier = Modifier.fillMaxWidth()) { Text(action) } }
                 }
                 item {
-                    val number = detail.seasons.firstOrNull { it.id == detail.entry.id }?.number ?: state.entry.season
+                    val number = detail.seasons.firstOrNull { it.id == detail.entry.id }?.number ?: entry.season
                     val season = number?.let { "Сезон $it" } ?: "Сезон"
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { choice = "season" }, enabled = detail.seasons.size > 1,
@@ -54,7 +65,17 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                             modifier = Modifier.weight(1f)) { Text(selectedTranslation?.label ?: "Озвучка", maxLines = 2) }
                     }
                 }
-                state.selectionHint?.let { item { Text(it) } }
+                if (state.selectionFailure != null) item { Text("Озвучка или серия из списка недоступна. Выберите другую.") }
+                entry.accountProgress?.let { progress ->
+                    if (progress.seasons != null || progress.episodes != null) item {
+                        val values = listOfNotNull(
+                            progress.seasons?.let { stringResource(R.string.details_progress_season, it.marked, it.total) },
+                            progress.episodes?.let { stringResource(R.string.details_progress_episode, it.counter.marked, it.counter.total) },
+                        )
+                        Text(values.joinToString(" · "))
+                    }
+                }
+                item { TextButton(onClick = model::openReviews) { Text(stringResource(R.string.reviews_read)) } }
                 if (canPlay) {
                     val initial = if (expanded) episodes else {
                         val active = episodes.indexOfFirst { it.id == state.episodeId }
@@ -62,7 +83,7 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                         episodes.drop(start).take(5)
                     }
                     items(initial, key = { "episode-" + it.id }) { episode ->
-                        val position = state.resumeFor(episode.id)?.positionMillis?.takeIf { it > 0 }
+                        val position = state.seasonResume?.takeIf { it.translationId == state.translationId && it.episodeId == episode.id }?.positionMillis?.takeIf { it > 0 }
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
                                 ListLink(stringResource(R.string.episode_number, episode.label), position?.let(::time) ?: "▶") { play(episode.id) }
@@ -87,7 +108,9 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                     item {
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(detail.actors) { actor ->
-                                Column(Modifier.width(96.dp)) {
+                                val url = actor.url
+                                val action = if (url == null) Modifier else Modifier.clickable { model.openActor(actor.name, url) }
+                                Column(Modifier.width(96.dp).then(action)) {
                                     Poster(actor.photoUrl, Modifier.fillMaxWidth().height(120.dp))
                                     Text(actor.name)
                                 }
@@ -95,14 +118,17 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                         }
                     }
                 }
-                if (showComments) {
-                    if (state.comments.isNotEmpty()) {
+                if (showComments && commentLoader != null) {
+                    if (comments.isNotEmpty()) {
                         item { Text("Комментарии", style = MaterialTheme.typography.titleLarge) }
-                        items(state.comments, key = { "comment-" + it.id }) { MobileComment(it) }
+                        items(comments, key = { "comment-" + it.id }) { MobileComment(it) }
                     }
-                    if (state.commentsError != null) item { Failure(state.commentsError, model::loadComments) }
-                    else if (state.commentPage != null) item(key = "comments-" + state.commentPage) {
-                        LaunchedEffect(state.commentPage) { model.loadComments() }
+                    if (commentsFailed) item { Failure("Не удалось загрузить комментарии.") {
+                        commentFeed.retry()
+                        nextPage?.let { scope.launch { commentFeed.append(it, entry, commentLoader) } }
+                    } }
+                    else if (nextPage != null) item(key = "comments-$nextPage") {
+                        LaunchedEffect(nextPage) { nextPage?.let { commentFeed.append(it, entry, commentLoader) } }
                         Loading()
                     }
                 }

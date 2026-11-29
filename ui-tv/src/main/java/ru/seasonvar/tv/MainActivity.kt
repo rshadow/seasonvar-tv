@@ -53,8 +53,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var listRefresh: ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator
 
     private val playbackLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) result.data?.let { data ->
-            detailsModel.onPlaybackFinished(data.getStringExtra("season"), data.getStringExtra("translation"), data.getStringExtra("episode"))
+        if (result.resultCode == RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
+            detailsModel.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId)
         }
     }
 
@@ -267,7 +267,6 @@ class MainActivity : ComponentActivity() {
                 onFeedVisible = { feed -> models.getValue(feed).activate() },
                 onListVisibilityChange = { section ->
                     listRefresh.setVisible(section)
-                    container.continueForeground = section == ru.seasonvar.tv.ui.navigation.Section.SMART_CONTINUE
                 },
                 connectionCheck = connectionCheck,
                 onConnectionRefresh = connectionCheckModel::refresh,

@@ -24,9 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.settings.PacSettings
-import ru.seasonvar.tv.data.network.ProxyProtocol
 import ru.seasonvar.tv.data.network.ProxyConfiguration
-import ru.seasonvar.tv.data.network.canonicalHost
 import ru.seasonvar.tv.ui.RemoteTextField
 import ru.seasonvar.tv.ui.SettingsChoiceDialog
 import ru.seasonvar.tv.ui.ThemeButton
@@ -53,13 +51,7 @@ internal fun ProxySetting(value: ProxyConfiguration, onSave: suspend (ProxyConfi
             Text(stringResource(SharedR.string.proxy_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
         }
         Spacer(Modifier.width(d.spacingMedium))
-        Text(stringResource(when (value) {
-            ProxyConfiguration.Disabled -> SharedR.string.proxy_off
-            ProxyConfiguration.Unavailable -> SharedR.string.proxy_unavailable
-            ProxyConfiguration.AntiZapret -> SharedR.string.proxy_antizapret
-            is ProxyConfiguration.Pac -> SharedR.string.proxy_pac
-            is ProxyConfiguration.Server -> proxyLabel(value.protocol)
-        }), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.primary), fontWeight = SeasonvarTheme.textWeight { focused })
+        Text(stringResource(proxyLabel(value)), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.primary), fontWeight = SeasonvarTheme.textWeight { focused })
     }
     if (open) ProxyDialog(value, onSave, ::close)
 }
@@ -68,14 +60,9 @@ internal fun ProxySetting(value: ProxyConfiguration, onSave: suspend (ProxyConfi
 private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfiguration) -> Boolean, onClose: () -> Unit) {
     val app = LocalContext.current.applicationContext as ru.seasonvar.tv.SeasonvarApplication
     val server = value as? ProxyConfiguration.Server ?: remember { app.networkSettings.savedManualProxy() }
-    var choice by remember { mutableStateOf(when (value) {
-        ProxyConfiguration.Disabled -> ProxyChoice.OFF
-        ProxyConfiguration.AntiZapret -> ProxyChoice.ANTIZAPRET
-        is ProxyConfiguration.Pac -> ProxyChoice.PAC
-        else -> if ((value as? ProxyConfiguration.Server)?.protocol == ProxyProtocol.SOCKS5) ProxyChoice.SOCKS else ProxyChoice.HTTP
-    }) }
-    val enabled = choice == ProxyChoice.HTTP || choice == ProxyChoice.SOCKS
-    val pacMode = choice == ProxyChoice.PAC || choice == ProxyChoice.ANTIZAPRET
+    var choice by remember { mutableStateOf(ProxyChoice.from(value)) }
+    val enabled = choice.usesServer
+    val pacMode = choice.usesPac
     var pacUrl by remember { mutableStateOf((value as? ProxyConfiguration.Pac)?.url ?: app.networkSettings.savedPacUrl()) }
     var host by remember { mutableStateOf(server?.host.orEmpty()) }
     var port by remember { mutableStateOf(server?.port?.toString().orEmpty()) }
@@ -92,13 +79,7 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
     fun save() {
         if (busy) return
         val config = try {
-            when (choice) {
-                ProxyChoice.OFF -> ProxyConfiguration.Disabled
-                ProxyChoice.ANTIZAPRET -> ProxyConfiguration.AntiZapret
-                ProxyChoice.PAC -> ProxyConfiguration.Pac(pacUrl.trim())
-                else -> ProxyConfiguration.Server(canonicalHost(host), port.toInt(), username, password,
-                    if (choice == ProxyChoice.SOCKS) ProxyProtocol.SOCKS5 else ProxyProtocol.HTTP_CONNECT)
-            }
+            choice.configuration(pacUrl, host, port, username, password)
         } catch (_: IllegalArgumentException) { showShortMessage(context, if (pacMode) SharedR.string.pac_invalid_url else SharedR.string.proxy_invalid); return }
         busy = true
         scope.launch {
@@ -125,8 +106,7 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
                         focus[7], focus[8], focus[6], busy || choice == ProxyChoice.ANTIZAPRET,
                         previous = focus[0], keyboardType = KeyboardType.Uri,
                         onNext = { focus[8].requestFocus() })
-                    PacOptions(app, if (choice == ProxyChoice.ANTIZAPRET) ProxyConfiguration.AntiZapret
-                        else runCatching { ProxyConfiguration.Pac(pacUrl.trim()) }.getOrNull(), busy,
+                    PacOptions(app, choice.pacCandidate(pacUrl), busy,
                         focus[8], focus[9], if (choice == ProxyChoice.PAC) focus[7] else focus[0], focus[5], focus[6])
                 } else if (enabled) {
                     RemoteTextField(host, { host = it }, SharedR.string.proxy_host, false, focus[1], focus[2], focus[6], busy || !enabled,
@@ -155,10 +135,3 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
     LaunchedEffect(Unit) { repeat(2) { withFrameNanos { } }; focus[0].requestFocus() }
     DisposableEffect(Unit) { onDispose { username = ""; password = "" } }
 }
-
-private enum class ProxyChoice(val label: Int) {
-    OFF(SharedR.string.proxy_off), HTTP(SharedR.string.proxy_http), SOCKS(SharedR.string.proxy_socks5),
-    PAC(SharedR.string.proxy_pac), ANTIZAPRET(SharedR.string.proxy_antizapret)
-}
-
-private fun proxyLabel(protocol: ProxyProtocol): Int = if (protocol == ProxyProtocol.SOCKS5) SharedR.string.proxy_socks5 else SharedR.string.proxy_http

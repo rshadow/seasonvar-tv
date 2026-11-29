@@ -19,7 +19,7 @@ import ru.seasonvar.tv.data.smart.*
 import ru.seasonvar.tv.ui.catalog.*
 import java.io.IOException
 
-class SmartContinueViewModel internal constructor(
+class SmartContinueViewModel(
     private val session: StateFlow<AccountSession>,
     private val load: suspend () -> SmartContinuePage,
     private val cache: SmartContinueCache,
@@ -29,6 +29,7 @@ class SmartContinueViewModel internal constructor(
     val state = mutableState.asStateFlow()
     private var refreshJob: Job? = null
     private var visible = false
+    private val foregroundScreen = Any()
     private var started = false
     private var preloaded = false
     private var dirty = true
@@ -51,10 +52,15 @@ class SmartContinueViewModel internal constructor(
     fun setVisible(value: Boolean) {
         val entering = value && !visible
         visible = value
+        shared?.setVisible(foregroundScreen, value)
         val refreshOnEntry = entering && !preloaded
         if (entering) preloaded = false
         if (value && (refreshOnEntry || dirty || !state.value.loaded) && !state.value.loading) refresh()
     }
+    override fun onCleared() {
+        shared?.setVisible(foregroundScreen, false)
+    }
+
     fun preload() {
         if (started || session.value.user == null) return
         preloaded = true

@@ -38,6 +38,8 @@ import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.ui.account.AccountViewModel
 import ru.seasonvar.tv.ui.account.MarkRemovalViewModel
 import ru.seasonvar.tv.data.SeriesEntry
+import ru.seasonvar.tv.data.playback.PlaybackResult
+import ru.seasonvar.tv.ui.update.UpdateViewModel
 import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
 import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
@@ -61,8 +63,12 @@ class MobileActivity : ComponentActivity() {
         MarkRemovalViewModel.Factory(services.account, services.accountMarks, onRemoved = {})
     }
 
+    private val update: UpdateViewModel by viewModels {
+        UpdateViewModel.Factory(services.updates, ru.seasonvar.core.BuildConfig.VERSION_NAME)
+    }
+
     private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        model.refreshResume(result.data?.getStringExtra("season"))
+        model.onPlaybackFinished(PlaybackResult.read(result.data))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,20 +83,19 @@ class MobileActivity : ComponentActivity() {
             val font by services.appSettings.fontSize.collectAsStateWithLifecycle()
             val density = LocalDensity.current
             val hidden by services.appSettings.hiddenSections.collectAsStateWithLifecycle()
-            LaunchedEffect(accountState.busy, user.version, model.tab, model.page, model.settings, model.series?.entry?.id, hidden) {
-                if (!accountState.busy) {
-                    model.initialize(user.user != null)
-                    model.accountReady(user.user != null)
-                }
+            val details by model.details.state.collectAsStateWithLifecycle()
+            LaunchedEffect(accountState.busy, user.version, model.tab, model.page, model.settings, details.entry?.id, hidden) {
+                model.activate(user.user != null, accountState.busy)
             }
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * font.scale)) {
                 MobileTheme(services) {
                     val markState by marks.state.collectAsStateWithLifecycle()
-                    MobileScreen(model, user, accountState, account, services,
+                    MobileScreen(model, details, user, accountState, account, services, update,
                         onMarks = if (user.user != null) { entry, fromDetails -> marks.show(entry, fromDetails = fromDetails) } else null,
-                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations) },
+                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAbout) },
                         play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
                     MobileMarksDialog(markState, marks)
+                    MobileHistoryClear(model.historyClear)
                 }
             }
         }
@@ -98,7 +103,7 @@ class MobileActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        services.accountMarks.retry()
+        model.resume()
     }
 }
 
@@ -124,10 +129,11 @@ internal val LocalAppearance = androidx.compose.runtime.staticCompositionLocalOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data.account.AccountSession,
-    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, services: SeasonvarServices, onMarks: ((SeriesEntry, Boolean) -> Unit)?, settingsScreen: @Composable () -> Unit, play: (String?) -> Unit) {
+private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.details.DetailsUiState, session: ru.seasonvar.tv.data.account.AccountSession,
+    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, services: SeasonvarServices, update: UpdateViewModel, onMarks: ((SeriesEntry, Boolean) -> Unit)?, settingsScreen: @Composable () -> Unit, play: (String?) -> Unit) {
     val page = model.page
-    val series = model.series
+    val series = details.entry
+    val reviews = model.reviews
     val settings = model.settings
     val holder = rememberSaveableStateHolder()
     val order by services.appSettings.menuOrder.collectAsStateWithLifecycle()
@@ -146,7 +152,8 @@ private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data
             TopAppBar(
                 title = { Text(when {
                     settings -> "Настройки"
-                    series != null -> series.entry.title
+                    reviews != null && series != null -> "Рецензии · " + series.title
+                    series != null -> series.title
                     page != null -> page.title
                     model.tab == MobileTab.HOME -> "Seasonvar"
                     else -> model.tab.label
@@ -155,7 +162,7 @@ private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data
                     if (hasBack) TextButton(onClick = { model.back() }) { Text("‹ Назад") }
                 },
                 actions = {
-                    if (series != null && onMarks != null) {
+                    if (series != null && reviews == null && onMarks != null) {
                         MarkActionsButton(androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.series_actions_menu)) {
                             model.markEntry()?.let { onMarks(it, true) }
                         }
@@ -165,7 +172,7 @@ private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data
             )
         },
         bottomBar = {
-            if (!settings && series == null) NavigationBar {
+            if (!settings && page != MobilePage.About && series == null) NavigationBar {
                 MobileTab.entries.forEach { tab ->
                     NavigationBarItem(selected = model.tab == tab, onClick = { model.selectTab(tab) },
                         icon = { Text(tab.icon, style = MaterialTheme.typography.titleLarge) }, label = { Text(tab.label) })
@@ -176,17 +183,19 @@ private fun MobileScreen(model: MobileBrowseModel, session: ru.seasonvar.tv.data
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 settings -> settingsScreen()
-                series != null -> holder.SaveableStateProvider("series-" + series.entry.id) {
-                    MobileSeries(series, model, play, showActors, showComments,
+                reviews != null -> MobileReviews(reviews)
+                series != null -> holder.SaveableStateProvider("series-" + series.id) {
+                    MobileSeries(details, model, play, showActors, showComments,
                         onEpisodeMarks = onMarks?.let { show -> { episode -> model.markEntry(episode)?.let { show(it, true) } } })
                 }
-                page != null -> holder.SaveableStateProvider("page-" + page.toString()) {
-                    MobileList(model, page, prefetchImages = images, onMarks = listMarks)
+                page == MobilePage.About -> MobileAbout(services, update)
+                page != null -> holder.SaveableStateProvider("page-${model.actorDepth}-$page") {
+                    MobileFeed(model, page, images, listMarks)
                 }
                 else -> holder.SaveableStateProvider(model.tab.name) {
                     when (model.tab) {
                         MobileTab.HOME -> MobileHome(model, homeGroups, listMarks)
-                        MobileTab.CATALOG -> MobileCatalog(model, images, listMarks)
+                        MobileTab.CATALOG -> MobileCatalog(model, images, listMarks, session.user != null)
                         MobileTab.SEARCH -> MobileSearch(model, images, listMarks)
                         MobileTab.PERSONAL -> MobilePersonal(model, session, accountState, account, personalPages)
                     }

@@ -151,7 +151,7 @@ internal fun sectionTitle(item: Section): Int = when (item) {
     Section.BEST -> R.string.best_title
     Section.ANNOUNCEMENTS -> R.string.announcements_title
     Section.SETTINGS -> SharedR.string.settings_title
-    Section.ABOUT -> R.string.about_title
+    Section.ABOUT -> SharedR.string.about_title
 }
 
 internal fun menuGroupTitle(group: MenuGroup): Int = when (group) {
@@ -1062,7 +1062,7 @@ internal fun CatalogPane(
                         .focusProperties { left = menuFocus; right = layoutFocus }.then(enterCards),
                     icon = R.drawable.ic_filter, badgeCount = filterState.activeCount, actionEnabled = privateActionsEnabled,
                 )
-                if (historyClear != null) ThemeButton(stringResource(R.string.history_clear_action), historyClear::ask,
+                if (historyClear != null) ThemeButton(stringResource(SharedR.string.history_clear_action), historyClear::ask,
                     Modifier.focusRequester(clearFocus).focusProperties { left = menuFocus; right = layoutFocus }.then(enterCards),
                     icon = R.drawable.ic_delete,
                     actionEnabled = privateActionsEnabled && state.loaded && !state.loading && state.entries.isNotEmpty() && clearState?.busy != true)
@@ -1171,7 +1171,7 @@ private fun SelectedDescription(entry: SeriesEntry, description: () -> Descripti
         state.key != entry.key || state.loading -> entry.previewDescription ?: stringResource(R.string.description_loading)
         state.failed -> entry.previewDescription ?: stringResource(R.string.description_error)
         state.description?.paragraphs.isNullOrEmpty() -> entry.previewDescription ?: stringResource(R.string.description_empty)
-        else -> state.description.paragraphs.joinToString("\n\n")
+        else -> state.description?.paragraphs.orEmpty().joinToString("\n\n")
     }
     observer?.textPrepared(android.os.Debug.threadCpuTimeNanos() - start)
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

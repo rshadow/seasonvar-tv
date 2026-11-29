@@ -37,18 +37,7 @@ internal fun ConnectionChecks(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
         ConnectionTarget.entries.forEach { target ->
             val result = state.results.getValue(target)
-            val description = stringResource(when (result.status) {
-                ConnectionStatus.CHECKING -> SharedR.string.connection_checking
-                ConnectionStatus.AVAILABLE -> SharedR.string.connection_available
-                ConnectionStatus.FAILED -> when (result.failure) {
-                    ConnectionFailure.TIMEOUT -> SharedR.string.connection_timeout
-                    ConnectionFailure.TLS -> SharedR.string.connection_tls_failure
-                    ConnectionFailure.HTTP -> SharedR.string.connection_http_failure
-                    ConnectionFailure.CONTENT -> SharedR.string.connection_content_failure
-                    ConnectionFailure.SOURCE -> SharedR.string.connection_source_failure
-                    else -> SharedR.string.connection_network_failure
-                }
-            })
+            val description = stringResource(connectionResultLabel(result))
             Row(Modifier.weight(1f).height(d.headerButtonSize).semantics(mergeDescendants = true) {
                 stateDescription = description
             }, verticalAlignment = Alignment.CenterVertically,
@@ -63,7 +52,7 @@ internal fun ConnectionChecks(
                         ConnectionStatus.CHECKING -> SeasonvarTheme.statusPending
                         ConnectionStatus.FAILED -> SeasonvarTheme.statusFailure
                     })
-                Text(stringResource(target.label()), color = MaterialTheme.colorScheme.onBackground,
+                Text(stringResource(connectionLabel(target)), color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -71,7 +60,7 @@ internal fun ConnectionChecks(
     val summary = when {
         state.checking -> stringResource(SharedR.string.connection_checking)
         state.failed.isEmpty() -> stringResource(SharedR.string.connection_all_available)
-        else -> stringResource(SharedR.string.connection_failed, state.failed.map { stringResource(it.label()) }.joinToString(", "))
+        else -> stringResource(SharedR.string.connection_failed, state.failed.map { stringResource(connectionLabel(it)) }.joinToString(", "))
     }
     Text(summary, Modifier.fillMaxWidth().height(d.headerButtonSize),
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -87,10 +76,4 @@ internal fun SettingsRefreshHeader(title: Int, refreshLabel: Int, refresh: () ->
         ThemeButton(stringResource(refreshLabel), refresh, Modifier.size(d.headerButtonSize).then(buttonModifier),
             icon = R.drawable.ic_reload, contentPadding = PaddingValues(d.spacingSmall))
     }
-}
-
-private fun ConnectionTarget.label() = when (this) {
-    ConnectionTarget.SITE -> SharedR.string.connection_site
-    ConnectionTarget.POSTERS -> SharedR.string.connection_posters
-    ConnectionTarget.VIDEO -> SharedR.string.connection_video
 }

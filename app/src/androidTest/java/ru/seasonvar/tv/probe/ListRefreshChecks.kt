@@ -134,7 +134,7 @@ internal class ListRefreshChecks(
             check(fixture.shown.get() == section && focusedCard() != null) { "Right did not enter $section" }
             sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); settle()
         }
-        for (label in listOf(SharedR.string.start_page_title, R.string.about_github)) {
+        for (label in listOf(SharedR.string.start_page_title, SharedR.string.about_github)) {
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
             sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT); settle()
             check(find(uiAutomation.rootInActiveWindow) { node ->

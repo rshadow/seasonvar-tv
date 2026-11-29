@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import ru.seasonvar.tv.data.network.NetworkConfiguration
 import ru.seasonvar.tv.ui.navigation.Section
 
-internal class ListRefreshCoordinator(
+class ListRefreshCoordinator(
     private val scope: CoroutineScope?,
     initial: NetworkConfiguration,
     private val prepare: suspend (NetworkConfiguration) -> Unit,

@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.catalog
 
+import ru.seasonvar.core.R as SharedR
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -34,24 +36,6 @@ import ru.seasonvar.tv.ui.filters.FilterRow
 import ru.seasonvar.tv.ui.navigation.backNavigationKeys
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
-private data class CatalogCondition(val id: String, val title: Int, val fields: List<Pair<String, Int>>)
-
-private val conditions = listOf(
-    CatalogCondition("country", R.string.filter_country, listOf("country" to R.string.filter_country,
-        "countryNot" to R.string.catalog_country_exclude, "origin" to R.string.catalog_origin)),
-    CatalogCondition("genres", R.string.filter_genre, emptyList()),
-    CatalogCondition("year", R.string.catalog_year, listOf("year" to R.string.catalog_year, "yearOp" to R.string.catalog_comparison)),
-    CatalogCondition("seasons", R.string.catalog_seasons, listOf("seasons" to R.string.catalog_seasons, "seasonsOp" to R.string.catalog_comparison)),
-    CatalogCondition("rating", R.string.catalog_rating, listOf("ratingSource" to R.string.catalog_rating_source,
-        "rating" to R.string.catalog_rating_group, "ratingOp" to R.string.catalog_comparison)),
-    CatalogCondition("voice", R.string.catalog_voice, listOf("voice" to R.string.catalog_voice)),
-    CatalogCondition("quality", R.string.catalog_quality, listOf("fhd" to R.string.best_filter_fhd,
-        "hd" to R.string.best_filter_hd, "sub" to R.string.best_filter_subtitles)),
-    CatalogCondition("personal", R.string.catalog_personal, listOf("mark" to R.string.best_filter_watching,
-        "history" to R.string.best_filter_history, "nw" to R.string.best_filter_blacklist)),
-    CatalogCondition("sort", R.string.catalog_sort, listOf("sort" to R.string.catalog_sort)),
-)
-
 private fun optionsSummary(state: BrowseCatalogState, key: String, values: Set<String>) =
     state.options?.choices?.get(key).orEmpty().filter { it.value in values }.joinToString(" · ") { it.label }
 
@@ -61,10 +45,10 @@ internal fun BrowseCatalogFilters(state: BrowseCatalogState, controller: BrowseC
     menuFocus: FocusRequester, onResults: (FocusRequester) -> Unit) {
     val d = SeasonvarTheme.dimensions
     var group by remember { mutableStateOf<CatalogCondition?>(null) }
-    val focuses = remember(firstFocus) { conditions.associate { it.id to if (it.id == "country") firstFocus else FocusRequester() } }
+    val focuses = remember(firstFocus) { catalogConditions.associate { it.id to if (it.id == "country") firstFocus else FocusRequester() } }
     val resetFocus = remember { FocusRequester() }
-    val upper = conditions.take(5)
-    val lower = conditions.drop(5)
+    val upper = catalogConditions.take(5)
+    val lower = catalogConditions.drop(5)
     val upperFocuses = upper.map { focuses.getValue(it.id) }
     val lowerFocuses = lower.map { focuses.getValue(it.id) } + applyFocus
     fun resultsKey(button: FocusRequester) = Modifier.onPreviewKeyEvent {
@@ -109,7 +93,7 @@ internal fun BrowseCatalogFilters(state: BrowseCatalogState, controller: BrowseC
                 if (top) {
                     Spacer(Modifier.width(d.headerButtonSize))
                 } else {
-                    ThemeButton(stringResource(R.string.filters_apply), controller::apply,
+                    ThemeButton(stringResource(SharedR.string.filters_apply), controller::apply,
                         Modifier.weight(1f).height(d.headerButtonSize).focusRequester(applyFocus)
                             .focusProperties { left = focuses.getValue("sort"); right = resetFocus; up = upperFocuses.last() }
                             .then(resultsKey(applyFocus)),
@@ -134,7 +118,7 @@ internal fun BrowseCatalogFilters(state: BrowseCatalogState, controller: BrowseC
 private fun CatalogResetButton(onReset: () -> Unit, actionEnabled: Boolean, modifier: Modifier) {
     val d = SeasonvarTheme.dimensions
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.catalog_reset_filters)
+    val label = stringResource(SharedR.string.catalog_reset_filters)
     var focused by remember { mutableStateOf(false) }
     Box {
         ThemeButton(label, onReset, modifier.onFocusChanged { focused = it.isFocused },
@@ -164,9 +148,9 @@ private fun CatalogConditionDialog(condition: CatalogCondition, state: BrowseCat
         else condition.fields.map { it.first to stringResource(it.second) }
     val direct = condition.fields.size == 1
     val selectedKey = if (direct) condition.fields.first().first else choosing
-    val include = stringResource(R.string.catalog_genre_include)
-    val exclude = stringResource(R.string.catalog_genre_exclude)
-    val ignore = stringResource(R.string.catalog_genre_ignore)
+    val include = stringResource(SharedR.string.catalog_genre_include)
+    val exclude = stringResource(SharedR.string.catalog_genre_exclude)
+    val ignore = stringResource(SharedR.string.catalog_genre_ignore)
     val choices = if (selectedKey == null) emptyList() else if (genres) listOf(FilterOption("all", ignore), FilterOption("include", include), FilterOption("exclude", exclude))
         else options.choices[selectedKey].orEmpty()
     val selectedValue = if (selectedKey == null) "" else if (genres) when (selectedKey) {
@@ -187,7 +171,7 @@ private fun CatalogConditionDialog(condition: CatalogCondition, state: BrowseCat
                     color = MaterialTheme.colorScheme.onBackground)
                 ThemeButton(stringResource(R.string.filters_back), ::back, Modifier.focusRequester(closeFocus).height(d.headerButtonSize))
             }
-            if (condition.id == "rating") Text(stringResource(R.string.catalog_rating_hint), style = MaterialTheme.typography.bodySmall,
+            if (condition.id == "rating") Text(stringResource(SharedR.string.catalog_rating_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             key(selectedKey) {
                 val rows = if (selectedKey != null) choices.map { it.value to it.label } else fields
@@ -209,10 +193,7 @@ private fun CatalogConditionDialog(condition: CatalogCondition, state: BrowseCat
                             checkboxChecked = if (toggle) state.draft[key] == "true" else null) {
                             if (selectedKey != null) {
                                 if (genres) {
-                                    for ((name, mode) in listOf("genres" to "include", "excludedGenres" to "exclude")) {
-                                        val set = state.draft.genres(name) - selectedKey
-                                        controller.choose(name, (if (key == mode) set + selectedKey else set).sorted().joinToString(","))
-                                    }
+                                    controller.chooseGenre(state.draft, selectedKey, key)
                                 } else controller.choose(selectedKey, key)
                                 if (direct) onClose() else { returnField = selectedKey; choosing = null }
                             } else if (toggle) controller.choose(key, (state.draft[key] != "true").toString())

@@ -2,7 +2,7 @@ package ru.seasonvar.tv.ui.catalog
 
 import ru.seasonvar.tv.data.SeriesEntry
 
-internal fun reconcileCatalogEntries(
+fun reconcileCatalogEntries(
     previous: List<SeriesEntry>,
     incoming: List<SeriesEntry>,
     keepUnresolved: Boolean,
