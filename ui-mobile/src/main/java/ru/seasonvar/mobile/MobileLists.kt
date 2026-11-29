@@ -27,8 +27,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.seasonvar.core.R
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
 import ru.seasonvar.tv.ui.catalog.CatalogRows
 import ru.seasonvar.tv.ui.catalog.window
@@ -74,8 +77,8 @@ internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit)
 
 @Composable
 internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: CatalogUiState,
-    modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null) {
-    val list = rememberLazyListState()
+    modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null,
+    list: LazyListState = rememberLazyListState(), onOpen: (SeriesEntry) -> Unit = model::openSeries) {
     val window = state.window
     val parsed = window?.state?.collectAsStateWithLifecycle()?.value
     val rows = CatalogRows(state, parsed)
@@ -96,7 +99,7 @@ internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: Catal
                 Text(if (page == MobilePage.Search) "Ничего не найдено" else "В списке пока нет сериалов", Modifier.padding(16.dp))
             }
             else -> {
-                seriesRows(entries, model, onMarks)
+                seriesRows(entries, model, onMarks, onOpen)
                 if (failure != null) item { Failure(failure.message()) { model.reload(page) } }
                 if (state.loading || rows.loadingMore) item { Loading() }
             }
@@ -154,7 +157,8 @@ private fun PrefetchCards(model: MobileBrowseModel, entries: List<SeriesEntry>, 
     }
 }
 
-private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBrowseModel, onMarks: ((SeriesEntry) -> Unit)?) {
+private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBrowseModel,
+    onMarks: ((SeriesEntry) -> Unit)?, onOpen: (SeriesEntry) -> Unit) {
     val occurrences = mutableMapOf<String, Int>()
     val keys = entries.map { entry ->
         val count = occurrences.getOrDefault(entry.key, 0)
@@ -163,7 +167,7 @@ private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBr
     }
     items(entries.size, key = keys::get) { index ->
         val entry = currentEntry(model, entries[index])
-        SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }) { model.openSeries(entry) }
+        SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }) { onOpen(entry) }
         HorizontalDivider(Modifier.padding(start = 92.dp))
     }
 }
@@ -202,8 +206,34 @@ internal fun Poster(url: String, modifier: Modifier) {
         modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
 }
 
+internal class SearchResultsScroll {
+    private data class Position(val query: String, val index: Int, val offset: Int, val viewport: IntSize)
+    private var pending: Position? = null
+
+    fun save(query: String, list: LazyListState) {
+        pending = Position(query, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, list.layoutInfo.viewportSize)
+    }
+
+    suspend fun restore(query: String, list: LazyListState) {
+        val position = pending ?: return
+        if (position.query != query) {
+            pending = null
+            return
+        }
+        // The first layout can precede the bottom navigation. Allow a different viewport after rotation.
+        withTimeoutOrNull(300) {
+            snapshotFlow { list.layoutInfo.viewportSize }.first { it == position.viewport }
+        }
+        if (pending === position) {
+            pending = null
+            list.scrollToItem(position.index, position.offset)
+        }
+    }
+}
+
 @Composable
 internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
+    val scroll = model.searchScroll
     val keyboard = LocalSoftwareKeyboardController.current
     val search = model.search
     val state by search.state.collectAsStateWithLifecycle()
@@ -232,7 +262,10 @@ internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean, onM
                 if (state.historyFailed) item { Text("Не удалось загрузить историю поиска.") }
             }
         } else key(state.query) {
-            MobileList(model, MobilePage.Search, state.results, Modifier.weight(1f), prefetchImages, onMarks)
+            val list = rememberLazyListState()
+            LaunchedEffect(list) { scroll.restore(state.query, list) }
+            MobileList(model, MobilePage.Search, state.results, Modifier.weight(1f), prefetchImages, onMarks, list = list,
+                onOpen = { entry -> scroll.save(state.query, list); model.openSeries(entry) })
         }
     }
 }

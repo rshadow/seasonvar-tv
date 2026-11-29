@@ -23,7 +23,7 @@ class SearchViewModelTest {
     @After fun teardown() { Dispatchers.resetMain() }
     private fun entry(id: String) = SeriesEntry(id, "https://seasonvar.ru/serial-$id-test.html", id, null, "", "")
     private fun model(search: suspend (String) -> List<SeriesEntry>) =
-        SearchViewModel(search).also { it.activate() }
+        SearchViewModel(search).also { it.setSectionSelected(true) }
 
     @Test fun typing_is_debounced_and_blank_query_clears_results_without_request() = runTest(dispatcher) {
         val calls = mutableListOf<String>()
@@ -51,11 +51,11 @@ class SearchViewModelTest {
         val model = model { calls++; if (calls > 1) gate.await(); listOf(entry(calls.toString())) }
         model.queryChanged("test"); model.submit(); runCurrent()
         val rows = model.state.value.results.entries
-        model.deactivate(); model.cancelForNetworkChange(); model.networkChanged(); runCurrent()
+        model.setSectionSelected(false); model.cancelForNetworkChange(); model.networkChanged(); runCurrent()
         assertEquals(2, calls); assertSame(rows, model.state.value.results.entries)
         gate.complete(Unit); runCurrent()
         assertEquals("2", model.state.value.results.entries.single().id)
-        model.activate(); runCurrent(); assertEquals(2, calls)
+        model.setSectionSelected(true); runCurrent(); assertEquals(2, calls)
     }
 
     @Test fun network_change_does_not_start_an_unused_or_erased_search() = runTest(dispatcher) {
@@ -63,7 +63,7 @@ class SearchViewModelTest {
         val model = model { calls++; emptyList() }
         model.networkChanged(); runCurrent(); assertEquals(0, calls)
         model.queryChanged("test"); model.submit(); runCurrent(); assertEquals(1, calls)
-        model.queryChanged(""); model.deactivate(); model.networkChanged(); runCurrent()
+        model.queryChanged(""); model.setSectionSelected(false); model.networkChanged(); runCurrent()
         assertEquals(1, calls)
     }
 
@@ -94,11 +94,11 @@ class SearchViewModelTest {
     @Test fun leaving_search_cancels_work_and_return_retries_pending_query() = runTest(dispatcher) {
         val calls = mutableListOf<String>()
         val model = model { calls += it; listOf(entry("1")) }
-        model.queryChanged("test"); runCurrent(); model.deactivate()
+        model.queryChanged("test"); runCurrent(); model.setSectionSelected(false)
         advanceUntilIdle()
         assertTrue(calls.isEmpty())
         assertFalse(model.state.value.results.loading)
-        model.activate(); runCurrent()
+        model.setSectionSelected(true); runCurrent()
         assertEquals(listOf("test"), calls)
     }
 

@@ -9,7 +9,7 @@ import ru.seasonvar.tv.ui.navigation.Section
 @Composable
 internal fun MainCatalogActivation(section: Section, waitingForStartPage: Boolean, browseCatalog: BrowseCatalogController?,
     onFeedVisible: (PublicFeed) -> Unit, onSmartVisible: (Boolean) -> Unit,
-    onPersonalVisible: (PersonalFeed?) -> Unit, onSearchVisible: (Boolean) -> Unit) {
+    onPersonalVisible: (PersonalFeed?) -> Unit, onSearchSelected: (Boolean) -> Unit) {
     val browsing = section == Section.CATALOG
     val smart = section == Section.SMART_CONTINUE
     val personalFeed = section.personalFeed
@@ -32,7 +32,7 @@ internal fun MainCatalogActivation(section: Section, waitingForStartPage: Boolea
         onDispose { onPersonalVisible(null) }
     }
     DisposableEffect(searching) {
-        onSearchVisible(searching)
-        onDispose { if (searching) onSearchVisible(false) }
+        onSearchSelected(searching)
+        onDispose { if (searching) onSearchSelected(false) }
     }
 }

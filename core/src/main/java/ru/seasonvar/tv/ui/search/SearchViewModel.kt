@@ -89,8 +89,13 @@ class SearchViewModel(
         }
     }
 
-    fun activate() {
-        if (active) return
+    /** Selection lasts while this section remains underneath its child screens. */
+    fun setSectionSelected(selected: Boolean) {
+        if (selected == active) return
+        if (selected) activate() else deactivate()
+    }
+
+    private fun activate() {
         active = true
         touchedDuringVisit = false
         mutableState.value = state.value.copy(showHistory = state.value.historyLoading || state.value.recentQueries.isNotEmpty(),
@@ -102,7 +107,7 @@ class SearchViewModel(
         if (active && historyDirty && !state.value.showHistory && state.value.results.loaded && state.value.results.failure == null) rememberCurrentQuery()
     }
 
-    fun deactivate() {
+    private fun deactivate() {
         rememberPendingQuery()
         active = false
         searchJob?.cancel()

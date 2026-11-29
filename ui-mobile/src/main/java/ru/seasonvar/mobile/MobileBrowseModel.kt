@@ -36,6 +36,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     private val browsing = child("browse", BrowseModels.Factory(services), BrowseModels::class.java)
     val catalog get() = browsing.catalog
     val search get() = browsing.search
+    val searchScroll = SearchResultsScroll()
     val historyClear get() = browsing.historyClear
     var details by mutableStateOf(browsing.details)
         private set
@@ -82,8 +83,9 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
             }
         }
         val visible = visiblePage()
-        val searchVisible = visible == MobilePage.Search
-        if (searchVisible) search.activate() else search.deactivate()
+        val searchSelected = !settings && (page == MobilePage.Search ||
+            tab == MobileTab.SEARCH && (page == null || page is MobilePage.Actor))
+        search.setSectionSelected(searchSelected)
         val smartVisible = signedIn && (visible == MobilePage.Continue ||
             visible == null && tab == MobileTab.HOME && details.state.value.entry == null && !settings &&
             Section.SMART_CONTINUE !in hidden)
@@ -193,7 +195,10 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     fun cardMark(id: String) = services.repository.cardMark(id)
     fun cardMarks(id: String) = services.repository.observeCardMark(id)
 
-    fun openSeries(entry: SeriesEntry) = details.open(entry)
+    fun openSeries(entry: SeriesEntry) {
+        if (visiblePage() == MobilePage.Search) search.rememberCurrentQuery()
+        details.open(entry)
+    }
     fun season(option: SeasonOption) = details.selectSeason(option.id)
     fun translation(id: String) = details.selectTranslation(id)
     fun markEntry(episodeId: String? = null): SeriesEntry? {

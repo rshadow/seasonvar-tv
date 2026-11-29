@@ -177,7 +177,7 @@ internal fun SeasonvarApp(
     onSearchRecall: (String) -> Unit = {},
     onSearchClearHistory: () -> Unit = {},
     onSearchRemember: () -> Unit = {},
-    onSearchVisible: (Boolean) -> Unit = {},
+    onSearchSelected: (Boolean) -> Unit = {},
     bypassEnabled: Boolean = true,
     onBypassChange: (Boolean) -> Unit = {},
     dnsProvider: DnsProvider = DnsProvider.QUAD9_DOH,
@@ -261,7 +261,7 @@ internal fun SeasonvarApp(
             onSearchQuery = onSearchQuery,
             onSearchSubmit = onSearchSubmit,
             onSearchRecall = onSearchRecall, onSearchClearHistory = onSearchClearHistory, onSearchRemember = onSearchRemember,
-            onSearchVisible = onSearchVisible,
+            onSearchSelected = onSearchSelected,
             bypassEnabled = bypassEnabled,
             onBypassChange = onBypassChange,
             dnsProvider = dnsProvider,
@@ -320,7 +320,7 @@ private fun SeasonvarContent(
     onSearchRecall: (String) -> Unit = {},
     onSearchClearHistory: () -> Unit = {},
     onSearchRemember: () -> Unit = {},
-    onSearchVisible: (Boolean) -> Unit = {},
+    onSearchSelected: (Boolean) -> Unit = {},
     bypassEnabled: Boolean = true,
     onBypassChange: (Boolean) -> Unit = {},
     dnsProvider: DnsProvider = DnsProvider.QUAD9_DOH,
@@ -512,7 +512,7 @@ private fun SeasonvarContent(
     }
 
     MainCatalogActivation(section, waitingForStartPage, browseCatalog,
-        onFeedVisible, onSmartVisible, onPersonalVisible, onSearchVisible)
+        onFeedVisible, onSmartVisible, onPersonalVisible, onSearchSelected)
     LaunchedEffect(searchState.query) {
         selectedKeys = selectedKeys - "SEARCH"
         positions.search.list.scrollToItem(0)
