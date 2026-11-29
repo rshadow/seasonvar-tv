@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -86,8 +87,8 @@ object MarkMenuLayoutProbe {
             return node.takeIf { it.className?.toString() == "android.widget.Button" || it.isClickable }
         }
         fun text(id: Int) = targetContext.getString(id)
-        val labels = listOf(R.string.mark_list_want, R.string.mark_list_watching, R.string.mark_list_watched,
-            R.string.mark_list_not_watching, R.string.mark_remove_from_list, R.string.mark_list_refresh).map(::text)
+        val labels = listOf(SharedR.string.mark_list_want, SharedR.string.mark_list_watching, SharedR.string.mark_list_watched,
+            SharedR.string.mark_list_not_watching, SharedR.string.mark_remove_from_list, SharedR.string.mark_list_refresh).map(::text)
         fun bounds() = labels.associateWith { label ->
             Rect().also { checkNotNull(control(label)) { "Missing " + label }.getBoundsInScreen(it) }
         }
@@ -125,7 +126,7 @@ object MarkMenuLayoutProbe {
                 }
             }
             stage("initial_loading")
-            waitFor { labels.all { control(it) != null } && focus(text(R.string.mark_list_refresh)) }
+            waitFor { labels.all { control(it) != null } && focus(text(SharedR.string.mark_list_refresh)) }
             val original = bounds(); capture("01-loading")
             fun checkGeometry() {
                 val current = bounds()
@@ -135,83 +136,83 @@ object MarkMenuLayoutProbe {
                 }
             }
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_DOWN)
-            waitFor { focus(text(R.string.mark_list_watching)) }
+            waitFor { focus(text(SharedR.string.mark_list_watching)) }
             val pressedAt = SystemClock.uptimeMillis()
             sendKeySync(KeyEvent(pressedAt, pressedAt, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
             update { it.copy(entry = marked, status = AccountListStatus.WATCHING, loadingStatus = false) }
             sendKeySync(KeyEvent(pressedAt, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
-            check(main { selections == 0 }); waitFor { focus(text(R.string.mark_list_watching)) }
+            check(main { selections == 0 }); waitFor { focus(text(SharedR.string.mark_list_watching)) }
             checkGeometry(); capture("02-loaded")
 
             stage("manual_refresh")
             key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER)
             waitFor { main { state.value.loadingStatus } }
             key(KeyEvent.KEYCODE_DPAD_CENTER); check(main { refreshes == 1 })
-            waitFor { focus(text(R.string.mark_list_refresh)) }; checkGeometry()
+            waitFor { focus(text(SharedR.string.mark_list_refresh)) }; checkGeometry()
             update { it.copy(entry = entry, status = null, loadingStatus = false) }
-            waitFor { focus(text(R.string.mark_list_refresh)) }; checkGeometry()
-            check(control(text(R.string.mark_remove_from_list))?.isEnabled == false)
+            waitFor { focus(text(SharedR.string.mark_list_refresh)) }; checkGeometry()
+            check(control(text(SharedR.string.mark_remove_from_list))?.isEnabled == false)
             key(KeyEvent.KEYCODE_DPAD_DOWN)
             repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
-            waitFor { focus(text(R.string.mark_remove_from_list)) }
+            waitFor { focus(text(SharedR.string.mark_remove_from_list)) }
             key(KeyEvent.KEYCODE_DPAD_CENTER); check(main { asks == 0 })
 
             stage("refresh_failure")
             key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER)
             update { it.copy(loadingStatus = false, failure = LoadFailure.NETWORK) }
-            waitFor { focus(text(R.string.mark_list_refresh)) }; checkGeometry(); capture("03-refresh-error")
+            waitFor { focus(text(SharedR.string.mark_list_refresh)) }; checkGeometry(); capture("03-refresh-error")
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             update { it.copy(entry = marked, status = AccountListStatus.WATCHING, loadingStatus = false, failure = null) }
-            waitFor { focus(text(R.string.mark_list_refresh)) }; checkGeometry()
+            waitFor { focus(text(SharedR.string.mark_list_refresh)) }; checkGeometry()
 
             stage("saving_failure")
             key(KeyEvent.KEYCODE_DPAD_DOWN)
-            waitFor { focus(text(R.string.mark_remove_from_list)) }
+            waitFor { focus(text(SharedR.string.mark_remove_from_list)) }
             key(KeyEvent.KEYCODE_DPAD_UP)
-            waitFor { focus(text(R.string.mark_list_not_watching)) }
+            waitFor { focus(text(SharedR.string.mark_list_not_watching)) }
             key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { main { state.value.busy } }
             key(KeyEvent.KEYCODE_DPAD_CENTER); check(main { selections == 1 })
-            waitFor { focus(text(R.string.mark_list_not_watching)) }; checkGeometry(); capture("04-saving")
+            waitFor { focus(text(SharedR.string.mark_list_not_watching)) }; checkGeometry(); capture("04-saving")
             update { it.copy(busy = false, failure = LoadFailure.NETWORK) }
-            waitFor { focus(text(R.string.mark_list_not_watching)) }; checkGeometry(); capture("05-save-error")
+            waitFor { focus(text(SharedR.string.mark_list_not_watching)) }; checkGeometry(); capture("05-save-error")
             Thread.sleep(4000)
             checkGeometry(); capture("06-error-expired")
 
             stage("confirmation")
             key(KeyEvent.KEYCODE_DPAD_DOWN); key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor { focus(text(R.string.mark_remove_cancel)) }
-            val confirmLabels = listOf(text(R.string.mark_remove_cancel), text(R.string.mark_remove_action))
+            waitFor { focus(text(SharedR.string.mark_remove_cancel)) }
+            val confirmLabels = listOf(text(SharedR.string.mark_remove_cancel), text(SharedR.string.mark_remove_action))
             fun confirmationBounds() = confirmLabels.associateWith { Rect().also { rect -> checkNotNull(control(it)).getBoundsInScreen(rect) } }
             val confirmation = confirmationBounds()
             confirmLabels.forEach { ButtonAlignmentChecks.centered(probe, it) }
             capture("07-confirmation")
             key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER)
             waitFor { main { state.value.busy } }
-            waitFor { focus(text(R.string.mark_remove_action)) }
+            waitFor { focus(text(SharedR.string.mark_remove_action)) }
             confirmLabels.forEach { ButtonAlignmentChecks.centered(probe, it) }
             capture("08-confirmation-busy")
             update { it.copy(busy = false, failure = LoadFailure.NETWORK) }
-            waitFor { focus(text(R.string.mark_remove_action)) }; check(confirmationBounds() == confirmation)
+            waitFor { focus(text(SharedR.string.mark_remove_action)) }; check(confirmationBounds() == confirmation)
             key(KeyEvent.KEYCODE_ESCAPE); waitFor { main { !state.value.visible } }
             check(main { confirmations == 1 })
 
             stage("episode_confirmation")
             update { MarkRemovalUiState(marked, visible = true, status = AccountListStatus.WATCHING, episodeMark = mark) }
-            waitFor { focus(text(R.string.mark_list_watching)) }
+            waitFor { focus(text(SharedR.string.mark_list_watching)) }
             repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
-            val episodeLabel = targetContext.getString(R.string.mark_episode_action, mark.episode)
+            val episodeLabel = targetContext.getString(SharedR.string.mark_episode_action, mark.episode)
             waitFor { focus(episodeLabel) }
             key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor { focus(text(R.string.mark_remove_cancel)) }
+            waitFor { focus(text(SharedR.string.mark_remove_cancel)) }
             check(episodeRequests == 1 && confirmations == 1)
-            val previous = targetContext.getString(R.string.episode_number, "8")
-            val question = targetContext.getString(R.string.mark_episode_replace_explanation, previous, mark.episode)
+            val previous = targetContext.getString(SharedR.string.episode_number, "8")
+            val question = targetContext.getString(SharedR.string.mark_episode_replace_explanation, previous, mark.episode)
             waitFor { find(uiAutomation.rootInActiveWindow, question) != null }
-            ButtonAlignmentChecks.centered(probe, text(R.string.mark_remove_cancel))
-            ButtonAlignmentChecks.centered(probe, text(R.string.mark_episode_confirm))
+            ButtonAlignmentChecks.centered(probe, text(SharedR.string.mark_remove_cancel))
+            ButtonAlignmentChecks.centered(probe, text(SharedR.string.mark_episode_confirm))
             capture("10-replace-episode-mark")
             key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor { focus(text(R.string.mark_episode_confirm)) && main { state.value.busy } }
+            waitFor { focus(text(SharedR.string.mark_episode_confirm)) && main { state.value.busy } }
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             check(confirmations == 2)
             key(KeyEvent.KEYCODE_BACK); waitFor { main { !state.value.visible } }
@@ -250,12 +251,12 @@ object MarkMenuLayoutProbe {
             repeat(4) { key(KeyEvent.KEYCODE_DPAD_RIGHT) }; waitFor { focus("5") }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor { focus(text(R.string.details_watch)) }
             stage("open_episode_action")
-            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(text(R.string.series_actions_menu)) }
-            key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(text(R.string.mark_list_watching)) }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(text(SharedR.string.series_actions_menu)) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(text(SharedR.string.mark_list_watching)) }
             repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN) }; waitFor { focus(episodeLabel) }
             capture("09-mark-episode")
             key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor { focus(text(R.string.series_actions_menu)) }
+            waitFor { focus(text(SharedR.string.series_actions_menu)) }
             check(main { saved } == mark)
 
             result.putBoolean("geometry_stable", true)

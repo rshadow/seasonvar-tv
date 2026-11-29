@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.account
 
+import ru.seasonvar.core.R as SharedR
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -34,8 +35,6 @@ import ru.seasonvar.tv.ui.ShortMessageEffect
 import ru.seasonvar.tv.ui.showShortMessage
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
-private const val RegistrationUrl = "https://seasonvar.ru/?mod=reg"
-
 @Composable
 internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFocus: FocusRequester,
     signOutFocus: FocusRequester, onLogin: (String, String) -> Unit, onLogout: () -> Unit, onCheck: () -> Unit) {
@@ -52,7 +51,7 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
     val context = LocalContext.current
     fun submit() {
         if (state.busy) return
-        if (login.isBlank() || password.isEmpty()) { showShortMessage(context, R.string.account_required); return }
+        if (login.isBlank() || password.isEmpty()) { showShortMessage(context, SharedR.string.account_required); return }
         val submitted = password
         password = ""
         keyboard?.hide()
@@ -79,75 +78,66 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
                 horizontalArrangement = Arrangement.spacedBy(d.spacingExtraLarge),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                    Text(stringResource(R.string.account_title),
+                    Text(stringResource(SharedR.string.account_title),
                         style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
-                    Text(stringResource(R.string.account_login_hint),
+                    Text(stringResource(SharedR.string.account_login_hint),
                         style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-                    RemoteTextField(login, { login = it }, R.string.account_login, false,
+                    RemoteTextField(login, { login = it }, SharedR.string.account_login, false,
                         loginFocus, passwordFocus, menuFocus, state.busy, onNext = {
                             passwordFocus.requestFocus(); scope.launch { withFrameNanos { }; keyboard?.show() }
                         })
-                    RemoteTextField(password, { password = it }, R.string.account_password, true,
+                    RemoteTextField(password, { password = it }, SharedR.string.account_password, true,
                         passwordFocus, submitFocus, menuFocus, state.busy, previous = loginFocus, onNext = ::submit)
-                    ThemeButton(stringResource(if (state.busy) R.string.account_wait else R.string.account_sign_in), ::submit,
+                    ThemeButton(stringResource(if (state.busy) SharedR.string.account_wait else SharedR.string.account_sign_in), ::submit,
                         Modifier.height(d.headerButtonSize).focusRequester(submitFocus).focusProperties {
                             left = menuFocus
                             up = passwordFocus
                             right = registrationFocus
                         },
-                        loading = state.busy, loadingLabel = stringResource(R.string.account_wait))
+                        loading = state.busy, loadingLabel = stringResource(SharedR.string.account_wait))
                 }
                 RegistrationGuide(registrationFocus, submitFocus, Modifier.weight(1f))
             }
         } else {
-            Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
+            Text(stringResource(SharedR.string.account_title), style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.spacingLarge)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
                     Text(user.name, style = MaterialTheme.typography.titleLarge, color = c.onBackground)
                     Text(stringResource(R.string.account_signed_in_hint), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-                    ThemeButton(stringResource(R.string.account_sign_out), onLogout,
+                    ThemeButton(stringResource(SharedR.string.account_sign_out), onLogout,
                         Modifier.height(d.headerButtonSize).focusRequester(signOutFocus).focusProperties { left = menuFocus },
-                        loading = state.busy, loadingLabel = stringResource(R.string.account_wait))
+                        loading = state.busy, loadingLabel = stringResource(SharedR.string.account_wait))
                 }
                 val fallback = painterResource(R.drawable.ic_person)
                 AsyncImage(
                     model = ImageRequest.Builder(context).data(user.avatarUrl)
                         .diskCachePolicy(CachePolicy.DISABLED)
                         .memoryCacheKey("account-pane-avatar-${user.id}-${session.version}-${user.avatarUrl}").build(),
-                    contentDescription = stringResource(R.string.account_avatar), contentScale = ContentScale.Crop,
+                    contentDescription = stringResource(SharedR.string.account_avatar), contentScale = ContentScale.Crop,
                     placeholder = fallback, error = fallback, fallback = fallback,
                     modifier = Modifier.size(d.accountAvatarSize).clip(RoundedCornerShape(d.cardCornerRadius))
                         .background(c.surfaceVariant))
             }
             Column(Modifier.padding(top = d.spacingLarge), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
                 val premiumText = when (val premium = user.premium) {
-                    is AccountPremium.Until -> stringResource(R.string.account_premium_until,
+                    is AccountPremium.Until -> stringResource(SharedR.string.account_premium_until,
                         premium.date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu", java.util.Locale.ROOT)))
-                    AccountPremium.Inactive -> stringResource(R.string.account_premium_inactive)
-                    AccountPremium.Unknown -> stringResource(R.string.account_premium_unknown)
+                    AccountPremium.Inactive -> stringResource(SharedR.string.account_premium_inactive)
+                    AccountPremium.Unknown -> stringResource(SharedR.string.account_premium_unknown)
                 }
                 Text(premiumText, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-                Text(if (user.premium is AccountPremium.Until) stringResource(R.string.account_premium_hd_hint) else "",
+                Text(if (user.premium is AccountPremium.Until) stringResource(SharedR.string.account_premium_hd_hint) else "",
                     style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant,
                     minLines = 1, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        val error = when {
-            state.failure == AccountFailure.CREDENTIALS -> R.string.account_bad_credentials
-            state.failure == AccountFailure.EXPIRED || session.expired -> R.string.account_expired
-            state.failure == AccountFailure.NETWORK -> R.string.account_network_error
-            state.failure == AccountFailure.HTTP -> R.string.account_http_error
-            state.failure == AccountFailure.STORAGE -> R.string.account_storage_error
-            state.failure != null -> R.string.account_markup_error
-            else -> null
-        }
-        ShortMessageEffect(error?.let { stringResource(it) })
-        if (state.failure in listOf(AccountFailure.NETWORK, AccountFailure.HTTP, AccountFailure.MARKUP, AccountFailure.STORAGE)) {
-            ThemeButton(stringResource(R.string.account_check), onCheck,
+        ShortMessageEffect(state.errorMessage(session)?.let { stringResource(it) })
+        if (state.canCheckSession) {
+            ThemeButton(stringResource(SharedR.string.account_check), onCheck,
                 Modifier.height(d.headerButtonSize).focusProperties { left = menuFocus }, loading = state.busy)
         }
         state.storageFailureCode?.let {
-            Text(stringResource(R.string.account_storage_failure_code, it),
+            Text(stringResource(SharedR.string.account_storage_failure_code, it),
                 style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
         }
     }
@@ -159,13 +149,13 @@ private fun RegistrationGuide(focus: FocusRequester, signInFocus: FocusRequester
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val steps = listOf(
-        R.string.account_registration_step_form,
-        R.string.account_registration_step_email,
-        R.string.account_registration_step_sign_in,
+        SharedR.string.account_registration_step_form,
+        SharedR.string.account_registration_step_email,
+        SharedR.string.account_registration_step_sign_in,
     )
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-        Text(stringResource(R.string.account_registration_title),
+        Text(stringResource(SharedR.string.account_registration_title),
             style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
         Column(verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
             steps.forEachIndexed { index, step ->
@@ -176,10 +166,10 @@ private fun RegistrationGuide(focus: FocusRequester, signInFocus: FocusRequester
             }
         }
         ThemeButton(
-            stringResource(R.string.account_registration_open),
+            stringResource(SharedR.string.account_registration_open),
             onClick = {
                 try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RegistrationUrl))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REGISTRATION_URL))
                         .addCategory(Intent.CATEGORY_BROWSABLE))
                 } catch (_: ActivityNotFoundException) {
                     showShortMessage(context, R.string.account_registration_no_browser)

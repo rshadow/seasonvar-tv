@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.home
 
+import ru.seasonvar.core.R as SharedR
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,7 +54,7 @@ class HomePlaybackActivity : ComponentActivity() {
                             style = MaterialTheme.typography.titleLarge)
                         if (failure != null) {
                             Spacer(Modifier.height(d.spacingLarge))
-                            ThemeButton(stringResource(R.string.retry), ::open, Modifier.focusRequester(retry))
+                            ThemeButton(stringResource(SharedR.string.retry), ::open, Modifier.focusRequester(retry))
                             LaunchedEffect(failure) { retry.requestFocus() }
                         }
                     }
@@ -73,7 +74,7 @@ class HomePlaybackActivity : ComponentActivity() {
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 failure = when (error) {
-                    is SessionExpiredException -> R.string.account_expired
+                    is SessionExpiredException -> SharedR.string.account_expired
                     is java.io.IOException -> R.string.today_network_error
                     is SiteHttpException -> R.string.today_http_error
                     is HomePlaybackUnavailable -> R.string.home_play_unavailable

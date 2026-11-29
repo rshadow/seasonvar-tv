@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.settings.PacSettings
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.network.ProxyProtocol
 import ru.seasonvar.tv.data.network.ProxyConfiguration
 import ru.seasonvar.tv.data.network.canonicalHost
@@ -48,16 +48,16 @@ internal fun ProxySetting(value: ProxyConfiguration, onSave: suspend (ProxyConfi
         .border(d.focusBorderWidth, if (focused) c.primary else Color.Transparent, RoundedCornerShape(d.cardCornerRadius))
         .clickable(role = Role.Button) { open = true }.padding(d.spacingMedium), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.proxy_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.proxy_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
             Spacer(Modifier.height(d.spacingSmall))
-            Text(stringResource(R.string.proxy_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.proxy_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
         }
         Spacer(Modifier.width(d.spacingMedium))
         Text(stringResource(when (value) {
-            ProxyConfiguration.Disabled -> R.string.proxy_off
-            ProxyConfiguration.Unavailable -> R.string.proxy_unavailable
-            ProxyConfiguration.AntiZapret -> R.string.proxy_antizapret
-            is ProxyConfiguration.Pac -> R.string.proxy_pac
+            ProxyConfiguration.Disabled -> SharedR.string.proxy_off
+            ProxyConfiguration.Unavailable -> SharedR.string.proxy_unavailable
+            ProxyConfiguration.AntiZapret -> SharedR.string.proxy_antizapret
+            is ProxyConfiguration.Pac -> SharedR.string.proxy_pac
             is ProxyConfiguration.Server -> proxyLabel(value.protocol)
         }), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.primary), fontWeight = SeasonvarTheme.textWeight { focused })
     }
@@ -99,13 +99,13 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
                 else -> ProxyConfiguration.Server(canonicalHost(host), port.toInt(), username, password,
                     if (choice == ProxyChoice.SOCKS) ProxyProtocol.SOCKS5 else ProxyProtocol.HTTP_CONNECT)
             }
-        } catch (_: IllegalArgumentException) { showShortMessage(context, if (pacMode) R.string.pac_invalid_url else R.string.proxy_invalid); return }
+        } catch (_: IllegalArgumentException) { showShortMessage(context, if (pacMode) SharedR.string.pac_invalid_url else SharedR.string.proxy_invalid); return }
         busy = true
         scope.launch {
             val success = try { onSave(config) } catch (_: Exception) { false }
             busy = false
             if (success) onClose() else showShortMessage(context,
-                if (pacMode) R.string.pac_enable_failed else R.string.proxy_save_failed)
+                if (pacMode) SharedR.string.pac_enable_failed else SharedR.string.proxy_save_failed)
         }
     }
     Dialog(onDismissRequest = ::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -113,15 +113,15 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
         Column(Modifier.width(d.dialogWidth).heightIn(max = d.dialogHeight)
             .background(c.background, RoundedCornerShape(d.cardCornerRadius)).padding(d.spacingLarge),
             verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-            Text(stringResource(R.string.proxy_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+            Text(stringResource(SharedR.string.proxy_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                ThemeButton(stringResource(R.string.proxy_type, stringResource(choice.label)),
+                ThemeButton(stringResource(SharedR.string.proxy_type, stringResource(choice.label)),
                     { choosing = true }, Modifier.fillMaxWidth().height(d.headerButtonSize).focusRequester(focus[0])
                         .focusProperties { up = FocusRequester.Cancel; down = if (pacMode) { if (choice == ProxyChoice.PAC) focus[7] else focus[8] } else if (enabled) focus[1] else focus[5] },
                     enabled = !busy, contentAlignment = Alignment.CenterStart)
                 if (pacMode) {
                     RemoteTextField(if (choice == ProxyChoice.ANTIZAPRET) PacSettings.ANTIZAPRET_URL else pacUrl,
-                        { pacUrl = it }, R.string.pac_url, false,
+                        { pacUrl = it }, SharedR.string.pac_url, false,
                         focus[7], focus[8], focus[6], busy || choice == ProxyChoice.ANTIZAPRET,
                         previous = focus[0], keyboardType = KeyboardType.Uri,
                         onNext = { focus[8].requestFocus() })
@@ -129,26 +129,26 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
                         else runCatching { ProxyConfiguration.Pac(pacUrl.trim()) }.getOrNull(), busy,
                         focus[8], focus[9], if (choice == ProxyChoice.PAC) focus[7] else focus[0], focus[5], focus[6])
                 } else if (enabled) {
-                    RemoteTextField(host, { host = it }, R.string.proxy_host, false, focus[1], focus[2], focus[6], busy || !enabled,
+                    RemoteTextField(host, { host = it }, SharedR.string.proxy_host, false, focus[1], focus[2], focus[6], busy || !enabled,
                         previous = focus[0], keyboardType = KeyboardType.Uri, onNext = { focus[2].requestFocus() })
-                    RemoteTextField(port, { port = it }, R.string.proxy_port, false, focus[2], focus[3], focus[6], busy || !enabled,
+                    RemoteTextField(port, { port = it }, SharedR.string.proxy_port, false, focus[2], focus[3], focus[6], busy || !enabled,
                         previous = focus[1], keyboardType = KeyboardType.Number, onNext = { focus[3].requestFocus() })
-                    RemoteTextField(username, { username = it }, R.string.proxy_username, false, focus[3], focus[4], focus[6], busy || !enabled,
+                    RemoteTextField(username, { username = it }, SharedR.string.proxy_username, false, focus[3], focus[4], focus[6], busy || !enabled,
                         previous = focus[2], keyboardType = KeyboardType.Text, onNext = { focus[4].requestFocus() })
-                    RemoteTextField(password, { password = it }, R.string.proxy_password, true, focus[4], focus[5], focus[6], busy || !enabled,
+                    RemoteTextField(password, { password = it }, SharedR.string.proxy_password, true, focus[4], focus[5], focus[6], busy || !enabled,
                         previous = focus[3], onNext = { focus[5].requestFocus() })
-                    Text(stringResource(R.string.proxy_auth_hint), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+                    Text(stringResource(SharedR.string.proxy_auth_hint), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                ThemeButton(stringResource(R.string.proxy_save), ::save, Modifier.weight(1f).height(d.headerButtonSize).focusRequester(focus[5])
+                ThemeButton(stringResource(SharedR.string.proxy_save), ::save, Modifier.weight(1f).height(d.headerButtonSize).focusRequester(focus[5])
                     .focusProperties { up = if (pacMode) focus[8] else if (enabled) focus[4] else focus[0]; right = focus[6] }, loading = busy)
-                ThemeButton(stringResource(R.string.proxy_cancel), ::close, Modifier.weight(1f).height(d.headerButtonSize).focusRequester(focus[6])
+                ThemeButton(stringResource(SharedR.string.proxy_cancel), ::close, Modifier.weight(1f).height(d.headerButtonSize).focusRequester(focus[6])
                     .focusProperties { up = if (pacMode) focus[9] else if (enabled) focus[4] else focus[0]; left = focus[5] }, enabled = !busy)
             }
         }
     }
-    if (choosing) SettingsChoiceDialog(R.string.proxy_type_title, ProxyChoice.entries, choice,
+    if (choosing) SettingsChoiceDialog(SharedR.string.proxy_type_title, ProxyChoice.entries, choice,
         { it.label },
         { choice = it; choosing = false; scope.launch { repeat(2) { withFrameNanos { } }; focus[0].requestFocus() } },
         { choosing = false }, { choosing = false }, {})
@@ -157,8 +157,8 @@ private fun ProxyDialog(value: ProxyConfiguration, onSave: suspend (ProxyConfigu
 }
 
 private enum class ProxyChoice(val label: Int) {
-    OFF(R.string.proxy_off), HTTP(R.string.proxy_http), SOCKS(R.string.proxy_socks5),
-    PAC(R.string.proxy_pac), ANTIZAPRET(R.string.proxy_antizapret)
+    OFF(SharedR.string.proxy_off), HTTP(SharedR.string.proxy_http), SOCKS(SharedR.string.proxy_socks5),
+    PAC(SharedR.string.proxy_pac), ANTIZAPRET(SharedR.string.proxy_antizapret)
 }
 
-private fun proxyLabel(protocol: ProxyProtocol): Int = if (protocol == ProxyProtocol.SOCKS5) R.string.proxy_socks5 else R.string.proxy_http
+private fun proxyLabel(protocol: ProxyProtocol): Int = if (protocol == ProxyProtocol.SOCKS5) SharedR.string.proxy_socks5 else SharedR.string.proxy_http

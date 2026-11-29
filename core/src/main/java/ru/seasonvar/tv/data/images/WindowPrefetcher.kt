@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /** Window updates and completion callbacks run on the supplied scope's single dispatcher. */
-internal class WindowPrefetcher<T>(
+class WindowPrefetcher<T>(
     private val scope: CoroutineScope,
     private val key: (T) -> String,
     private val load: suspend (T) -> Unit,

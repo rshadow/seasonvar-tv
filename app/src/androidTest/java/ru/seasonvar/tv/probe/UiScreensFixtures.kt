@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModelStore
@@ -30,10 +31,10 @@ internal class UiScreensFixtures : AutoCloseable {
     val playbackSpeed = mutableStateOf(ru.seasonvar.tv.data.playback.PlaybackSpeed.NORMAL)
     val fontSize = mutableStateOf(ru.seasonvar.tv.ui.settings.InterfaceFontSize.NORMAL)
     val dns = mutableStateOf(DnsProvider.QUAD9_DOH)
-    val toggles = mutableStateMapOf(R.string.show_actors_title to true, R.string.comments_setting_title to true,
-        R.string.auto_next_setting_title to true,
-        R.string.auto_next_season_setting_title to true, R.string.image_prefetch_title to false,
-        R.string.list_prefetch_title to false, R.string.bypass_title to true, R.string.show_player_controls_title to true)
+    val toggles = mutableStateMapOf(SharedR.string.show_actors_title to true, SharedR.string.comments_setting_title to true,
+        SharedR.string.auto_next_setting_title to true,
+        SharedR.string.auto_next_season_setting_title to true, SharedR.string.image_prefetch_title to false,
+        SharedR.string.list_prefetch_title to false, SharedR.string.bypass_title to true, SharedR.string.show_player_controls_title to true)
     val translations = TranslationSettingsViewModel(preferred, { preferred.value = it }, { throw IOException() })
     val update = UpdateViewModel("1.0.0", { GitHubRelease("99.0.0", ReleaseAsset("test.apk",
         "https://github.com/rshadow/seasonvar-tv/releases/download/v99.0.0/test.apk", 1, "0".repeat(64))) },

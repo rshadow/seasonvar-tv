@@ -763,6 +763,10 @@ mark-menu-probe:
 	$(ADB) shell am force-stop "$(APP_ID)"
 	$(ENV) python3 scripts/probe-mark-menu.py --device "$(DEVICE)" --runner "$(APP_ID).test/$(ACCOUNT_MARK_RUNNER)" --mode "$(LAYOUT_PROBE_MODE)" --theme "$(PROBE_THEME)" --output "$(MARK_MENU_PROBE_OUT)"
 
+.PHONY: mobile-marks-probe
+mobile-marks-probe:
+	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=mobile-marks MARK_MENU_PROBE_OUT=build/mobile-marks-probe
+
 smart-continue-probe:
 	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for smart-list verification.' >&2; exit 1;; esac
 	$(MAKE) devices

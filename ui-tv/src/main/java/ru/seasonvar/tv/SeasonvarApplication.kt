@@ -3,6 +3,7 @@ package ru.seasonvar.tv
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.imageLoader
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.flow.map
 import ru.seasonvar.tv.app.AppearancePalette
@@ -36,7 +37,7 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
     val htmlCache by lazy { ru.seasonvar.tv.data.cache.HtmlResponseCache(File(cacheDir, "seasonvar-public"),
         scope = sessions::cacheScope, currentScope = sessions::currentCacheScope) }
     val cardData by lazy { ru.seasonvar.tv.data.cache.CardDataCache(htmlCache) }
-    internal val listResourcePermits = kotlinx.coroutines.sync.Semaphore(ru.seasonvar.tv.data.images.LIST_RESOURCE_CONCURRENCY)
+    override val listResourcePermits = kotlinx.coroutines.sync.Semaphore(ru.seasonvar.tv.data.images.LIST_RESOURCE_CONCURRENCY)
     override val pac by lazy { ru.seasonvar.tv.data.network.pac.PacCoordinator(this, networkSettings, applicationScope) }
     override val siteClient by lazy { SiteClient(networkSettings, sessions, pac) }
     override val account by lazy { ru.seasonvar.tv.data.account.AccountRepository(sessions, siteClient, htmlCache, cardData) }
@@ -133,6 +134,10 @@ class SeasonvarApplication : Application(), ImageLoaderFactory, SeasonvarService
         return AppearancePalette(theme.storageId, getString(theme.label), spec.pageBackground.toArgb(),
             spec.surface.toArgb(), spec.inactiveSurface.toArgb(), spec.dialogBackground.toArgb(), spec.primary.toArgb(),
             spec.onPrimary.toArgb(), spec.text.toArgb(), spec.secondaryText.toArgb())
+    }
+
+    override suspend fun preparePoster(image: ru.seasonvar.tv.data.images.PrefetchImage) {
+        ru.seasonvar.tv.data.images.prefetchImage(this, imageLoader, image)
     }
 
     override fun newImageLoader(): ImageLoader =

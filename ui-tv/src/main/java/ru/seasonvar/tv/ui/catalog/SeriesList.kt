@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.catalog
 
+import ru.seasonvar.core.R as SharedR
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -120,10 +121,10 @@ internal fun rememberSeriesListEngine(loadDescription: (suspend (SeriesEntry) ->
         SeriesListEngine(scope, prepare = { entry ->
             val subtitle = if (entry.expectedReleaseDate != null) context.getString(R.string.announcements_expected, entry.expectedReleaseDate)
             else if (entry.historyVisitedAt != null && entry.initialSelection.episodeLabel != null) listOfNotNull(
-                entry.season?.let { context.getString(R.string.season_number, it) },
-                context.getString(R.string.episode_number, entry.initialSelection.episodeLabel),
+                entry.season?.let { context.getString(SharedR.string.season_number, it) },
+                context.getString(SharedR.string.episode_number, entry.initialSelection.episodeLabel),
             ).joinToString(" · ") else entry.subtitle.ifBlank {
-                entry.season?.let { context.getString(R.string.season_number, it) }.orEmpty()
+                entry.season?.let { context.getString(SharedR.string.season_number, it) }.orEmpty()
             }
             SeriesCardContent(latestCardData.value?.entry(entry) ?: entry, subtitle)
         }, loadImage = { prefetchImage(context, loader, it) },

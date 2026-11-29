@@ -11,6 +11,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import ru.seasonvar.tv.data.cache.CardMarkChange
+import ru.seasonvar.tv.data.account.PersonalFeed
+import ru.seasonvar.tv.data.images.PrefetchImage
 import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.data.CatalogFilterOptions
@@ -64,18 +69,47 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     private var commentsJob: Job? = null
     private var submittedQuery = ""
     private var initialized = false
+    private val preloadOnStart = services.appSettings.listPrefetchEnabled.value
+    private val stalePrivatePages = mutableSetOf<MobilePage>()
+
+    val listResourcePermits get() = services.listResourcePermits
+    suspend fun prepareDescription(entry: SeriesEntry) { services.repository.description(entry) }
+    suspend fun preparePoster(image: PrefetchImage) = services.preparePoster(image)
+    fun cardMark(id: String) = services.repository.cardMark(id)
+    fun cardMarks(id: String) = services.repository.observeCardMark(id)
 
     init {
         viewModelScope.launch {
-            services.account.session.collect { session ->
+            services.account.session.map { it.version to (it.user != null) }.distinctUntilChanged().drop(1).collect { (_, signedIn) ->
                 val privatePages = (rows.keys + jobs.keys).filter { it == MobilePage.Continue || it is MobilePage.Personal }.toSet()
                 privatePages.forEach(::discard)
-                if (session.user != null) {
-                    load(MobilePage.Continue)
-                    (page as? MobilePage.Personal)?.let { load(it) }
-                } else if (page is MobilePage.Personal || page == MobilePage.Continue) {
+                if (!signedIn && (page is MobilePage.Personal || page == MobilePage.Continue)) {
+                    closeSeries()
                     page = null
                 }
+            }
+        }
+        viewModelScope.launch {
+            var applied = services.account.marksRevision.value
+            services.account.marksRevision.collect { revision ->
+                if (revision == applied) return@collect
+                val changes = services.repository.cardMarkChangesSince(applied)
+                applied = revision
+                val owner = services.account.session.value.user?.id ?: return@collect
+                for (change in changes) {
+                    if (change.scope?.owner != owner) continue
+                    series?.takeIf { it.entry.id == change.entry.id }?.let { state ->
+                        series = state.copy(entry = change.apply(state.entry, state.details))
+                    }
+                    rows.keys.filterIsInstance<MobilePage.Personal>().forEach { updatePersonalAfterMark(it, change) }
+                }
+                invalidatePrivate(MobilePage.Continue)
+            }
+        }
+        viewModelScope.launch {
+            services.account.historyRevision.drop(1).collect {
+                invalidatePrivate(MobilePage.Personal(PersonalFeed.HISTORY))
+                invalidatePrivate(MobilePage.Continue)
             }
         }
         viewModelScope.launch {
@@ -89,8 +123,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                 }
                 (rows.keys + jobs.keys).toSet().forEach(::discard)
                 visible?.let { load(it) }
-                if (services.account.session.value.user != null) load(MobilePage.Continue)
-                if (services.appSettings.listPrefetchEnabled.value) preload(services.account.session.value.user != null)
+                accountReady(services.account.session.value.user != null)
             }
         }
         viewModelScope.launch {
@@ -108,13 +141,53 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                 tab = if (initial is MobilePage.Personal) MobileTab.PERSONAL else MobileTab.HOME
                 openPage(initial)
             }
-        if (settings.listPrefetchEnabled.value) preload(signedIn)
     }
 
-    private fun preload(signedIn: Boolean) {
-        val settings = services.appSettings
-        Section.menuGroups(signedIn, settings.hiddenSections.value, settings.menuOrder.value).flatMap { it.second }
-            .mapNotNull { it.mobilePage() }.forEach { load(it) }
+    fun accountReady(signedIn: Boolean) {
+        val hidden = services.appSettings.hiddenSections.value
+        if (signedIn) {
+            if (homeContinueVisible()) load(MobilePage.Continue)
+            (page as? MobilePage.Personal)?.let { load(it) }
+            if (page == MobilePage.Continue) load(MobilePage.Continue)
+        }
+        if (preloadOnStart) Section.preloadPages(signedIn, hidden).mapNotNull { it.mobilePage() }.forEach { load(it) }
+    }
+
+    private fun homeContinueVisible() = tab == MobileTab.HOME && page == null && series == null && !settings &&
+        Section.SMART_CONTINUE !in services.appSettings.hiddenSections.value
+
+    private fun invalidatePrivate(target: MobilePage) {
+        if (target !in rows) return
+        jobs.remove(target)?.cancel()
+        rows[target] = rows(target).copy(loading = false)
+        stalePrivatePages.add(target)
+        if (page == target || target == MobilePage.Continue && homeContinueVisible()) load(target)
+    }
+
+    private suspend fun updatePersonalAfterMark(target: MobilePage.Personal, change: CardMarkChange) {
+        if (target.feed == PersonalFeed.HISTORY) return
+        val current = rows(target)
+        val existing = current.entries.firstOrNull { it.id == change.entry.id }
+        val belongs = change.belongsTo(target.feed, existing ?: change.entry)
+        if (!current.loaded || belongs == null || belongs && existing == null && change.entry.title.isBlank()) {
+            invalidatePrivate(target)
+            return
+        }
+        if (belongs == (existing != null)) {
+            if (current.loading) invalidatePrivate(target)
+            return
+        }
+        jobs.remove(target)?.cancel()
+        val window = windows[target]
+        val added = change.apply(change.entry).copy(sourceKey = "local-mark:" + change.entry.id)
+        val updated = if (window != null) {
+            if (belongs) window.prependSeason(added, change.revision) else window.excludeSeason(change.entry.id, change.revision)
+            if (windows[target] !== window) return
+            window.state.value.entries
+        } else {
+            if (belongs) listOf(added) + current.entries else current.entries.filterNot { it.id == change.entry.id }
+        }
+        rows[target] = current.copy(entries = updated, loading = false)
     }
 
     fun rows(page: MobilePage) = rows[page] ?: MobileRows()
@@ -188,7 +261,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
 
     fun load(target: MobilePage, force: Boolean = false) {
         val previous = rows(target)
-        if (jobs[target]?.isActive == true || (!force && previous.loaded)) return
+        if (jobs[target]?.isActive == true || (!force && previous.loaded && target !in stalePrivatePages)) return
         if (target == MobilePage.Search && submittedQuery.isBlank()) return
         rows[target] = previous.copy(loading = true, error = null)
         val filter = filters
@@ -213,13 +286,15 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                         it.entries
                     }
                     MobilePage.Catalog -> services.repository.catalog(filter).entries
-                    MobilePage.Continue -> services.smartContinue.load(foreground = true).let {
+                    MobilePage.Continue -> services.smartContinue.load(foreground = page == MobilePage.Continue || homeContinueVisible()).let {
                         if (it.entries.isEmpty() && it.failure != null) throw checkNotNull(it.failure)
                         it.entries
                     }
                     MobilePage.Search -> services.repository.search(search)
                 }
+                ensureActive()
                 publish(target, entries)
+                stalePrivatePages.remove(target)
             } catch (cancelled: CancellationException) {
                 if (kotlin.coroutines.coroutineContext[Job]?.isActive == true) {
                     rows[target] = rows(target).copy(loading = false, error = "Данные изменились. Обновите список.")
@@ -272,6 +347,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     private fun discard(target: MobilePage) {
         jobs.remove(target)?.cancel()
         windows.remove(target)?.close()
+        stalePrivatePages.remove(target)
         rows.remove(target)
         if (target is MobilePage.Personal) nextPersonal.remove(target)
     }
@@ -282,7 +358,8 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         series = null
     }
 
-    fun openSeries(entry: SeriesEntry) {
+    fun openSeries(source: SeriesEntry) {
+        val entry = services.repository.currentEntry(source)
         detailsJob?.cancel()
         commentsJob?.cancel()
         series = MobileSeriesState(entry)
@@ -319,6 +396,14 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         val details = current.details ?: return
         val selected = EntrySelectionResolver.resolve(details, EntrySelection(translationId = id), null)
         series = current.copy(translationId = id, episodeId = selected.episodeId, selectionHint = null)
+    }
+
+    fun markEntry(episodeId: String? = null): SeriesEntry? {
+        val current = series ?: return null
+        val voice = current.translation
+        val episode = voice?.episodes?.firstOrNull { it.id == (episodeId ?: current.episodeId) }
+        return current.entry.copy(initialSelection = EntrySelection(episodeId = episode?.id, episodeLabel = episode?.label,
+            translationId = voice?.id, translationLabel = voice?.label))
     }
 
     fun playback(episodeId: String? = null): PlaybackRequest? {

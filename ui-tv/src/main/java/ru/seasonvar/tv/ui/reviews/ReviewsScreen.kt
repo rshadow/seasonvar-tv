@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.reviews
 
+import ru.seasonvar.core.R as SharedR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +127,7 @@ internal fun ReviewsScreen(title: String, state: ReviewsUiState, onRefresh: (Str
                         }, state.entries.size, state.total ?: state.entries.size), Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Box(Modifier.size(d.headerButtonSize)) {
-                            if (state.moreFailure != null) ThemeButton(stringResource(R.string.retry), { onMore(true) },
+                            if (state.moreFailure != null) ThemeButton(stringResource(SharedR.string.retry), { onMore(true) },
                                 Modifier.focusRequester(retry).focusProperties {
                                     up = selected?.let { rows[it.key] } ?: refresh; right = if (selected != null) reader else refresh
                                 }, icon = R.drawable.ic_reload)

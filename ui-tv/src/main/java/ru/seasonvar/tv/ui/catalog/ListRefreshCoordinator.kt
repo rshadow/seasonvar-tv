@@ -26,9 +26,7 @@ internal class ListRefreshCoordinator(
 
     fun preloadMenuLists(accountBusy: Boolean, signedIn: Boolean, hiddenSections: Set<Section>) {
         if (!preloadOnStart || accountBusy) return
-        val eligible = Section.catalogPages + if (signedIn) Section.smartPages + Section.personalPages else emptyList()
-        for (section in eligible) {
-            if (section in hiddenSections) continue
+        for (section in Section.preloadPages(signedIn, hiddenSections)) {
             val preload = targets[section]?.preload ?: continue
             if (preloaded.add(section)) preload()
         }

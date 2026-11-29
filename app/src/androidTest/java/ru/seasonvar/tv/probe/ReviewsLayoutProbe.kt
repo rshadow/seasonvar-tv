@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -132,7 +133,7 @@ object ReviewsLayoutProbe {
             await { focused("Автор 2") }
             phase = "failure"
             runOnMainSync { state.value = state.value.copy(moreFailure = LoadFailure.NETWORK) }
-            await { node(targetContext.getString(R.string.retry)) != null }
+            await { node(targetContext.getString(SharedR.string.retry)) != null }
             check(focused("Автор 2") && bounds(reader) == readerBounds)
             capture("06-retry")
             phase = "empty"

@@ -169,7 +169,7 @@ internal class ThemeAppearanceChecks(private val ui: BackdropProbeSession) {
             }
             LaunchedEffect(Unit) { focus.requestFocus() }
         } } }
-        await { node(targetContext.getString(ru.seasonvar.tv.R.string.interface_theme_title)) != null }
+        await { node(targetContext.getString(ru.seasonvar.core.R.string.interface_theme_title)) != null }
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         await { node(targetContext.getString(ru.seasonvar.tv.R.string.interface_theme_glass)) != null }
         capture("04-options")

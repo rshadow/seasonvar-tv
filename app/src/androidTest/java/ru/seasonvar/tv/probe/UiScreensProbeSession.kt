@@ -54,6 +54,11 @@ internal class UiScreensProbeSession(private val probe: Instrumentation, private
         }
     }
 
+    fun setOrientation(orientation: Int) {
+        main { checkNotNull(activity).requestedOrientation = orientation }
+        settle()
+    }
+
     fun sendKeyDownUpSync(code: Int) = probe.sendKeyDownUpSync(code)
     fun main(block: () -> Unit) { probe.runOnMainSync(block) }
     fun waitFor(predicate: () -> Boolean) {

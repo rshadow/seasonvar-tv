@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import android.content.ActivityNotFoundException
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,8 +44,6 @@ import ru.seasonvar.tv.data.settings.DeviceDiagnosticResults
 import ru.seasonvar.tv.data.settings.DeviceDiagnostics
 import ru.seasonvar.tv.data.settings.DiagnosticResult
 import ru.seasonvar.tv.data.update.UpdateInstaller
-import ru.seasonvar.tv.diagnostics.DiagnosticStep
-import ru.seasonvar.tv.diagnostics.LocalDiagnosticFailure
 import ru.seasonvar.tv.ui.ThemeButton
 import ru.seasonvar.tv.ui.showShortMessage
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
@@ -81,7 +80,7 @@ internal fun DeviceDiagnosticsSection(focus: SettingsFocus, onInteraction: () ->
     }
 
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(section)) {
-        SettingsRefreshHeader(R.string.device_diagnostics_title, R.string.device_diagnostics_refresh,
+        SettingsRefreshHeader(SharedR.string.device_diagnostics_title, SharedR.string.device_diagnostics_refresh,
             { onInteraction(); request++ },
             Modifier.focusRequester(focus.diagnosticsRefresh).focusProperties {
                 up = focus.proxy
@@ -93,7 +92,7 @@ internal fun DeviceDiagnosticsSection(focus: SettingsFocus, onInteraction: () ->
         if (needsPermission) {
             Spacer(Modifier.height(d.spacingSmall))
             val unavailable = stringResource(R.string.device_diagnostics_settings_unavailable)
-            ThemeButton(stringResource(R.string.device_diagnostics_open_install_settings), {
+            ThemeButton(stringResource(SharedR.string.device_diagnostics_open_install_settings), {
                 onInteraction()
                 try {
                     permissionLauncher.launch(UpdateInstaller(appContext).permissionIntent())
@@ -116,22 +115,22 @@ internal fun DeviceDiagnosticsSection(focus: SettingsFocus, onInteraction: () ->
 private fun DiagnosticResults(results: DeviceDiagnosticResults?, checking: Boolean) {
     val context = LocalContext.current
     val completed = results.takeUnless { checking }
-    DiagnosticLine(R.string.device_diagnostics_free_space, completed?.freeSpace,
+    DiagnosticLine(SharedR.string.device_diagnostics_free_space, completed?.freeSpace,
         completed?.freeBytes?.let { Formatter.formatFileSize(context, it) })
-    DiagnosticLine(R.string.device_diagnostics_storage, completed?.storage)
-    DiagnosticLine(R.string.device_diagnostics_cache, completed?.cache)
-    DiagnosticLine(R.string.device_diagnostics_encryption, completed?.encryption)
-    DiagnosticLine(R.string.device_diagnostics_session, completed?.savedSession)
-    DiagnosticLine(R.string.device_diagnostics_install, completed?.installPermission)
+    DiagnosticLine(SharedR.string.device_diagnostics_storage, completed?.storage)
+    DiagnosticLine(SharedR.string.device_diagnostics_cache, completed?.cache)
+    DiagnosticLine(SharedR.string.device_diagnostics_encryption, completed?.encryption)
+    DiagnosticLine(SharedR.string.device_diagnostics_session, completed?.savedSession)
+    DiagnosticLine(SharedR.string.device_diagnostics_install, completed?.installPermission)
     val sessionFailures = results?.sessionFailures.orEmpty()
     if (sessionFailures.isEmpty()) {
-        DiagnosticLine(R.string.device_diagnostics_last_session_failure, completed?.let { DiagnosticResult.NO_SESSION },
-            if (completed != null) stringResource(R.string.device_diagnostics_no_failure) else null)
+        DiagnosticLine(SharedR.string.device_diagnostics_last_session_failure, completed?.let { DiagnosticResult.NO_SESSION },
+            if (completed != null) stringResource(SharedR.string.device_diagnostics_no_failure) else null)
     } else {
         sessionFailures.forEach { record ->
             val label = when (record.operation) {
-                SessionOperation.RESTORE -> R.string.device_diagnostics_last_restore_failure
-                SessionOperation.SAVE -> R.string.device_diagnostics_last_save_failure
+                SessionOperation.RESTORE -> SharedR.string.device_diagnostics_last_restore_failure
+                SessionOperation.SAVE -> SharedR.string.device_diagnostics_last_save_failure
             }
             DiagnosticLine(label, DiagnosticResult.Failed(record.failure))
         }
@@ -147,12 +146,12 @@ private fun DiagnosticLine(label: Int, result: DiagnosticResult?, details: Strin
         is DiagnosticResult.Failed, DiagnosticResult.PERMISSION_REQUIRED -> R.drawable.ic_connection_failed
     }
     val status = details ?: when (result) {
-        null -> stringResource(R.string.connection_checking)
-        DiagnosticResult.OK -> stringResource(R.string.connection_available)
-        is DiagnosticResult.Failed -> diagnosticFailureLabel(result.failure)
-        DiagnosticResult.NO_SESSION -> stringResource(R.string.device_diagnostics_no_session)
-        DiagnosticResult.UNENCRYPTED_SESSION -> stringResource(R.string.device_diagnostics_session_unencrypted)
-        DiagnosticResult.PERMISSION_REQUIRED -> stringResource(R.string.device_diagnostics_permission_required)
+        null -> stringResource(SharedR.string.connection_checking)
+        DiagnosticResult.OK -> stringResource(SharedR.string.connection_available)
+        is DiagnosticResult.Failed -> diagnosticFailureLabel(LocalContext.current, result.failure)
+        DiagnosticResult.NO_SESSION -> stringResource(SharedR.string.device_diagnostics_no_session)
+        DiagnosticResult.UNENCRYPTED_SESSION -> stringResource(SharedR.string.device_diagnostics_session_unencrypted)
+        DiagnosticResult.PERMISSION_REQUIRED -> stringResource(SharedR.string.device_diagnostics_permission_required)
     }
     val tint = when (result) {
         DiagnosticResult.OK, DiagnosticResult.UNENCRYPTED_SESSION -> SeasonvarTheme.statusSuccess
@@ -167,30 +166,4 @@ private fun DiagnosticLine(label: Int, result: DiagnosticResult?, details: Strin
         Text(status, Modifier.weight(1f), textAlign = TextAlign.End,
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     }
-}
-
-@Composable
-private fun diagnosticFailureLabel(failure: LocalDiagnosticFailure): String {
-    val label = when (failure.step) {
-        DiagnosticStep.FREE_SPACE -> R.string.device_check_free_space
-        DiagnosticStep.PREFERENCES_OPEN -> R.string.device_check_preferences_open
-        DiagnosticStep.PREFERENCES_WRITE -> R.string.device_check_preferences_write
-        DiagnosticStep.PREFERENCES_READ -> R.string.device_check_preferences_read
-        DiagnosticStep.CACHE_CREATE -> R.string.device_check_cache_create
-        DiagnosticStep.CACHE_WRITE -> R.string.device_check_cache_write
-        DiagnosticStep.CACHE_READ -> R.string.device_check_cache_read
-        DiagnosticStep.KEYSTORE_OPEN -> R.string.device_check_keystore_open
-        DiagnosticStep.KEY_LOOKUP -> if (failure.reason == "MISSING") R.string.device_check_key_missing else R.string.device_check_key_lookup
-        DiagnosticStep.KEY_CREATE -> R.string.device_check_key_create
-        DiagnosticStep.KEY_CLEANUP -> R.string.device_check_key_cleanup
-        DiagnosticStep.CRYPTO_ENCRYPT -> R.string.device_check_encrypt
-        DiagnosticStep.CRYPTO_DECRYPT -> R.string.device_check_decrypt
-        DiagnosticStep.CRYPTO_FORMAT -> R.string.device_check_ciphertext_format
-        DiagnosticStep.SESSION_READ -> R.string.device_check_session_read
-        DiagnosticStep.SESSION_DECODE -> R.string.device_check_session_decode
-        DiagnosticStep.SESSION_ENCODE -> R.string.device_check_session_encode
-        DiagnosticStep.SESSION_WRITE -> R.string.device_check_session_write
-        DiagnosticStep.INSTALL_PERMISSION -> R.string.device_check_install_permission
-    }
-    return stringResource(R.string.device_diagnostics_failure_detail, stringResource(label), failure.code)
 }

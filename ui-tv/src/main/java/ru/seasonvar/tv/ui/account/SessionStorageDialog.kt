@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.account
 
+import ru.seasonvar.core.R as SharedR
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ThemeButton
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
@@ -39,15 +39,15 @@ internal fun SessionStorageDialog(onChoice: (Boolean) -> Unit) {
             .background(colors.background, RoundedCornerShape(dimensions.cardCornerRadius))
             .padding(dimensions.spacingLarge),
             verticalArrangement = Arrangement.spacedBy(dimensions.spacingMedium)) {
-            Text(stringResource(R.string.account_storage_choice_title), color = colors.onBackground,
+            Text(stringResource(SharedR.string.account_storage_choice_title), color = colors.onBackground,
                 style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.account_storage_choice_description), color = colors.onSurfaceVariant,
+            Text(stringResource(SharedR.string.account_storage_choice_description), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(dimensions.spacingSmall)) {
-                ThemeButton(stringResource(R.string.account_storage_do_not_remember), { onChoice(false) },
+                ThemeButton(stringResource(SharedR.string.account_storage_do_not_remember), { onChoice(false) },
                     Modifier.weight(1f).height(dimensions.navigationButtonHeight).focusRequester(withoutSaving)
                         .focusProperties { left = FocusRequester.Cancel; right = rememberLogin })
-                ThemeButton(stringResource(R.string.account_storage_remember), { onChoice(true) },
+                ThemeButton(stringResource(SharedR.string.account_storage_remember), { onChoice(true) },
                     Modifier.weight(1f).height(dimensions.navigationButtonHeight).focusRequester(rememberLogin)
                         .focusProperties { left = withoutSaving; right = FocusRequester.Cancel })
             }

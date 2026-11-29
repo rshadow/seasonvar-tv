@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ru.seasonvar.core.R
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -37,25 +39,28 @@ internal fun NetworkSettings(services: SeasonvarServices, model: ConnectionCheck
         model.setVisible(true)
         onDispose { model.setVisible(false) }
     }
-    SettingToggle("Предзагрузка карточек", "Загружать постеры следующих карточек", images, settings::setImagePrefetchEnabled)
-    SettingToggle("Предзагрузка списков", "Загружать списки меню в фоне после запуска", lists, settings::setListPrefetchEnabled)
+    SettingToggle(stringResource(R.string.image_prefetch_title), stringResource(R.string.image_prefetch_description), images, settings::setImagePrefetchEnabled)
+    SettingToggle(stringResource(R.string.list_prefetch_title), stringResource(R.string.list_prefetch_description), lists, settings::setListPrefetchEnabled)
+    SettingsHeading(stringResource(R.string.connection_title))
     ConnectionTarget.entries.forEach { target ->
         SettingRow(when (target) {
-            ConnectionTarget.SITE -> "Сайт"
-            ConnectionTarget.POSTERS -> "Постеры"
-            ConnectionTarget.VIDEO -> "Видео"
+            ConnectionTarget.SITE -> stringResource(R.string.connection_site)
+            ConnectionTarget.POSTERS -> stringResource(R.string.connection_posters)
+            ConnectionTarget.VIDEO -> stringResource(R.string.connection_video)
         }, connectionLabel(checks.results.getValue(target)))
     }
-    TextButton(onClick = model::refresh) { Text("Проверить подключение") }
-    SettingToggle("Обход DPI", "Применять обход ограничений для запросов к Seasonvar", configuration.bypassEnabled, network::setBypassEnabled)
-    SettingChoice("DNS", configuration.dnsProvider, DnsProvider.entries, label = {
+    TextButton(onClick = model::refresh) { Text(stringResource(R.string.connection_refresh)) }
+    SettingToggle(stringResource(R.string.bypass_title), stringResource(R.string.bypass_description), configuration.bypassEnabled, network::setBypassEnabled)
+    SettingChoice(stringResource(R.string.dns_setting_title), configuration.dnsProvider, DnsProvider.entries, label = {
         when (it) {
-            DnsProvider.SYSTEM -> "Системный"
-            DnsProvider.QUAD9_DOH -> "Quad9"
-            DnsProvider.CLOUDFLARE_DOH -> "Cloudflare"
+            DnsProvider.SYSTEM -> stringResource(R.string.dns_system)
+            DnsProvider.QUAD9_DOH -> stringResource(R.string.dns_quad9)
+            DnsProvider.CLOUDFLARE_DOH -> stringResource(R.string.dns_cloudflare)
         }
-    }, change = network::setDnsProvider)
-    SettingRow("Прокси", ProxyKind.from(configuration.proxy).label, onClick = { proxyOpen = true })
+    }, description = stringResource(R.string.dns_description), change = network::setDnsProvider)
+    val proxyLabel = if (configuration.proxy == ProxyConfiguration.Unavailable) R.string.proxy_unavailable
+        else ProxyKind.from(configuration.proxy).label
+    SettingRow(stringResource(R.string.proxy_title), stringResource(proxyLabel), onClick = { proxyOpen = true })
     if (proxyOpen) ProxyEditor(configuration.proxy, services, save = { proxy ->
         model.reconfigure {
             services.selectProxy(proxy)
@@ -64,22 +69,23 @@ internal fun NetworkSettings(services: SeasonvarServices, model: ConnectionCheck
     }, close = { proxyOpen = false })
 }
 
+@Composable
 private fun connectionLabel(result: ConnectionResult): String = when (result.status) {
-    ConnectionStatus.CHECKING -> "Проверяем…"
-    ConnectionStatus.AVAILABLE -> "Доступно"
+    ConnectionStatus.CHECKING -> stringResource(R.string.connection_checking)
+    ConnectionStatus.AVAILABLE -> stringResource(R.string.connection_available)
     ConnectionStatus.FAILED -> when (result.failure) {
-        ConnectionFailure.TIMEOUT -> "Истекло время ожидания"
-        ConnectionFailure.NETWORK -> "Ошибка сети"
-        ConnectionFailure.TLS -> "Ошибка защищённого соединения"
-        ConnectionFailure.HTTP -> "Ошибка HTTP"
-        ConnectionFailure.CONTENT -> "Неожиданный ответ"
-        ConnectionFailure.SOURCE -> "Источник недоступен"
+        ConnectionFailure.TIMEOUT -> stringResource(R.string.connection_timeout)
+        ConnectionFailure.NETWORK -> stringResource(R.string.connection_network_failure)
+        ConnectionFailure.TLS -> stringResource(R.string.connection_tls_failure)
+        ConnectionFailure.HTTP -> stringResource(R.string.connection_http_failure)
+        ConnectionFailure.CONTENT -> stringResource(R.string.connection_content_failure)
+        ConnectionFailure.SOURCE -> stringResource(R.string.connection_source_failure)
         null -> "Недоступно"
     }
 }
 
-private enum class ProxyKind(val label: String) {
-    OFF("Выключен"), HTTP("HTTP CONNECT"), SOCKS("SOCKS5"), PAC("Свой PAC"), ANTIZAPRET("АнтиЗапрет");
+private enum class ProxyKind(val label: Int) {
+    OFF(R.string.proxy_off), HTTP(R.string.proxy_http), SOCKS(R.string.proxy_socks5), PAC(R.string.proxy_pac), ANTIZAPRET(R.string.proxy_antizapret);
 
     companion object {
         fun from(proxy: ProxyConfiguration) = when (proxy) {
@@ -113,25 +119,27 @@ private fun ProxyEditor(value: ProxyConfiguration, services: SeasonvarServices,
             else -> null
         }
     }
-    AlertDialog(onDismissRequest = { if (!saving) close() }, title = { Text("Прокси") }, text = {
+    AlertDialog(onDismissRequest = { if (!saving) close() }, title = { Text(stringResource(R.string.proxy_title)) }, text = {
         Column(Modifier.heightIn(max = 410.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingChoice("Тип прокси", kind, ProxyKind.entries, ProxyKind::label) { kind = it; error = null }
-            if (kind == ProxyKind.PAC) ProxyField("URL PAC", address, KeyboardType.Uri, saving) { address = it }
+            SettingChoice(stringResource(R.string.proxy_type_title), kind, ProxyKind.entries, label = { stringResource(it.label) }) { kind = it; error = null }
+            if (kind == ProxyKind.PAC) ProxyField(stringResource(R.string.pac_url), address, KeyboardType.Uri, saving) { address = it }
             if (pac != null) {
                 val manager = remember(pac) { services.pac.manager(pac) }
                 PacControls(manager, services, pac)
             }
             if (kind == ProxyKind.HTTP || kind == ProxyKind.SOCKS) {
-                ProxyField("Сервер", host, KeyboardType.Uri, saving) { host = it }
-                ProxyField("Порт", port, KeyboardType.Number, saving) { port = it }
-                ProxyField("Имя пользователя", username, KeyboardType.Text, saving) { username = it }
-                OutlinedTextField(password, { password = it }, label = { Text("Пароль") },
+                ProxyField(stringResource(R.string.proxy_host), host, KeyboardType.Uri, saving) { host = it }
+                ProxyField(stringResource(R.string.proxy_port), port, KeyboardType.Number, saving) { port = it }
+                ProxyField(stringResource(R.string.proxy_username), username, KeyboardType.Text, saving) { username = it }
+                OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.proxy_password)) },
                     enabled = !saving, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }, confirmButton = {
+        val invalid = stringResource(if (kind == ProxyKind.PAC) R.string.pac_invalid_url else R.string.proxy_invalid)
+        val saveFailed = stringResource(R.string.proxy_save_failed)
         TextButton(enabled = !saving, onClick = {
             val proxy = try {
                 when (kind) {
@@ -141,7 +149,7 @@ private fun ProxyEditor(value: ProxyConfiguration, services: SeasonvarServices,
                         if (kind == ProxyKind.SOCKS) ProxyProtocol.SOCKS5 else ProxyProtocol.HTTP_CONNECT)
                 }
             } catch (_: IllegalArgumentException) {
-                error = "Проверьте параметры прокси"
+                error = invalid
                 return@TextButton
             }
             saving = true
@@ -149,11 +157,11 @@ private fun ProxyEditor(value: ProxyConfiguration, services: SeasonvarServices,
             scope.launch {
                 try { if (save(proxy)) close() }
                 catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { error = "Не удалось сохранить прокси" }
+                catch (_: Exception) { error = saveFailed }
                 finally { saving = false }
             }
-        }) { Text(if (saving) "Сохраняем…" else "Сохранить") }
-    }, dismissButton = { TextButton(onClick = close, enabled = !saving) { Text("Отмена") } })
+        }) { Text(if (saving) "Сохраняем…" else stringResource(R.string.proxy_save)) }
+    }, dismissButton = { TextButton(onClick = close, enabled = !saving) { Text(stringResource(R.string.proxy_cancel)) } })
 }
 
 @Composable
@@ -172,8 +180,14 @@ private fun PacControls(manager: PacManager, services: SeasonvarServices, proxy:
     LaunchedEffect(manager) {
         while (true) { cooldown = manager.cooldownSeconds(); delay(1000) }
     }
-    SettingChoice("Период обновления PAC", state.interval, PacRefreshInterval.entries, label = {
-        if (it == PacRefreshInterval.WEEK) "Неделя" else "${it.hours} ч"
+    SettingChoice(stringResource(R.string.pac_interval_title), state.interval, PacRefreshInterval.entries, label = {
+        stringResource(when (it) {
+            PacRefreshInterval.HOUR -> R.string.pac_hour
+            PacRefreshInterval.SIX_HOURS -> R.string.pac_six_hours
+            PacRefreshInterval.TWELVE_HOURS -> R.string.pac_twelve_hours
+            PacRefreshInterval.DAY -> R.string.pac_day
+            PacRefreshInterval.WEEK -> R.string.pac_week
+        })
     }) { interval -> scope.launch {
         try { manager.setInterval(interval); services.pac.reschedule() }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -188,6 +202,6 @@ private fun PacControls(manager: PacManager, services: SeasonvarServices, proxy:
             catch (_: Exception) { error = true }
             finally { cooldown = manager.cooldownSeconds(); services.pac.reschedule() }
         }
-    }) { Text(if (cooldown > 0) "Повтор через $cooldown с" else "Обновить PAC") }
-    if (error || state.failure != null) Text("Не удалось обновить PAC", color = MaterialTheme.colorScheme.error)
+    }) { Text(if (cooldown > 0) stringResource(R.string.pac_wait, cooldown) else stringResource(R.string.pac_refresh)) }
+    if (error || state.failure != null) Text(stringResource(R.string.pac_first_failed), color = MaterialTheme.colorScheme.error)
 }

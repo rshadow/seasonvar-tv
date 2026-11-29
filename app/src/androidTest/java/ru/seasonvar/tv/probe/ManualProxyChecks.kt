@@ -1,7 +1,7 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.view.KeyEvent
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.network.*
 
 internal class ManualProxyChecks(private val ui: ProxySettingsProbeSession, private val fixture: ProxySettingsFixtures) {
@@ -17,20 +17,20 @@ internal class ManualProxyChecks(private val ui: ProxySettingsProbeSession, priv
 
     private fun open(protocol: ProxyProtocol) = with(ui) {
         phase = "open"
-        click(R.string.settings_title)
-        focusSetting(R.string.image_prefetch_title)
+        click(SharedR.string.settings_title)
+        focusSetting(SharedR.string.image_prefetch_title)
         capture("settings-network")
-        focusSetting(R.string.bypass_title)
+        focusSetting(SharedR.string.bypass_title)
         capture("settings-connection")
-        focusSetting(R.string.proxy_title)
+        focusSetting(SharedR.string.proxy_title)
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         capture("proxy-open")
-        check(find(uiAutomation.rootInActiveWindow, text(R.string.proxy_host)) == null)
-        check(find(uiAutomation.rootInActiveWindow, text(R.string.proxy_port)) == null)
-        check(find(uiAutomation.rootInActiveWindow, text(R.string.proxy_username)) == null)
-        check(find(uiAutomation.rootInActiveWindow, text(R.string.proxy_password)) == null)
-        centered(R.string.proxy_save)
-        centered(R.string.proxy_cancel)
+        check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.proxy_host)) == null)
+        check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.proxy_port)) == null)
+        check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.proxy_username)) == null)
+        check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.proxy_password)) == null)
+        centered(SharedR.string.proxy_save)
+        centered(SharedR.string.proxy_cancel)
         capture("proxy-${protocol.storageId}-off")
     }
 
@@ -40,13 +40,13 @@ internal class ManualProxyChecks(private val ui: ProxySettingsProbeSession, priv
         capture("proxy-types")
         repeat(protocol.ordinal + 1) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
         key(KeyEvent.KEYCODE_DPAD_CENTER)
-        fill(R.string.proxy_host, "127.0.0.1")
-        fill(R.string.proxy_port, "4080")
-        fill(R.string.proxy_username, "fixture-user")
-        fill(R.string.proxy_password, "fixture-password")
-        check(node(R.string.proxy_password, editable = true).isPassword)
+        fill(SharedR.string.proxy_host, "127.0.0.1")
+        fill(SharedR.string.proxy_port, "4080")
+        fill(SharedR.string.proxy_username, "fixture-user")
+        fill(SharedR.string.proxy_password, "fixture-password")
+        check(node(SharedR.string.proxy_password, editable = true).isPassword)
         capture("proxy-${protocol.storageId}-edit")
-        click(R.string.proxy_save)
+        click(SharedR.string.proxy_save)
         val expected = ProxyConfiguration.Server("127.0.0.1", 4080, "fixture-user", "fixture-password", protocol)
         check(proxy.value == expected && saves == 1)
         capture("proxy-${protocol.storageId}-saved")
@@ -60,8 +60,8 @@ internal class ManualProxyChecks(private val ui: ProxySettingsProbeSession, priv
     private fun cancel(expected: ProxyConfiguration.Server) = with(ui) { with(fixture) {
         phase = "cancel"
         key(KeyEvent.KEYCODE_DPAD_CENTER)
-        fill(R.string.proxy_username, "changed")
-        click(R.string.proxy_cancel)
+        fill(SharedR.string.proxy_username, "changed")
+        click(SharedR.string.proxy_cancel)
         check(proxy.value == expected && saves == 1)
         result.putBoolean("proxy_cancelled", true)
     } }

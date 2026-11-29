@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.filters
 
+import ru.seasonvar.core.R as SharedR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,7 +92,7 @@ fun ListFilterPanel(title: String, state: ListFiltersState, controller: ListFilt
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                         ThemeButton(stringResource(when {
-                            state.failure != null -> R.string.retry
+                            state.failure != null -> SharedR.string.retry
                             state.applying -> R.string.filters_applying
                             else -> R.string.filters_apply
                         }), if (state.failure != null) controller::open else controller::apply,

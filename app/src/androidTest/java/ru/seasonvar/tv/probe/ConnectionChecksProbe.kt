@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -16,7 +17,6 @@ import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.PublicFeed
 import ru.seasonvar.tv.data.network.*
 import ru.seasonvar.tv.ui.SeasonvarApp
@@ -94,33 +94,33 @@ object ConnectionChecksProbe {
             phase = "fixture_pending"
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             repeat(9) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
-            node(R.string.connection_checking)
-            val geometry = bounds(R.string.bypass_title)
+            node(SharedR.string.connection_checking)
+            val geometry = bounds(SharedR.string.bypass_title)
             capture("checking")
             runOnMainSync {
                 ConnectionTarget.entries.forEach { fixtureReport!!(it, ConnectionResult.available) }
                 fixtureGate.complete(Unit)
             }
-            settle(); node(R.string.connection_all_available)
-            check(sameGeometry(geometry, bounds(R.string.bypass_title)))
+            settle(); node(SharedR.string.connection_all_available)
+            check(sameGeometry(geometry, bounds(SharedR.string.bypass_title)))
             capture("available")
             key(KeyEvent.KEYCODE_DPAD_UP)
-            var refreshNode = node(R.string.connection_refresh)
+            var refreshNode = node(SharedR.string.connection_refresh)
             while (!refreshNode.isFocusable && refreshNode.parent != null) refreshNode = refreshNode.parent
             check(refreshNode.isFocused)
-            val refreshGeometry = bounds(R.string.bypass_title)
+            val refreshGeometry = bounds(SharedR.string.bypass_title)
             val before = runs
             runOnMainSync { fixtureGate = CompletableDeferred() }
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             check(runs == before + 1 && model.state.value.checking)
-            node(R.string.connection_checking)
+            node(SharedR.string.connection_checking)
             runOnMainSync {
                 ConnectionTarget.entries.forEach { fixtureReport!!(it, ConnectionResult.failed(ConnectionFailure.TIMEOUT)) }
                 fixtureGate.complete(Unit)
             }
             settle()
             check(!model.state.value.checking && model.state.value.failed.size == 3)
-            check(sameGeometry(refreshGeometry, bounds(R.string.bypass_title)))
+            check(sameGeometry(refreshGeometry, bounds(SharedR.string.bypass_title)))
             capture("failed")
             result.putBoolean("geometry_stable", true)
             result.putBoolean("refresh_focus_preserved", true)

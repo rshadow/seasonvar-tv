@@ -199,6 +199,10 @@ class CatalogRepository(
 
     fun cardMark(id: String) = cardData.mark(id)
 
+    fun observeCardMark(id: String) = cardData.observeMark(id)
+
+    fun cardMarkChangesSince(revision: Long) = cardData.changesSince(revision)
+
     internal suspend fun markedSeason(entry: SeriesEntry, owner: String): ru.seasonvar.tv.data.smart.MarkedSeason = withContext(Dispatchers.IO) {
         val lease = htmlCache.capture()
         val data = loadCard(entry, force = true, lease = lease, needDetails = true)

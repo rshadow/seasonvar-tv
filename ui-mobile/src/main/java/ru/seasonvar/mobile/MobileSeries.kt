@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import ru.seasonvar.core.R
 import androidx.compose.ui.unit.dp
 import ru.seasonvar.tv.data.comments.CommentPart
 import ru.seasonvar.tv.data.comments.SeasonComment
@@ -15,7 +17,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, play: (String?) -> Unit, showActors: Boolean, showComments: Boolean) {
+internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, play: (String?) -> Unit, showActors: Boolean, showComments: Boolean, onEpisodeMarks: ((String) -> Unit)? = null) {
     var choice by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val detail = state.details
@@ -61,7 +63,14 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                     }
                     items(initial, key = { "episode-" + it.id }) { episode ->
                         val position = state.resumeFor(episode.id)?.positionMillis?.takeIf { it > 0 }
-                        ListLink("Серия " + episode.label, position?.let(::time) ?: "▶") { play(episode.id) }
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                ListLink(stringResource(R.string.episode_number, episode.label), position?.let(::time) ?: "▶") { play(episode.id) }
+                            }
+                            if (onEpisodeMarks != null) MarkActionsButton(stringResource(R.string.mark_episode_menu, episode.label)) {
+                                onEpisodeMarks(episode.id)
+                            }
+                        }
                     }
                     if (episodes.size > 5 && !expanded) item {
                         ListLink("Все серии (" + episodes.size + ")") { expanded = true }

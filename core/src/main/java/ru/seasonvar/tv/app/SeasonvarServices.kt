@@ -1,6 +1,8 @@
 package ru.seasonvar.tv.app
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Semaphore
+import ru.seasonvar.tv.data.images.PrefetchImage
 import ru.seasonvar.tv.data.CatalogRepository
 import ru.seasonvar.tv.data.SearchHistory
 import ru.seasonvar.tv.data.SiteClient
@@ -17,6 +19,8 @@ import ru.seasonvar.tv.data.smart.SharedSmartContinueSource
 /** Access to the same session and repositories from either interface. */
 interface SeasonvarServices {
     val repository: CatalogRepository
+    val listResourcePermits: Semaphore
+    suspend fun preparePoster(image: PrefetchImage)
     val account: AccountRepository
     val comments: CommentsRepository
     val searchHistory: SearchHistory

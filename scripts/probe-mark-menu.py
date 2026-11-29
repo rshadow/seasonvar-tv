@@ -11,7 +11,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--device", required=True)
 parser.add_argument("--runner", required=True)
 parser.add_argument("--output", required=True, type=Path)
-parser.add_argument("--mode", choices=("selected-panel", "shared-sources", "list-refresh", "card-marks", "poster-backdrop", "reviews-layout", "pac-cancellation", "pac-live", "pac-engine", "connection-checks", "proxy-settings", "catalog-layout", "mark-menu-layout", "details-progress-layout", "history-clear-layout", "ui-screens-layout", "ui-dialogs-layout", "series-list-engine", "shared-card-cache", "cache-memory"), default="mark-menu-layout")
+parser.add_argument("--mode", choices=("selected-panel", "shared-sources", "list-refresh", "card-marks", "poster-backdrop", "reviews-layout", "pac-cancellation", "pac-live", "pac-engine", "connection-checks", "proxy-settings", "catalog-layout", "mobile-marks", "mark-menu-layout", "details-progress-layout", "history-clear-layout", "ui-screens-layout", "ui-dialogs-layout", "series-list-engine", "shared-card-cache", "cache-memory"), default="mark-menu-layout")
 parser.add_argument("--theme", default="plain")
 args = parser.parse_args()
 if not args.device.startswith("emulator-"):
@@ -43,7 +43,7 @@ for line in process.stdout:
 code = process.wait(timeout=10)
 watchdog.cancel()
 remote = fields.pop("artifacts", None)
-artifact_dir = "selected-panel-probe" if args.mode == "selected-panel" else "shared-sources-probe" if args.mode == "shared-sources" else "list-refresh-probe" if args.mode == "list-refresh" else "card-marks-probe" if args.mode == "card-marks" else "poster-backdrop-probe" if args.mode == "poster-backdrop" else "reviews-probe" if args.mode == "reviews-layout" else "pac-probe" if args.mode == "pac-engine" else "connection-checks-probe" if args.mode == "connection-checks" else "proxy-settings-probe" if args.mode == "proxy-settings" else "catalog-layout-probe" if args.mode == "catalog-layout" else "cache-memory-probe" if args.mode == "cache-memory" else "shared-card-cache-probe" if args.mode == "shared-card-cache" else "series-list-probe" if args.mode == "series-list-engine" else "ui-screens-probe" if args.mode in ("ui-screens-layout", "ui-dialogs-layout") else "details-progress-probe" if args.mode == "details-progress-layout" else "history-clear-probe" if args.mode == "history-clear-layout" else "mark-menu-probe"
+artifact_dir = "selected-panel-probe" if args.mode == "selected-panel" else "shared-sources-probe" if args.mode == "shared-sources" else "list-refresh-probe" if args.mode == "list-refresh" else "card-marks-probe" if args.mode == "card-marks" else "poster-backdrop-probe" if args.mode == "poster-backdrop" else "reviews-probe" if args.mode == "reviews-layout" else "pac-probe" if args.mode == "pac-engine" else "connection-checks-probe" if args.mode == "connection-checks" else "proxy-settings-probe" if args.mode == "proxy-settings" else "catalog-layout-probe" if args.mode == "catalog-layout" else "cache-memory-probe" if args.mode == "cache-memory" else "shared-card-cache-probe" if args.mode == "shared-card-cache" else "series-list-probe" if args.mode == "series-list-engine" else "ui-screens-probe" if args.mode in ("ui-screens-layout", "ui-dialogs-layout", "mobile-marks") else "details-progress-probe" if args.mode == "details-progress-layout" else "history-clear-probe" if args.mode == "history-clear-layout" else "mark-menu-probe"
 if isinstance(remote, str) and re.fullmatch(r"/storage/emulated/0/Android/data/ru\.seasonvar\.tv/files/" + artifact_dir + r"/run-[0-9]+", remote):
     copied = subprocess.run(adb + ["pull", remote + "/.", str(args.output)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     fields["artifacts_copied"] = copied.returncode == 0
@@ -79,6 +79,8 @@ if args.mode == "history-clear-layout":
     checks = ("geometry_stable", "text_centered", "focus_preserved", "blocked_actions", "fixture_only", "script_success", "artifacts_copied")
 if args.mode == "ui-screens-layout":
     checks = ("screens_verified", "dialogs_verified", "text_centered", "fixture_only", "script_success", "artifacts_copied")
+if args.mode == "mobile-marks":
+    checks = ("dialogs_verified", "fixture_only", "script_success", "artifacts_copied")
 if args.mode == "ui-dialogs-layout":
     checks = ("dialogs_verified", "text_centered", "fixture_only", "script_success", "artifacts_copied")
 if args.mode in ("series-list-engine", "shared-card-cache"):

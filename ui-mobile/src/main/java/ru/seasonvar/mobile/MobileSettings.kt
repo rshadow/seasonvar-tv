@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ru.seasonvar.core.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,13 +32,13 @@ import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 internal fun MobileSettings(services: SeasonvarServices, signedIn: Boolean,
     connections: ConnectionCheckViewModel, translations: TranslationSettingsViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        SettingsHeading("Приложение")
+        SettingsHeading(stringResource(R.string.application_settings_title))
         ApplicationSettings(services, signedIn, translations)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        SettingsHeading("Плеер")
+        SettingsHeading(stringResource(R.string.player_settings_title))
         PlaybackSettings(services)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        SettingsHeading("Сеть")
+        SettingsHeading(stringResource(R.string.network_title))
         NetworkSettings(services, connections)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         DeviceDiagnosticsSettings()
@@ -57,10 +59,10 @@ private fun ApplicationSettings(services: SeasonvarServices, signedIn: Boolean, 
     var menuOpen by remember { mutableStateOf(false) }
     val startOptions = Section.startPages(signedIn, hidden, order).filter { it.mobilePage() != null }
     val preferredStart = start?.takeIf { it in startOptions }
-    SettingChoice("При запуске", preferredStart, listOf(null) + startOptions,
-        label = { it?.mobileTitle() ?: "Главная" }, change = { if (it == null) settings.clearStartPage() else settings.setStartPage(it) })
-    SettingRow("Разделы меню", "Порядок и видимость списков", onClick = { menuOpen = true })
-    if (menuOpen) AlertDialog(onDismissRequest = { menuOpen = false }, title = { Text("Разделы меню") },
+    SettingChoice(stringResource(R.string.start_page_title), preferredStart, listOf(null) + startOptions,
+        label = { it?.mobileTitle() ?: "Главная" }, description = stringResource(R.string.start_page_description), change = { if (it == null) settings.clearStartPage() else settings.setStartPage(it) })
+    SettingRow(stringResource(R.string.menu_visibility_title), stringResource(R.string.menu_visibility_description), onClick = { menuOpen = true })
+    if (menuOpen) AlertDialog(onDismissRequest = { menuOpen = false }, title = { Text(stringResource(R.string.menu_visibility_title)) },
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 order.groups().forEach { (group, sections) ->
@@ -82,19 +84,19 @@ private fun ApplicationSettings(services: SeasonvarServices, signedIn: Boolean, 
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { menuOpen = false }) { Text("Готово") } })
+        }, confirmButton = { TextButton(onClick = { menuOpen = false }) { Text(stringResource(R.string.menu_visibility_done)) } })
     PreferredVoices(translations)
-    SettingToggle("Актёры", "Показывать актёров в карточке сериала", actors, settings::setShowActors)
-    SettingToggle("Комментарии", "Показывать комментарии под описанием сезона", comments, settings::setShowComments)
+    SettingToggle(stringResource(R.string.show_actors_title), stringResource(R.string.show_actors_description), actors, settings::setShowActors)
+    SettingToggle(stringResource(R.string.comments_setting_title), stringResource(R.string.comments_setting_description), comments, settings::setShowComments)
     val appearances = remember(services) { services.availableAppearances() }
-    SettingChoice("Тема оформления", LocalAppearance.current, appearances, label = { it.label }) { services.setAppearance(it.id) }
-    SettingChoice("Размер шрифта", font, InterfaceFontSize.entries,
-        label = { if (it == InterfaceFontSize.NORMAL) "Обычный" else "Крупный" }, change = settings::setFontSize)
-    SettingChoice("Интерфейс", mode, InterfaceMode.entries, label = {
+    SettingChoice(stringResource(R.string.interface_theme_title), LocalAppearance.current, appearances, label = { it.label }, description = stringResource(R.string.interface_theme_description)) { services.setAppearance(it.id) }
+    SettingChoice(stringResource(R.string.font_size_title), font, InterfaceFontSize.entries,
+        label = { if (it == InterfaceFontSize.NORMAL) stringResource(R.string.font_size_normal) else stringResource(R.string.font_size_large) }, description = stringResource(R.string.font_size_description), change = settings::setFontSize)
+    SettingChoice(stringResource(R.string.interface_mode_title), mode, InterfaceMode.entries, label = {
         when (it) {
-            InterfaceMode.AUTOMATIC -> "Автоматически"
-            InterfaceMode.TELEVISION -> "Телевизор"
-            InterfaceMode.MOBILE -> "Телефон и планшет"
+            InterfaceMode.AUTOMATIC -> stringResource(R.string.interface_mode_automatic)
+            InterfaceMode.TELEVISION -> stringResource(R.string.interface_mode_television)
+            InterfaceMode.MOBILE -> stringResource(R.string.interface_mode_mobile)
         }
     }) { mode = it; InterfaceModeSettings.change(context, it) }
 }
@@ -106,18 +108,18 @@ private fun PreferredVoices(model: TranslationSettingsViewModel) {
     var open by remember { mutableStateOf(false) }
     var add by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    SettingRow("Предпочитаемые озвучки", preferred.joinToString().ifEmpty { "По умолчанию" }, onClick = { open = true })
-    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text("Предпочитаемые озвучки") }, text = {
+    SettingRow(stringResource(R.string.preferred_translation_title), preferred.joinToString().ifEmpty { "По умолчанию" }, onClick = { open = true })
+    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(stringResource(R.string.preferred_translation_title)) }, text = {
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
             preferred.forEachIndexed { index, voice ->
                 OrderRow(voice, index > 0, index < preferred.lastIndex, move = { model.move(voice, it) }, remove = { model.remove(voice) })
             }
-            TextButton(onClick = { add = true; search = ""; model.openChoices() }) { Text("Добавить озвучку") }
+            TextButton(onClick = { add = true; search = ""; model.openChoices() }) { Text(stringResource(R.string.preferred_translations_add)) }
         }
-    }, confirmButton = { TextButton(onClick = { open = false }) { Text("Готово") } })
+    }, confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.menu_visibility_done)) } })
     if (add) {
         fun close() { add = false; model.closeChoices() }
-        AlertDialog(onDismissRequest = ::close, title = { Text("Выберите озвучку") }, text = {
+        AlertDialog(onDismissRequest = ::close, title = { Text(stringResource(R.string.preferred_translations_add_title)) }, text = {
             Column {
                 OutlinedTextField(search, { search = it }, label = { Text("Название") }, singleLine = true)
                 when {
@@ -142,19 +144,20 @@ private fun PlaybackSettings(services: SeasonvarServices) {
     val clock by settings.playerClockPosition.collectAsStateWithLifecycle()
     val speed by settings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
     val controls by settings.showPlayerControls.collectAsStateWithLifecycle()
-    SettingToggle("Автопереход к следующей серии", "Запускать следующую серию по окончании текущей", autoEpisode, settings::setAutoNextEnabled)
-    SettingToggle("Автопереход к следующему сезону", "Открывать следующий сезон после последней серии", autoSeason, settings::setAutoNextSeasonEnabled)
-    SettingChoice("Часы в плеере", clock, PlayerClockPosition.entries, label = {
+    SettingToggle(stringResource(R.string.auto_next_setting_title), stringResource(R.string.auto_next_setting_description), autoEpisode, settings::setAutoNextEnabled)
+    SettingToggle(stringResource(R.string.auto_next_season_setting_title), stringResource(R.string.auto_next_season_setting_description), autoSeason, settings::setAutoNextSeasonEnabled)
+    SettingChoice(stringResource(R.string.player_clock_title), clock, PlayerClockPosition.entries, label = {
         when (it) {
-            PlayerClockPosition.OFF -> "Скрыть"
-            PlayerClockPosition.LEFT -> "Слева"
-            PlayerClockPosition.CENTER -> "По центру"
-            PlayerClockPosition.RIGHT -> "Справа"
+            PlayerClockPosition.OFF -> stringResource(R.string.player_clock_off)
+            PlayerClockPosition.LEFT -> stringResource(R.string.player_clock_left)
+            PlayerClockPosition.CENTER -> stringResource(R.string.player_clock_center)
+            PlayerClockPosition.RIGHT -> stringResource(R.string.player_clock_right)
         }
     }, change = settings::setPlayerClockPosition)
-    SettingChoice("Скорость по умолчанию", speed, PlaybackSpeed.entries,
-        label = { it.storageId.replace('.', ',') + "×" }, change = settings.playbackSpeeds::setDefault)
-    SettingToggle("Все элементы управления", "При отключении останутся пауза, перемотка и скорость", controls, settings::setShowPlayerControls)
+    SettingChoice(stringResource(R.string.playback_speed_default_title), speed, PlaybackSpeed.entries,
+        label = { it.storageId.replace('.', ',') + "×" }, change = settings.playbackSpeeds::setDefault,
+        description = stringResource(R.string.playback_speed_default_description))
+    SettingToggle(stringResource(R.string.show_player_controls_title), "При отключении останутся пауза, перемотка и скорость", controls, settings::setShowPlayerControls)
 }
 
 @Composable
@@ -184,9 +187,9 @@ internal fun SettingToggle(title: String, detail: String, enabled: Boolean, chan
 }
 
 @Composable
-internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, label: (T) -> String, change: (T) -> Unit) {
+internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, label: @Composable (T) -> String, description: String = "", change: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(title, label(selected), onClick = { open = true })
+    SettingRow(title, listOf(label(selected), description).filter(String::isNotBlank).joinToString("\n"), onClick = { open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) }, text = {
         Column(Modifier.heightIn(max = 410.dp).verticalScroll(rememberScrollState())) {
             options.forEach { value ->

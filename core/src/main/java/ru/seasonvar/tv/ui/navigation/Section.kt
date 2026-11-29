@@ -51,6 +51,9 @@ enum class Section(
             }
         }
 
+        fun preloadPages(signedIn: Boolean, hiddenSections: Set<Section>): List<Section> =
+            (catalogPages + if (signedIn) smartPages + personalPages else emptyList()).filterNot { it in hiddenSections }
+
         fun startPages(signedIn: Boolean, hiddenSections: Set<Section> = emptySet(), order: MenuOrder = MenuOrder()): List<Section> =
             menuGroups(signedIn, hiddenSections, order).flatMap { it.second }
 

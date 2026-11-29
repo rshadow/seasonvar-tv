@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.player
 
+import ru.seasonvar.core.R as SharedR
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -151,7 +152,7 @@ class PlayerActivity : ComponentActivity() {
                 val clockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
                 val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
                 val syncMessage = when {
-                    accountSession.expired -> R.string.account_expired
+                    accountSession.expired -> SharedR.string.account_expired
                     markSync.owner != markOwner(accountSession.user) -> null
                     markSync.phase == MarkSyncPhase.RETRYING -> R.string.player_progress_sync_retry
                     markSync.phase == MarkSyncPhase.FAILED -> R.string.player_progress_sync_error
@@ -270,7 +271,7 @@ class PlayerActivity : ComponentActivity() {
                         if (failure != null) Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                             if (request?.adjacent(-1) != null) ThemeButton(stringResource(R.string.player_previous_episode),
                                 { switchEpisode(-1) }, Modifier.height(d.headerButtonSize))
-                            ThemeButton(stringResource(R.string.retry), { retryPlayback() },
+                            ThemeButton(stringResource(SharedR.string.retry), { retryPlayback() },
                                 Modifier.focusRequester(retry).height(d.headerButtonSize))
                             if (request?.adjacent(1) != null) ThemeButton(stringResource(R.string.player_next_episode),
                                 { switchEpisode(1) }, Modifier.height(d.headerButtonSize))

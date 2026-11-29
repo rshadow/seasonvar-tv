@@ -4,14 +4,14 @@ import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.SeriesListWindow
 import ru.seasonvar.tv.data.seriesListWindow
 
-internal const val LIST_RESOURCE_CONCURRENCY = 3
+const val LIST_RESOURCE_CONCURRENCY = 3
 
-internal enum class PrefetchKind { THUMBNAIL, LARGE }
-internal data class PrefetchImage(val url: String, val kind: PrefetchKind, val width: Int = 0, val height: Int = 0) {
+enum class PrefetchKind { THUMBNAIL, LARGE }
+data class PrefetchImage(val url: String, val kind: PrefetchKind, val width: Int = 0, val height: Int = 0) {
     val key: String get() = "$kind:$width:$height:$url"
 }
 
-internal fun imagePrefetchPlan(
+fun imagePrefetchPlan(
     entries: List<SeriesEntry>, selectedIndex: Int, pageSize: Int, visible: IntRange,
     thumbnailWidth: Int, thumbnailHeight: Int, selectedPosterVisible: Boolean,
 ): List<PrefetchImage> {
@@ -21,7 +21,7 @@ internal fun imagePrefetchPlan(
         thumbnailWidth, thumbnailHeight, selectedPosterVisible)
 }
 
-internal fun imagePrefetchPlan(entries: List<SeriesEntry>, selectedIndex: Int, window: SeriesListWindow,
+fun imagePrefetchPlan(entries: List<SeriesEntry>, selectedIndex: Int, window: SeriesListWindow,
     thumbnailWidth: Int, thumbnailHeight: Int, selectedPosterVisible: Boolean): List<PrefetchImage> {
     if (selectedIndex !in entries.indices || window.ahead.isEmpty()) return emptyList()
     val displayedPoster = if (selectedPosterVisible) entries[selectedIndex].largePosterUrl else null
@@ -42,7 +42,7 @@ internal fun imagePrefetchPlan(entries: List<SeriesEntry>, selectedIndex: Int, w
     return result.values.toList()
 }
 
-internal fun prefetchPageSize(columns: Int, viewportHeight: Int, rowHeight: Int): Int {
+fun prefetchPageSize(columns: Int, viewportHeight: Int, rowHeight: Int): Int {
     if (columns <= 0 || viewportHeight <= 0 || rowHeight <= 0) return 0
     val rows = (viewportHeight.toLong() + rowHeight - 1) / rowHeight
     return (columns * rows).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

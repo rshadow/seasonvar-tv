@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,15 +84,15 @@ internal fun PreferredTranslationsSetting(
         .clickable(role = Role.Button) { onInteraction(); request(preferred); dialog = true }
         .padding(d.spacingMedium), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.preferred_translation_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.preferred_translation_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
             Spacer(Modifier.height(d.spacingSmall))
-            Text(stringResource(R.string.preferred_translation_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.preferred_translation_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
         }
         Spacer(Modifier.width(d.spacingMedium))
         val summary = when (preferred.size) {
-            0 -> stringResource(R.string.preferred_translation_standard)
+            0 -> stringResource(SharedR.string.preferred_translation_standard)
             1 -> preferred.first()
-            else -> stringResource(R.string.preferred_translations_summary, preferred.first(), preferred.size - 1)
+            else -> stringResource(SharedR.string.preferred_translations_summary, preferred.first(), preferred.size - 1)
         }
         Text(summary, style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.primary),
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = d.posterWidth), fontWeight = SeasonvarTheme.textWeight { focused })
@@ -146,9 +147,9 @@ private fun TranslationPrioritiesDialog(
             .backNavigationKeys(onBack, onInteraction)
             .background(c.background, RoundedCornerShape(d.cardCornerRadius)).padding(d.spacingLarge),
             verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-            Text(stringResource(R.string.preferred_translation_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
-            Text(stringResource(R.string.preferred_translations_order), color = c.onSurfaceVariant)
-            if (values.isEmpty()) Text(stringResource(R.string.preferred_translations_empty), color = c.onSurfaceVariant)
+            Text(stringResource(SharedR.string.preferred_translation_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+            Text(stringResource(SharedR.string.preferred_translations_order), color = c.onSurfaceVariant)
+            if (values.isEmpty()) Text(stringResource(SharedR.string.preferred_translations_empty), color = c.onSurfaceVariant)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = listState) {
                 itemsIndexed(values, key = { _, value -> value }) { index, value ->
                     Row(Modifier.fillMaxWidth().padding(vertical = d.spacingSmall), verticalAlignment = Alignment.CenterVertically) {
@@ -160,9 +161,9 @@ private fun TranslationPrioritiesDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                             actions.forEach { action ->
                                 val label = stringResource(when (action) {
-                                    PriorityAction.UP -> R.string.preferred_translations_up
-                                    PriorityAction.DOWN -> R.string.preferred_translations_down
-                                    else -> R.string.preferred_translations_remove
+                                    PriorityAction.UP -> SharedR.string.preferred_translations_up
+                                    PriorityAction.DOWN -> SharedR.string.preferred_translations_down
+                                    else -> SharedR.string.preferred_translations_remove
                                 }, value)
                                 val enabled = allowed(action, index, values.size)
                                 val available = actions.filter { allowed(it, index, values.size) }
@@ -193,15 +194,15 @@ private fun TranslationPrioritiesDialog(
                 }
             }
             Text(explanation.orEmpty(), color = c.onSurfaceVariant, maxLines = 1, minLines = 1, overflow = TextOverflow.Ellipsis)
-            val addLabel = stringResource(R.string.preferred_translations_add)
-            val addHint = stringResource(R.string.preferred_translations_add_hint)
+            val addLabel = stringResource(SharedR.string.preferred_translations_add)
+            val addHint = stringResource(SharedR.string.preferred_translations_add_hint)
             ThemeButton(addLabel, onClick = { onInteraction(); onAdd() }, modifier = Modifier.focusRequester(addFocus)
                 .onFocusChanged { if (it.isFocused) explanation = addHint }
                 .focusProperties {
                     left = FocusRequester.Cancel; right = FocusRequester.Cancel; down = FocusRequester.Cancel
                     up = if (values.isEmpty()) FocusRequester.Cancel else neighbour(values.lastIndex, PriorityAction.REMOVE)
                 })
-            Text(stringResource(R.string.preferred_translations_fallback), color = c.onSurfaceVariant)
+            Text(stringResource(SharedR.string.preferred_translations_fallback), color = c.onSurfaceVariant)
         }
         LaunchedEffect(target, values) {
             val index = values.indexOf(target.value)
@@ -253,8 +254,8 @@ private fun AddTranslationDialog(
             .backNavigationKeys(onBack, onInteraction)
             .background(c.background, RoundedCornerShape(d.cardCornerRadius)).padding(d.spacingLarge),
             verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-            Text(stringResource(R.string.preferred_translations_add_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
-            val searchLabel = stringResource(R.string.preferred_translation_search)
+            Text(stringResource(SharedR.string.preferred_translations_add_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+            val searchLabel = stringResource(SharedR.string.preferred_translation_search)
             BasicTextField(value = query, onValueChange = { query = it; onInteraction() },
                 singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onBackground),
                 cursorBrush = SolidColor(c.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -277,21 +278,21 @@ private fun AddTranslationDialog(
                     if (query.isEmpty()) Text(searchLabel, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                     inner()
                 } })
-            if (state.loading) Text(stringResource(R.string.preferred_translation_loading), color = c.onSurfaceVariant)
+            if (state.loading) Text(stringResource(SharedR.string.preferred_translation_loading), color = c.onSurfaceVariant)
             state.failure?.let { failure ->
                 Text(stringResource(when (failure) {
-                    LoadFailure.NETWORK -> R.string.preferred_translation_network_error
-                    LoadFailure.HTTP -> R.string.preferred_translation_http_error
-                    else -> R.string.preferred_translation_markup_error
+                    LoadFailure.NETWORK -> SharedR.string.preferred_translation_network_error
+                    LoadFailure.HTTP -> SharedR.string.preferred_translation_http_error
+                    else -> SharedR.string.preferred_translation_markup_error
                 }), color = c.onSurfaceVariant)
-                ThemeButton(stringResource(R.string.preferred_translation_retry), onClick = { onInteraction(); searchFocus.requestFocus(); onRetry() },
+                ThemeButton(stringResource(SharedR.string.preferred_translation_retry), onClick = { onInteraction(); searchFocus.requestFocus(); onRetry() },
                     modifier = Modifier.focusRequester(retryFocus).focusProperties {
                         up = searchFocus; left = FocusRequester.Cancel; right = FocusRequester.Cancel
                         down = FocusRequester.Cancel
                     })
             }
             if (!state.loading && state.failure == null && filtered.isEmpty()) Text(stringResource(
-                if (query.isBlank() && options.isEmpty()) R.string.preferred_translations_all_added else R.string.preferred_translation_empty),
+                if (query.isBlank() && options.isEmpty()) SharedR.string.preferred_translations_all_added else SharedR.string.preferred_translation_empty),
                 color = c.onSurfaceVariant)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = listState,
                 verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
