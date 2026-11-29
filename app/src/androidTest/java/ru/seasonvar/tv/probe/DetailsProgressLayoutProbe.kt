@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
+
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -97,8 +99,8 @@ object DetailsProgressLayoutProbe {
             checkState("02-loading", DetailsUiState(entry = entry, progressLoading = true), loading)
             val ready = entry.copy(accountProgress = AccountProgress(ProgressCounter(2, 5),
                 SeasonEpisodeProgress(entry.id, ProgressCounter(3, 10))))
-            val value = message(targetContext.getString(R.string.details_progress_season, 2, 5) + " · " +
-                targetContext.getString(R.string.details_progress_episode, 3, 10))
+            val value = message(targetContext.getString(SharedR.string.details_progress_season, 2, 5) + " · " +
+                targetContext.getString(SharedR.string.details_progress_episode, 3, 10))
             checkState("03-ready", DetailsUiState(entry = ready), value)
             checkState("04-refresh", DetailsUiState(entry = ready, progressLoading = true), value)
             val unknown = message(targetContext.getString(R.string.details_progress_unknown))
@@ -111,8 +113,8 @@ object DetailsProgressLayoutProbe {
             capture("07-site-message")
             val different = ready.copy(accountProgress = ready.accountProgress!!.copy(seasons = ProgressCounter(1, 5)))
             checkState("08-different-progress", DetailsUiState(entry = different),
-                message(targetContext.getString(R.string.details_progress_season, 1, 5) + " · " +
-                    targetContext.getString(R.string.details_progress_episode, 3, 10)))
+                message(targetContext.getString(SharedR.string.details_progress_season, 1, 5) + " · " +
+                    targetContext.getString(SharedR.string.details_progress_episode, 3, 10)))
             result.putBoolean("geometry_stable", true)
             result.putBoolean("focus_preserved", true)
             result.putBoolean("progress_visible", true)

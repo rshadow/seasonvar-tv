@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -9,7 +10,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.network.DnsProvider
 import ru.seasonvar.tv.data.network.ProxyConfiguration
 import ru.seasonvar.tv.ui.navigation.MenuOrder
@@ -73,7 +73,7 @@ internal fun SettingsPane(
         onDispose { visibleCallback(false) }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text(stringResource(SharedR.string.settings_title), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(d.spacingLarge))
         ApplicationSettingsSection(startPage, onStartPageChange, hiddenSections, onSectionVisibilityChange, menuOrder, onMenuOrderChange, signedIn,
             translationSettingsModel, showActors, onShowActorsChange, showComments, onShowCommentsChange, interfaceTheme, onInterfaceThemeChange,
@@ -103,6 +103,7 @@ internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester
     val comments = FocusRequester()
     val appearance = FocusRequester()
     val fontSize = FocusRequester()
+    val interfaceMode = FocusRequester()
     val autoNext = FocusRequester()
     val autoSeason = FocusRequester()
     val clock = FocusRequester()

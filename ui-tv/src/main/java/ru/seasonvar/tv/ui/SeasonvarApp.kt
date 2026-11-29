@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui
 
+import ru.seasonvar.core.R as SharedR
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -140,7 +141,7 @@ internal fun sectionTitle(item: Section): Int = when (item) {
     Section.CATALOG -> R.string.browse_catalog_title
     Section.SEARCH -> R.string.search_title
     Section.SMART_CONTINUE -> R.string.smart_continue_title
-    Section.ACCOUNT -> R.string.account_title
+    Section.ACCOUNT -> SharedR.string.account_title
     Section.RESUME, Section.PERSONAL_UPDATES, Section.PERSONAL_NO_UPDATES, Section.WANT, Section.WATCHED, Section.HISTORY ->
         personalTitle(requireNotNull(item.personalFeed))
     Section.TODAY -> R.string.today_title
@@ -149,8 +150,8 @@ internal fun sectionTitle(item: Section): Int = when (item) {
     Section.NEWEST -> R.string.newest_title
     Section.BEST -> R.string.best_title
     Section.ANNOUNCEMENTS -> R.string.announcements_title
-    Section.SETTINGS -> R.string.settings_title
-    Section.ABOUT -> R.string.about_title
+    Section.SETTINGS -> SharedR.string.settings_title
+    Section.ABOUT -> SharedR.string.about_title
 }
 
 internal fun menuGroupTitle(group: MenuGroup): Int = when (group) {
@@ -1061,7 +1062,7 @@ internal fun CatalogPane(
                         .focusProperties { left = menuFocus; right = layoutFocus }.then(enterCards),
                     icon = R.drawable.ic_filter, badgeCount = filterState.activeCount, actionEnabled = privateActionsEnabled,
                 )
-                if (historyClear != null) ThemeButton(stringResource(R.string.history_clear_action), historyClear::ask,
+                if (historyClear != null) ThemeButton(stringResource(SharedR.string.history_clear_action), historyClear::ask,
                     Modifier.focusRequester(clearFocus).focusProperties { left = menuFocus; right = layoutFocus }.then(enterCards),
                     icon = R.drawable.ic_delete,
                     actionEnabled = privateActionsEnabled && state.loaded && !state.loading && state.entries.isNotEmpty() && clearState?.busy != true)
@@ -1073,7 +1074,7 @@ internal fun CatalogPane(
                     icon = if (layout == CatalogLayout.GRID) R.drawable.ic_catalog_grid else R.drawable.ic_catalog_strip,
                 )
                 ThemeButton(
-                    stringResource(if (state.moreFailure != null) R.string.retry else R.string.refresh), onRefresh,
+                    stringResource(if (state.moreFailure != null) SharedR.string.retry else R.string.refresh), onRefresh,
                     Modifier.focusRequester(refreshFocus).focusProperties { left = layoutFocus; right = FocusRequester.Cancel }.then(enterCards),
                     icon = R.drawable.ic_reload,
                     loading = state.loading || state.loadingMore,
@@ -1115,7 +1116,7 @@ internal fun CatalogPane(
                 if ((state.loaded || !state.loading) && (feed != null || state.failure != null)) {
                     Spacer(Modifier.height(d.spacingLarge))
                     ThemeButton(
-                        stringResource(R.string.retry), onRefresh,
+                        stringResource(SharedR.string.retry), onRefresh,
                         Modifier.width(d.buttonWidth).height(d.navigationButtonHeight)
                             .focusRequester(retryFocus),
                         loading = state.loading,
@@ -1152,7 +1153,7 @@ internal fun SelectedPanel(entry: SeriesEntry, description: () -> DescriptionSta
                 color = c.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             AccountEntryDetails(entry)
             entry.season?.let {
-                Text(stringResource(R.string.season_number, it), color = c.onSurfaceVariant,
+                Text(stringResource(SharedR.string.season_number, it), color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(d.spacingSmall))
@@ -1170,7 +1171,7 @@ private fun SelectedDescription(entry: SeriesEntry, description: () -> Descripti
         state.key != entry.key || state.loading -> entry.previewDescription ?: stringResource(R.string.description_loading)
         state.failed -> entry.previewDescription ?: stringResource(R.string.description_error)
         state.description?.paragraphs.isNullOrEmpty() -> entry.previewDescription ?: stringResource(R.string.description_empty)
-        else -> state.description.paragraphs.joinToString("\n\n")
+        else -> state.description?.paragraphs.orEmpty().joinToString("\n\n")
     }
     observer?.textPrepared(android.os.Debug.threadCpuTimeNanos() - start)
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1246,7 +1247,7 @@ internal fun SeriesThumbnail(
             .border(borderWidth, if (focused) c.primary else outline, shape)
             .background(c.surface, shape)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick,
-                onLongClickLabel = if (onLongClick != null) stringResource(R.string.mark_actions_title) else null)
+                onLongClickLabel = if (onLongClick != null) stringResource(SharedR.string.mark_actions_title) else null)
             .padding(d.cardPadding),
     ) {
         SeriesThumbnailBody(entry.key, content, metrics, { focused }, onPosterLoaded)
@@ -1345,7 +1346,7 @@ private fun Poster(seasonId: String, posterUrl: String, isNew: Boolean, isWatchi
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_watching),
-                    contentDescription = stringResource(R.string.series_watching_badge),
+                    contentDescription = stringResource(SharedR.string.series_watching_badge),
                     tint = c.onSurface, modifier = Modifier.size(d.watchBadgeIconSize))
             }
         }

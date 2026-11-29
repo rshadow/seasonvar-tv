@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,9 +63,9 @@ internal fun MenuVisibilitySetting(
         .clickable(role = Role.Button) { onInteraction(); open = true }
         .padding(d.spacingMedium), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.menu_visibility_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.menu_visibility_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
             Spacer(Modifier.height(d.spacingSmall))
-            Text(stringResource(R.string.menu_visibility_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(SharedR.string.menu_visibility_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
         }
         Spacer(Modifier.width(d.spacingMedium))
         Text(stringResource(R.string.menu_visibility_count, Section.startPages(true, hiddenSections).size, Section.startPages(true).size),
@@ -83,8 +84,8 @@ internal fun MenuVisibilitySetting(
 private enum class MenuAction { UP, DOWN, VISIBILITY }
 
 private fun MenuAction.label(visible: Boolean) = when (this) {
-    MenuAction.UP -> R.string.menu_order_move_up
-    MenuAction.DOWN -> R.string.menu_order_move_down
+    MenuAction.UP -> SharedR.string.menu_order_move_up
+    MenuAction.DOWN -> SharedR.string.menu_order_move_down
     MenuAction.VISIBILITY -> if (visible) R.string.menu_order_hide else R.string.menu_order_show
 }
 
@@ -144,7 +145,7 @@ private fun MenuVisibilityDialog(
             .backNavigationKeys(onBack, onInteraction)
             .background(c.background, RoundedCornerShape(d.cardCornerRadius))
             .padding(d.spacingLarge), verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-            Text(stringResource(R.string.menu_visibility_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+            Text(stringResource(SharedR.string.menu_visibility_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
             Text(stringResource(R.string.menu_order_hint), color = c.onSurfaceVariant)
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
@@ -206,7 +207,7 @@ private fun MenuVisibilityDialog(
                 }
             }
             Text(explanation, color = c.onSurfaceVariant, minLines = 1, maxLines = 1)
-            ThemeButton(stringResource(R.string.menu_visibility_done), onClick = { onInteraction(); onDone() },
+            ThemeButton(stringResource(SharedR.string.menu_visibility_done), onClick = { onInteraction(); onDone() },
                 modifier = Modifier.fillMaxWidth().focusRequester(doneFocus)
                     .onFocusChanged { if (it.isFocused) focusedAction = null }
                     .focusProperties { up = focusRow(focusableRows.last(), MenuAction.VISIBILITY); down = FocusRequester.Cancel })

@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -82,7 +83,7 @@ internal object CardMarkStateProbe {
         fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
         fun badges(node: AccessibilityNodeInfo?): Int {
             node ?: return 0
-            return (if (node.contentDescription?.toString() == targetContext.getString(R.string.series_watching_badge)) 1 else 0) +
+            return (if (node.contentDescription?.toString() == targetContext.getString(SharedR.string.series_watching_badge)) 1 else 0) +
                 (0 until node.childCount).sumOf { badges(node.getChild(it)) }
         }
         fun waitFor(test: () -> Boolean) {
@@ -90,7 +91,7 @@ internal object CardMarkStateProbe {
             while (!test()) { check(SystemClock.elapsedRealtime() < end) { phase }; Thread.sleep(40) }
         }
         fun progress(value: Int) = targetContext.getString(R.string.account_mark_progress,
-            targetContext.getString(R.string.details_progress_episode, value, 8))
+            targetContext.getString(SharedR.string.details_progress_episode, value, 8))
         fun capture(name: String) {
             check(artifacts.isDirectory || artifacts.mkdirs())
             val image = checkNotNull(uiAutomation.takeScreenshot())

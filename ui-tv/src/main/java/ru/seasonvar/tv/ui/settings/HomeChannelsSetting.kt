@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Activity
 import android.content.Intent
 import android.media.tv.TvContract
@@ -149,7 +150,7 @@ internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequeste
                 }
                 if (launcherSettings) Text(stringResource(R.string.home_settings_external_help),
                     style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-                ThemeButton(stringResource(R.string.menu_visibility_done), { onInteraction(); close() },
+                ThemeButton(stringResource(SharedR.string.menu_visibility_done), { onInteraction(); close() },
                     Modifier.fillMaxWidth().focusRequester(done).focusProperties {
                         up = available.lastOrNull()?.let(choices::getValue) ?: FocusRequester.Cancel; down = FocusRequester.Cancel
                     })

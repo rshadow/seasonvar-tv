@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.account
 
+import ru.seasonvar.core.R as SharedR
+
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,8 +25,8 @@ class PersonalListFiltersViewModelTest {
     private val entry = SeriesEntry("123", "https://seasonvar.ru/serial-123-test.html", "Тест", null, "", "")
     private val defaults = mapOf("genre" to "all", "country" to "all")
     private inner class Source : ListFilterSource<AccountPage> {
-        override val fields = listOf(ListFilterField("genre", R.string.filter_genre, listOf(FilterOption("all", "Любой"), FilterOption("17", "Комедия"))),
-            ListFilterField("country", R.string.filter_country, listOf(FilterOption("all", "Любая"), FilterOption("Япония", "Япония"))))
+        override val fields = listOf(ListFilterField("genre", SharedR.string.filter_genre, listOf(FilterOption("all", "Любой"), FilterOption("17", "Комедия"))),
+            ListFilterField("country", SharedR.string.filter_country, listOf(FilterOption("all", "Любая"), FilterOption("Япония", "Япония"))))
         val calls = mutableListOf<Map<String, String>>()
         val saved = mutableMapOf<String, Map<String, String>>()
         var fail = false

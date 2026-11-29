@@ -1,10 +1,9 @@
 package ru.seasonvar.tv.ui.about
 
+import ru.seasonvar.core.R as SharedR
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,12 +33,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import ru.seasonvar.tv.BuildConfig
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ThemeButton
+import ru.seasonvar.tv.ui.openBrowser
 import ru.seasonvar.tv.ui.ShortMessageEffect
 import ru.seasonvar.tv.ui.showShortMessage
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
@@ -63,16 +60,18 @@ internal fun AboutPane(
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val githubUrl = stringResource(R.string.about_github_url)
-    ShortMessageEffect(update.failure?.let { stringResource(failureText(it)) })
-    ShortMessageEffect(if (update.notesFailed && update.notes.isNotEmpty()) stringResource(R.string.release_notes_cached) else null)
+    val presentation = update.presentation(context)
+    val notesToShow = remember(update.notes) { update.notes.map { it.presentation(BuildConfig.VERSION_NAME) } }
+    val githubUrl = stringResource(SharedR.string.about_github_url)
+    ShortMessageEffect(update.failure?.let { stringResource(updateFailureText(it)) })
+    ShortMessageEffect(presentation.notesStatus?.takeIf { update.notes.isNotEmpty() }?.let { stringResource(it) })
     val updateFocus = remember { FocusRequester() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var installFocused by remember { mutableStateOf(false) }
     var readingAnchor by remember { mutableStateOf<Int?>(null) }
-    val installVisible = update.available && update.release?.asset != null
+    val installVisible = presentation.installText != null
     CompositionLocalProvider(LocalBringIntoViewSpec provides AboutControlsScrollSpec) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val step = with(density) { (maxHeight - d.spacingSection).coerceAtLeast(d.navigationButtonHeight).toPx() }
@@ -93,28 +92,25 @@ internal fun AboutPane(
                     else -> false
                 }
             }.verticalScroll(scroll).padding(d.focusBorderWidth)) {
-                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.headlineLarge, color = c.onBackground)
+                Text(stringResource(SharedR.string.about_title), style = MaterialTheme.typography.headlineLarge, color = c.onBackground)
                 Spacer(Modifier.height(d.spacingLarge))
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, color = c.onBackground)
-                Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+                Text(stringResource(SharedR.string.about_version, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                 Spacer(Modifier.height(d.spacingMedium))
-                Text(stringResource(R.string.about_description), color = c.onBackground)
-                Text(stringResource(R.string.about_source), color = c.onSurfaceVariant)
+                Text(stringResource(SharedR.string.about_description), color = c.onBackground)
+                Text(stringResource(SharedR.string.about_source), color = c.onSurfaceVariant)
                 Spacer(Modifier.height(d.spacingLarge))
-                ThemeButton(stringResource(R.string.about_github), onClick = {
+                ThemeButton(stringResource(SharedR.string.about_github), onClick = {
                     onInteraction()
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(githubUrl)).addCategory(Intent.CATEGORY_BROWSABLE))
-                    } catch (_: ActivityNotFoundException) { showShortMessage(context, R.string.about_github_unavailable) }
-                    catch (_: SecurityException) { showShortMessage(context, R.string.about_github_unavailable) }
+                    if (!openBrowser(context, githubUrl)) showShortMessage(context, R.string.about_github_unavailable)
                 }, modifier = Modifier.focusRequester(contentFocus).onFocusChanged {
                     if (it.isFocused) { installFocused = false; readingAnchor = null }
                 }.focusProperties {
                     left = menuFocus
                     right = FocusRequester.Cancel
                     up = FocusRequester.Cancel
-                    down = if (update.available && update.release?.asset != null) updateFocus else FocusRequester.Cancel
+                    down = if (installVisible) updateFocus else FocusRequester.Cancel
                 })
                 Spacer(Modifier.height(d.spacingSmall))
                 Text(githubUrl, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
@@ -122,25 +118,16 @@ internal fun AboutPane(
                 if (update.checking) {
                     UpdateSpinner()
                     Spacer(Modifier.height(d.spacingSmall))
-                    Text(stringResource(R.string.update_checking), color = c.onSurfaceVariant)
-                } else if (update.checked) {
-                    update.release?.let { Text(stringResource(R.string.update_latest, it.version), color = c.onBackground) }
-                    if (update.failure == null) Text(stringResource(when {
-                        update.available -> R.string.update_available
-                        update.release == null -> R.string.update_none
-                        else -> R.string.update_current
-                    }), color = c.onSurfaceVariant)
-                    if (update.available && update.release?.asset == null) {
-                        Text(stringResource(R.string.update_asset_missing), color = c.onSurfaceVariant)
-                    }
+                    Text(stringResource(SharedR.string.update_checking), color = c.onSurfaceVariant)
                 }
-                if (update.available && update.release?.asset != null) {
+                presentation.releaseVersion?.let { Text(stringResource(SharedR.string.update_latest, it), color = c.onBackground) }
+                presentation.releaseStatus?.let { Text(stringResource(it), color = c.onSurfaceVariant) }
+                if (presentation.assetMissing) Text(stringResource(SharedR.string.update_asset_missing), color = c.onSurfaceVariant)
+                presentation.installText?.let { label ->
                     Spacer(Modifier.height(d.spacingMedium))
-                    val label = if (update.downloading) stringResource(R.string.update_downloading, update.percent)
-                        else stringResource(if (update.ready != null) R.string.update_install else R.string.update_download)
                     if (update.downloading) UpdateSpinner()
                     ThemeButton(label, onClick = { onInteraction(); model?.install() },
-                        loading = update.downloading || update.installing,
+                        loading = presentation.installBusy, actionEnabled = presentation.canInstall,
                         loadingLabel = label,
                         modifier = Modifier.focusRequester(updateFocus).onFocusChanged {
                             if (it.isFocused) { installFocused = true; readingAnchor = null }
@@ -152,34 +139,26 @@ internal fun AboutPane(
                         })
                 }
                 Spacer(Modifier.height(d.spacingSection))
-                Text(stringResource(R.string.release_notes_title), style = MaterialTheme.typography.titleLarge, color = c.onBackground)
-                if (update.notesLoading && update.notes.isEmpty()) {
+                Text(stringResource(SharedR.string.release_notes_title), style = MaterialTheme.typography.titleLarge, color = c.onBackground)
+                if (presentation.notesChecking) {
                     Spacer(Modifier.height(d.spacingSmall))
                     UpdateSpinner()
                 }
-                if (update.notesFailed && update.notes.isEmpty()) {
-                    Text(stringResource(R.string.release_notes_error),
-                        color = c.onSurfaceVariant)
-                } else if (!update.notesLoading && update.notes.isEmpty()) {
-                    Text(stringResource(R.string.release_notes_empty), color = c.onSurfaceVariant)
+                presentation.notesStatus?.takeIf { notesToShow.isEmpty() }?.let {
+                    Text(stringResource(it), color = c.onSurfaceVariant)
                 }
-                update.notes.forEach { notes ->
+                notesToShow.forEach { notes ->
                     Spacer(Modifier.height(d.spacingLarge))
                     Row(horizontalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
                         Text(notes.version, style = MaterialTheme.typography.titleLarge, color = c.onBackground,
                             modifier = Modifier.alignByBaseline())
-                        if (notes.isInstalled(BuildConfig.VERSION_NAME)) Text(stringResource(R.string.release_notes_installed),
+                        if (notes.installed) Text(stringResource(SharedR.string.release_notes_installed),
                             style = MaterialTheme.typography.bodyLarge, color = c.primary, modifier = Modifier.alignByBaseline())
-                        val date = remember(notes.publishedAt) {
-                            Instant.parse(notes.publishedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                                .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-                        }
-                        Text(date, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant,
+                        Text(notes.date, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant,
                             modifier = Modifier.alignByBaseline())
                     }
                     Spacer(Modifier.height(d.spacingSmall))
-                    val body = remember(notes.body) { notes.body.trim().replace(Regex("(?m)^([ \t]*)[-*+] +"), "$1• ") }
-                    Text(body.ifBlank { stringResource(R.string.release_notes_missing) },
+                    Text(notes.body.ifBlank { stringResource(SharedR.string.release_notes_missing) },
                         style = MaterialTheme.typography.bodyLarge, color = c.onBackground)
                 }
                 Spacer(Modifier.height(d.spacingLarge))
@@ -188,16 +167,7 @@ internal fun AboutPane(
     }
 }
 
-private fun failureText(failure: UpdateFailure) = when (failure) {
-    UpdateFailure.NETWORK -> R.string.update_network_error
-    UpdateFailure.HTTP -> R.string.update_http_error
-    UpdateFailure.FORMAT -> R.string.update_format_error
-    UpdateFailure.INTEGRITY -> R.string.update_integrity_error
-    UpdateFailure.SIGNATURE -> R.string.update_signature_error
-    UpdateFailure.PACKAGE -> R.string.update_package_error
-    UpdateFailure.PERMISSION -> R.string.update_permission_error
-    UpdateFailure.INSTALLER -> R.string.update_installer_error
-}
+
 
 @Composable
 private fun UpdateSpinner() {
@@ -215,29 +185,14 @@ private fun UpdateSpinner() {
 @Composable
 private fun UpdateInstallationEffect(model: UpdateViewModel, state: UpdateUiState) {
     val context = LocalContext.current
-    val installer = (context.applicationContext as ru.seasonvar.tv.SeasonvarApplication).updateInstaller
-    val installLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    val installer = (context.applicationContext as ru.seasonvar.tv.app.SeasonvarServices).updateInstaller
+    val install = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         model.installationReturned()
     }
-    val launchInstaller = {
-        try {
-            state.ready?.let { installLauncher.launch(installer.installIntent(it)) }
-        } catch (_: ActivityNotFoundException) { model.installationFailed(UpdateFailure.INSTALLER) }
-        catch (_: SecurityException) { model.installationFailed(UpdateFailure.INSTALLER) }
-        catch (_: ru.seasonvar.tv.data.update.UpdatePackageException) { model.installationFailed(UpdateFailure.PACKAGE) }
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (installer.permissionGranted()) launchInstaller()
-        else model.installationFailed(UpdateFailure.PERMISSION)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        model.installationPermissionReturned(installer) { install.launch(it) }
     }
     LaunchedEffect(state.installRequested) {
-        if (state.installRequested) {
-            model.installRequestHandled()
-            try {
-                if (installer.permissionGranted()) launchInstaller()
-                else permissionLauncher.launch(installer.permissionIntent())
-            } catch (_: ActivityNotFoundException) { model.installationFailed(UpdateFailure.INSTALLER) }
-            catch (_: SecurityException) { model.installationFailed(UpdateFailure.INSTALLER) }
-        }
+        if (state.installRequested) model.openInstallation(installer, { permission.launch(it) }, { install.launch(it) })
     }
 }

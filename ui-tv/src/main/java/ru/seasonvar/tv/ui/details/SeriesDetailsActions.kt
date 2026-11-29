@@ -1,5 +1,8 @@
 package ru.seasonvar.tv.ui.details
 
+import ru.seasonvar.tv.ui.account.entryForMark
+
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
@@ -38,7 +41,7 @@ internal fun SeriesDetailsActions(state: DetailsUiState, entry: SeriesEntry, mod
             horizontalArrangement = Arrangement.spacedBy(d.spacingSmall),
             verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
             ThemeButton(stringResource(when {
-                state.failure != null -> R.string.retry
+                state.failure != null -> SharedR.string.retry
                 state.selectionFailure != null -> R.string.details_choose_episode
                 !preparing && !state.canPlay -> R.string.details_reload
                 state.resume != null -> R.string.details_continue
@@ -66,7 +69,7 @@ internal fun SeriesDetailsActions(state: DetailsUiState, entry: SeriesEntry, mod
             if (details != null) {
                 val currentSeason = details.seasons.firstOrNull { it.id == entry.id }
                 val seasonLabel = if (currentSeason?.number != null) currentSeason.label
-                    else entry.season?.let { stringResource(R.string.season_number, it) }
+                    else entry.season?.let { stringResource(SharedR.string.season_number, it) }
                         ?: stringResource(R.string.details_season)
                 if (details.seasons.size > 1) ThemeButton(seasonLabel + " ▾",
                     { show(DetailsDialog.SEASONS, season) }, Modifier.height(d.headerButtonSize).then(actionScrolling(season))
@@ -92,11 +95,9 @@ internal fun SeriesDetailsActions(state: DetailsUiState, entry: SeriesEntry, mod
                         color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (canOpenActions) ThemeButton(stringResource(R.string.series_actions_menu), {
+            if (canOpenActions) ThemeButton(stringResource(SharedR.string.series_actions_menu), {
                 onInteraction(); restoreActions = true
-                onActions(entry.copy(initialSelection = ru.seasonvar.tv.data.EntrySelection(
-                    episodeId = state.episode?.id, episodeLabel = state.episode?.label,
-                    translationId = state.translationId, translationLabel = state.translation?.label)))
+                state.entryForMark(source = entry)?.let(onActions)
             }, Modifier.then(actionScrolling(actionsMenu)).focusRequester(actionsMenu).focusProperties {
                 up = FocusRequester.Cancel; right = if (canOpenReviews) reviews else FocusRequester.Cancel
                 left = when { (details?.translations?.size ?: 0) > 1 -> translation; (details?.seasons?.size ?: 0) > 1 -> season; else -> play }

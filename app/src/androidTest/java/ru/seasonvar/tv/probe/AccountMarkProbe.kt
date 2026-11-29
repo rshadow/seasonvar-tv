@@ -59,6 +59,7 @@ class AccountMarkProbe : Instrumentation() {
         if (mode == "details-progress-layout") { DetailsProgressLayoutProbe.run(this); return }
         if (mode == "home-channels") { HomeChannelProbe.run(this); return }
         if (mode == "smart-inspect") { SmartContinueLiveProbe.run(this, probeArguments); return }
+        if (mode == "mobile-marks") { MobileMarksProbe.run(this); return }
         if (mode == "mark-menu-layout") {
             MarkMenuLayoutProbe.run(this, theme)
             return

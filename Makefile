@@ -20,6 +20,10 @@ DISPLAY_DENSITY ?= reset
 EMULATOR_ARGS := $(shell python3 -c 'import json; print(" ".join(json.load(open("toolchain.lock.json"))["avd"]["emulator_args"]))')
 DEVICE ?= emulator-5554
 APP_ID := ru.seasonvar.tv
+APP_LAUNCHER := ru.seasonvar.app.LauncherActivity
+MOBILE_AVD ?= Seasonvar_Mobile_API_34
+MOBILE_DEVICE ?= emulator-5556
+MOBILE_EMULATOR_FEATURES := $(shell python3 -c 'import json; print(" ".join("-feature " + name for name in json.load(open("toolchain.lock.json"))["mobile_avd"]["features"]))')
 PROFILE_BUILD_TYPE := $(shell python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["performance"]["build_type"])')
 PROFILE_OUT ?= build/profile-navigation
 PROFILE_ARGS ?=
@@ -324,6 +328,20 @@ emulator: avd
 		echo "AVD $(AVD) is already running on $(DEVICE). Run make run."; \
 	else $(ENV) emulator -avd "$(AVD)" $(EMULATOR_ARGS); fi
 
+.PHONY: mobile-avd mobile-emulator
+mobile-avd:
+	@if $(ENV) emulator -list-avds | tr -d '\r' | grep -Fxq "$(MOBILE_AVD)"; then echo "AVD $(MOBILE_AVD) is ready."; else \
+	image="$$(python3 -c 'import json, platform; cfg=json.load(open("toolchain.lock.json"))["mobile_avd"]; abi="arm64-v8a" if platform.machine() in ("arm64", "aarch64") else "x86_64"; print("system-images;android-" + str(cfg["api"]) + ";" + cfg["tag"] + ";" + abi)')"; \
+	$(ENV) sdkmanager "$$image"; \
+	printf 'no\n' | $(ENV) avdmanager create avd --name "$(MOBILE_AVD)" --package "$$image" --device pixel_7; fi
+	python3 scripts/configure-avd.py --name "$(MOBILE_AVD)"
+
+mobile-emulator: mobile-avd
+	@case "$(MOBILE_DEVICE)" in emulator-[0-9]*) ;; *) echo 'Expected MOBILE_DEVICE=emulator-PORT.' >&2; exit 1;; esac
+	@if $(ENV) adb -s "$(MOBILE_DEVICE)" emu avd name 2>/dev/null | tr -d '\r' | grep -Fxq "$(MOBILE_AVD)"; then \
+		echo "AVD $(MOBILE_AVD) is already running on $(MOBILE_DEVICE)."; \
+	else serial="$(MOBILE_DEVICE)"; $(ENV) emulator -avd "$(MOBILE_AVD)" -port "$${serial#emulator-}" -no-boot-anim -no-snapshot-save -use-keycode-forwarding $(MOBILE_EMULATOR_FEATURES); fi
+
 emulator-display:
 	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for display verification.' >&2; exit 1;; esac
 	@[[ "$(DISPLAY_SIZE)" == reset || "$(DISPLAY_SIZE)" =~ ^[1-9][0-9]{2,4}x[1-9][0-9]{2,4}$$ ]] || { echo 'Expected DISPLAY_SIZE=WIDTHxHEIGHT or reset.' >&2; exit 1; }
@@ -356,11 +374,11 @@ install-apk:
 	$(ADB) install -r "$(APK)"
 
 run: install
-	$(ADB) shell am start -n "$(APP_ID)/.MainActivity"
+	$(ADB) shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(APP_ID)/$(APP_LAUNCHER)"
 
 restart:
 	$(ADB) shell am force-stop "$(APP_ID)"
-	$(ADB) shell am start -n "$(APP_ID)/.MainActivity"
+	$(ADB) shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(APP_ID)/$(APP_LAUNCHER)"
 
 logs:
 	@pid="$$($(ADB) shell pidof -s "$(APP_ID)" | tr -d '\r')"; \
@@ -744,6 +762,10 @@ mark-menu-probe:
 	$(ADB) install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 	$(ADB) shell am force-stop "$(APP_ID)"
 	$(ENV) python3 scripts/probe-mark-menu.py --device "$(DEVICE)" --runner "$(APP_ID).test/$(ACCOUNT_MARK_RUNNER)" --mode "$(LAYOUT_PROBE_MODE)" --theme "$(PROBE_THEME)" --output "$(MARK_MENU_PROBE_OUT)"
+
+.PHONY: mobile-marks-probe
+mobile-marks-probe:
+	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=mobile-marks MARK_MENU_PROBE_OUT=build/mobile-marks-probe
 
 smart-continue-probe:
 	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for smart-list verification.' >&2; exit 1;; esac

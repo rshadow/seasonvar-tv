@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,18 +42,18 @@ internal fun PacOptions(app: SeasonvarApplication, proxy: ProxyConfiguration?, b
             if (manager != null && proxy != null) {
                 if (proxy == ProxyConfiguration.AntiZapret) seconds = (PacSettings.REFRESH_COOLDOWN_MILLIS / 1000).toInt()
                 scope.launch {
-                    try { manager.refresh(app.networkSettings.configuration.value.copy(proxy = proxy)) }
+                    try { app.pac.refreshPac(manager, app.networkSettings.configuration.value.copy(proxy = proxy)) }
                     catch (error: CancellationException) { throw error }
-                    catch (_: Exception) { showShortMessage(app, R.string.pac_first_failed) }
-                    finally { seconds = manager.cooldownSeconds(); app.pac.reschedule() }
+                    catch (_: Exception) { showShortMessage(app, SharedR.string.pac_first_failed) }
+                    finally { seconds = manager.cooldownSeconds() }
                 }
             }
         }, intervalFocus, refreshFocus, previous, next, nextRight)
-    if (choosing) SettingsChoiceDialog(R.string.pac_interval_title, PacRefreshInterval.entries, state.interval, ::intervalLabel,
+    if (choosing) SettingsChoiceDialog(SharedR.string.pac_interval_title, PacRefreshInterval.entries, state.interval, ::pacIntervalLabel,
         { interval ->
             scope.launch {
-                try { manager?.setInterval(interval); app.pac.reschedule() }
-                catch (_: Exception) { showShortMessage(app, R.string.proxy_save_failed) }
+                try { if (manager != null) app.pac.setPacInterval(manager, interval) }
+                catch (_: Exception) { showShortMessage(app, SharedR.string.proxy_save_failed) }
             }
             choosing = false
             scope.launch { repeat(2) { withFrameNanos { } }; intervalFocus.requestFocus() }
@@ -72,17 +73,12 @@ internal fun PacUpdateRow(state: PacState, seconds: Int, enabled: Boolean,
         android.text.format.DateFormat.getDateFormat(context).format(instant) + " " +
             android.text.format.DateFormat.getTimeFormat(context).format(instant)
     }
-    val progress = when {
-        state.downloading -> stringResource(R.string.pac_loading)
-        state.preparing -> stringResource(R.string.pac_preparing)
-        state.failure != null -> stringResource(R.string.pac_first_failed)
-        else -> ""
-    }
-    val updated = if (date.isNotEmpty()) stringResource(R.string.pac_updated, date) else stringResource(R.string.pac_empty)
-    val countdownDescription = stringResource(R.string.pac_wait, seconds)
+    val progress = pacStatusLabel(state)?.let { stringResource(it) }.orEmpty()
+    val updated = if (date.isNotEmpty()) stringResource(SharedR.string.pac_updated, date) else stringResource(SharedR.string.pac_empty)
+    val countdownDescription = stringResource(SharedR.string.pac_wait, seconds)
     Row(Modifier.fillMaxWidth().height(d.headerButtonSize),
         horizontalArrangement = Arrangement.spacedBy(d.spacingMedium), verticalAlignment = Alignment.CenterVertically) {
-        ThemeButton(stringResource(R.string.pac_interval, stringResource(intervalLabel(state.interval))), onInterval,
+        ThemeButton(stringResource(SharedR.string.pac_interval, stringResource(pacIntervalLabel(state.interval))), onInterval,
             Modifier.weight(1f).fillMaxHeight().focusRequester(intervalFocus)
                 .focusProperties { up = previous; down = next; right = refreshFocus; left = FocusRequester.Cancel },
             actionEnabled = enabled, contentAlignment = Alignment.CenterStart)
@@ -91,7 +87,7 @@ internal fun PacUpdateRow(state: PacState, seconds: Int, enabled: Boolean,
                 style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
-        ThemeButton(if (countdown) countdownDescription else stringResource(R.string.pac_refresh), onRefresh,
+        ThemeButton(if (countdown) countdownDescription else stringResource(SharedR.string.pac_refresh), onRefresh,
             Modifier.size(d.headerButtonSize).focusRequester(refreshFocus)
             .focusProperties { up = previous; down = nextRight; left = intervalFocus; right = FocusRequester.Cancel }
             .then(if (countdown) Modifier.semantics { contentDescription = countdownDescription } else Modifier),
@@ -99,12 +95,4 @@ internal fun PacUpdateRow(state: PacState, seconds: Int, enabled: Boolean,
             actionEnabled = enabled && !loading && !countdown,
             loading = loading && !countdown, contentPadding = PaddingValues(d.spacingSmall))
     }
-}
-
-private fun intervalLabel(interval: PacRefreshInterval): Int = when (interval) {
-    PacRefreshInterval.HOUR -> R.string.pac_hour
-    PacRefreshInterval.SIX_HOURS -> R.string.pac_six_hours
-    PacRefreshInterval.TWELVE_HOURS -> R.string.pac_twelve_hours
-    PacRefreshInterval.DAY -> R.string.pac_day
-    PacRefreshInterval.WEEK -> R.string.pac_week
 }

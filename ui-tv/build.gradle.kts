@@ -5,7 +5,6 @@ plugins {
 
 val releaseVersion = providers.gradleProperty("seasonvarVersionName").get()
 val releaseSuffix = providers.gradleProperty("versionNameSuffix").getOrElse("")
-val guavaVersion = providers.gradleProperty("guavaVersion").get()
 
 android {
     namespace = "ru.seasonvar.tv"
@@ -57,9 +56,6 @@ dependencies {
     implementation(project(":core"))
     constraints {
         implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-        api("com.google.guava:guava:$guavaVersion-android") {
-            because("Fix CVE-2026-102554 in Media3 transitive dependencies")
-        }
     }
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.activity:activity-compose:1.13.0")

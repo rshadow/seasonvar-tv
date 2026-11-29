@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.catalog
 
+import ru.seasonvar.core.R as SharedR
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -19,12 +20,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import coil.imageLoader
 import ru.seasonvar.tv.R
+import coil.imageLoader
 import ru.seasonvar.tv.SeasonvarApplication
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.SeriesDescription
-import ru.seasonvar.tv.data.images.prefetchImage
 import ru.seasonvar.tv.data.images.prefetchPageSize
 import ru.seasonvar.tv.ui.SeriesThumbnail
 import ru.seasonvar.tv.ui.details.PosterBackdropSource
@@ -120,13 +120,13 @@ internal fun rememberSeriesListEngine(loadDescription: (suspend (SeriesEntry) ->
         SeriesListEngine(scope, prepare = { entry ->
             val subtitle = if (entry.expectedReleaseDate != null) context.getString(R.string.announcements_expected, entry.expectedReleaseDate)
             else if (entry.historyVisitedAt != null && entry.initialSelection.episodeLabel != null) listOfNotNull(
-                entry.season?.let { context.getString(R.string.season_number, it) },
-                context.getString(R.string.episode_number, entry.initialSelection.episodeLabel),
+                entry.season?.let { context.getString(SharedR.string.season_number, it) },
+                context.getString(SharedR.string.episode_number, entry.initialSelection.episodeLabel),
             ).joinToString(" · ") else entry.subtitle.ifBlank {
-                entry.season?.let { context.getString(R.string.season_number, it) }.orEmpty()
+                entry.season?.let { context.getString(SharedR.string.season_number, it) }.orEmpty()
             }
             SeriesCardContent(latestCardData.value?.entry(entry) ?: entry, subtitle)
-        }, loadImage = { prefetchImage(context, loader, it) },
+        }, loadImage = { (context as SeasonvarApplication).preparePoster(it) },
             permits = (context as SeasonvarApplication).listResourcePermits,
             nextFrame = { withFrameNanos { } }, loadDescription = loadDescription,
             cachedDescription = { cardData?.description(it.id) },

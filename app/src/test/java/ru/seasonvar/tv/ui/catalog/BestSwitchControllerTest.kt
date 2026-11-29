@@ -1,5 +1,7 @@
 package ru.seasonvar.tv.ui.catalog
 
+import ru.seasonvar.core.R as SharedR
+
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
@@ -12,8 +14,8 @@ import ru.seasonvar.tv.ui.filters.*
 class BestSwitchControllerTest {
     private class Source : ListFilterSource<String> {
         override val fields = listOf(
-            ListFilterField("fhd", R.string.best_filter_fhd, defaultValue = "false", kind = ListFilterKind.TOGGLE),
-            ListFilterField("eng", R.string.best_filter_russian, defaultValue = "true", kind = ListFilterKind.TOGGLE, activeTitle = R.string.best_filter_foreign))
+            ListFilterField("fhd", SharedR.string.best_filter_fhd, defaultValue = "false", kind = ListFilterKind.TOGGLE),
+            ListFilterField("eng", SharedR.string.best_filter_russian, defaultValue = "true", kind = ListFilterKind.TOGGLE, activeTitle = SharedR.string.best_filter_foreign))
         var calls = 0
         var saved = emptyMap<String, String>()
         override suspend fun options() = fields
@@ -30,7 +32,7 @@ class BestSwitchControllerTest {
         assertEquals(0, source.calls); assertEquals(0, controls.state.value.activeCount)
         controls.apply(); advanceUntilIdle()
         assertEquals(2, controls.state.value.activeCount)
-        assertEquals(R.string.best_filter_foreign, controls.state.value.activeFields.last().activeTitle)
+        assertEquals(SharedR.string.best_filter_foreign, controls.state.value.activeFields.last().activeTitle)
         controls.open(); advanceUntilIdle()
         assertEquals("true", controls.state.value.draft["fhd"]); assertEquals("false", controls.state.value.draft["eng"])
         controls.apply(); advanceUntilIdle(); assertEquals(1, source.calls)

@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -12,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.network.pac.PacFailure
 import ru.seasonvar.tv.data.network.pac.PacState
 import ru.seasonvar.tv.data.settings.PacRefreshInterval
@@ -73,7 +73,7 @@ internal object PacRowChecks {
                 val instant = java.util.Date(initial.fetchedAt)
                 val display = android.text.format.DateFormat.getDateFormat(targetContext).format(instant) + " " +
                     android.text.format.DateFormat.getTimeFormat(targetContext).format(instant)
-                check(find(uiAutomation.rootInActiveWindow, targetContext.getString(R.string.pac_updated, display)) != null)
+                check(find(uiAutomation.rootInActiveWindow, targetContext.getString(SharedR.string.pac_updated, display)) != null)
                 formatted += display
             }
             check(formatted[0] != formatted[1])
@@ -82,8 +82,8 @@ internal object PacRowChecks {
                 else "settings delete system time_12_24")
             runOnMainSync { state.value = initial }; settle()
         }
-        val period = targetContext.getString(R.string.pac_interval, targetContext.getString(R.string.pac_week))
-        val reload = targetContext.getString(R.string.pac_refresh)
+        val period = targetContext.getString(SharedR.string.pac_interval, targetContext.getString(SharedR.string.pac_week))
+        val reload = targetContext.getString(SharedR.string.pac_refresh)
         val geometry = bounds(period) to bounds(reload)
         runOnMainSync { focus[1].requestFocus() }; settle()
         repeat(2) { sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle() }

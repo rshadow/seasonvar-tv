@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui
 
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +41,7 @@ internal fun MainMenu(groups: List<Pair<MenuGroup, List<Section>>>, pages: List<
                 icon = R.drawable.ic_search)
             ThemeButton(stringResource(R.string.browse_catalog_title), onBrowse, Modifier.focusRequester(focus.browseFocus).focusProperties { left = focus.searchFocus; right = focus.accountFocus; down = focus.sectionFocus(pages.first()) },
                 icon = R.drawable.ic_catalog, actionEnabled = browseEnabled)
-            ThemeButton(stringResource(if (accountSession.user == null) R.string.account_sign_in else R.string.account_title),
+            ThemeButton(stringResource(if (accountSession.user == null) SharedR.string.account_sign_in else SharedR.string.account_title),
                 onClick = onAccount,
                 modifier = Modifier.focusRequester(focus.accountFocus).focusProperties {
                     left = focus.browseFocus

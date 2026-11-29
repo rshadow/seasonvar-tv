@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.ui.settings
 
+import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,24 +31,13 @@ internal fun ConnectionChecks(
     menu: FocusRequester,
 ) {
     val d = SeasonvarTheme.dimensions
-    SettingsRefreshHeader(R.string.connection_title, R.string.connection_refresh, refresh,
+    SettingsRefreshHeader(SharedR.string.connection_title, SharedR.string.connection_refresh, refresh,
         Modifier.focusRequester(focus).focusProperties { up = previous; down = next; left = menu })
     Spacer(Modifier.height(d.spacingSmall))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
         ConnectionTarget.entries.forEach { target ->
             val result = state.results.getValue(target)
-            val description = stringResource(when (result.status) {
-                ConnectionStatus.CHECKING -> R.string.connection_checking
-                ConnectionStatus.AVAILABLE -> R.string.connection_available
-                ConnectionStatus.FAILED -> when (result.failure) {
-                    ConnectionFailure.TIMEOUT -> R.string.connection_timeout
-                    ConnectionFailure.TLS -> R.string.connection_tls_failure
-                    ConnectionFailure.HTTP -> R.string.connection_http_failure
-                    ConnectionFailure.CONTENT -> R.string.connection_content_failure
-                    ConnectionFailure.SOURCE -> R.string.connection_source_failure
-                    else -> R.string.connection_network_failure
-                }
-            })
+            val description = stringResource(connectionResultLabel(result))
             Row(Modifier.weight(1f).height(d.headerButtonSize).semantics(mergeDescendants = true) {
                 stateDescription = description
             }, verticalAlignment = Alignment.CenterVertically,
@@ -62,15 +52,15 @@ internal fun ConnectionChecks(
                         ConnectionStatus.CHECKING -> SeasonvarTheme.statusPending
                         ConnectionStatus.FAILED -> SeasonvarTheme.statusFailure
                     })
-                Text(stringResource(target.label()), color = MaterialTheme.colorScheme.onBackground,
+                Text(stringResource(connectionLabel(target)), color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
     val summary = when {
-        state.checking -> stringResource(R.string.connection_checking)
-        state.failed.isEmpty() -> stringResource(R.string.connection_all_available)
-        else -> stringResource(R.string.connection_failed, state.failed.map { stringResource(it.label()) }.joinToString(", "))
+        state.checking -> stringResource(SharedR.string.connection_checking)
+        state.failed.isEmpty() -> stringResource(SharedR.string.connection_all_available)
+        else -> stringResource(SharedR.string.connection_failed, state.failed.map { stringResource(connectionLabel(it)) }.joinToString(", "))
     }
     Text(summary, Modifier.fillMaxWidth().height(d.headerButtonSize),
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -86,10 +76,4 @@ internal fun SettingsRefreshHeader(title: Int, refreshLabel: Int, refresh: () ->
         ThemeButton(stringResource(refreshLabel), refresh, Modifier.size(d.headerButtonSize).then(buttonModifier),
             icon = R.drawable.ic_reload, contentPadding = PaddingValues(d.spacingSmall))
     }
-}
-
-private fun ConnectionTarget.label() = when (this) {
-    ConnectionTarget.SITE -> R.string.connection_site
-    ConnectionTarget.POSTERS -> R.string.connection_posters
-    ConnectionTarget.VIDEO -> R.string.connection_video
 }

@@ -202,7 +202,7 @@ internal class PosterBackdropChecks(private val ui: BackdropProbeSession) {
         phase = "main-loading-placeholder"
         val pendingPage = mutableStateOf(CatalogUiState(date = LocalDate.of(2026, 1, 1)))
         val topTitle = targetContext.getString(ru.seasonvar.tv.R.string.top_title)
-        val settingsTitle = targetContext.getString(ru.seasonvar.tv.R.string.settings_title)
+        val settingsTitle = targetContext.getString(ru.seasonvar.core.R.string.settings_title)
         runOnMainSync { activity.setContent {
             ru.seasonvar.tv.ui.SeasonvarApp(PublicFeed.entries.associateWith { pendingPage.value }, {},
                 interfaceTheme = InterfaceTheme.GLASS, showActors = false,

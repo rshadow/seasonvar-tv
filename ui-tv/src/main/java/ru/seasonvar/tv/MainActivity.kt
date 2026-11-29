@@ -12,8 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import ru.seasonvar.tv.ui.account.AccountViewModel
-import ru.seasonvar.tv.ui.account.PersonalListViewModel
-import ru.seasonvar.tv.data.account.PersonalFeed
 import ru.seasonvar.tv.data.account.PersonalListFilters
 import ru.seasonvar.tv.data.account.SessionStorageException
 import ru.seasonvar.tv.data.playback.markOwnerId
@@ -21,48 +19,28 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ru.seasonvar.tv.data.PublicFeed
 import ru.seasonvar.tv.ui.player.PlayerActivity
-import ru.seasonvar.tv.ui.details.SeriesDetailsViewModel
 import ru.seasonvar.tv.ui.SeasonvarApp
 import ru.seasonvar.tv.ui.navigation.traceBackKey
 import ru.seasonvar.tv.ui.navigation.PersonalStartPreview
 import ru.seasonvar.tv.ui.navigation.Section
+import ru.seasonvar.tv.ui.catalog.BrowseModels
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
-import ru.seasonvar.tv.ui.catalog.CatalogViewModel
-import ru.seasonvar.tv.ui.search.SearchViewModel
 import ru.seasonvar.tv.diagnostics.startupMark
 import ru.seasonvar.tv.diagnostics.startupMeasure
 
 class MainActivity : ComponentActivity() {
     private lateinit var updateModel: ru.seasonvar.tv.ui.update.UpdateViewModel
-    private lateinit var smartModel: ru.seasonvar.tv.ui.smart.SmartContinueViewModel
-    private lateinit var detailsModel: SeriesDetailsViewModel
-    private lateinit var browseModel: ru.seasonvar.tv.ui.catalog.BrowseCatalogViewModel
-    private lateinit var searchModel: SearchViewModel
-    private lateinit var models: Map<PublicFeed, CatalogViewModel>
-    private lateinit var personalModels: Map<PersonalFeed, PersonalListViewModel>
-    private var visiblePersonalFeed: PersonalFeed? = null
-    private var historyRevision = 0L
-    private var markRevision = 0L
-    private lateinit var listRefresh: ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator
+    private lateinit var browsing: BrowseModels
+    private val detailsModel get() = browsing.details
+    private val searchModel get() = browsing.search
 
     private val playbackLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) result.data?.let { data ->
-            detailsModel.onPlaybackFinished(data.getStringExtra("season"), data.getStringExtra("translation"), data.getStringExtra("episode"))
+        if (result.resultCode == RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
+            detailsModel.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId)
         }
-    }
-
-    private fun networkChanged() {
-        val container = application as SeasonvarApplication
-        container.account.invalidateSharedReads()
-        container.smartContinue.invalidateIfChanged()
-        listRefresh.networkChanged(container.networkSettings.configuration.value)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,58 +59,18 @@ class MainActivity : ComponentActivity() {
         updateModel = startupMeasure("model_update") { ViewModelProvider(this, ru.seasonvar.tv.ui.update.UpdateViewModel.Factory(
             container.updates, BuildConfig.VERSION_NAME))[ru.seasonvar.tv.ui.update.UpdateViewModel::class.java] }
         val translationSettingsModel = startupMeasure("model_translations") { ViewModelProvider(this, ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel.Factory(
-            container.translationCatalog, container.interfaceSettings))[ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel::class.java] }
+            container.translationCatalog, container.appSettings))[ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel::class.java] }
         val connectionCheckModel = startupMeasure("model_connection_checks") { ViewModelProvider(this, ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel.Factory(
             container.networkSettings.configuration, container.pac, container::prepareNetwork))[ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel::class.java] }
-        val repository = startupMeasure("repository") { container.repository }
-        models = startupMeasure("models_public") { PublicFeed.entries.associateWith { feed ->
-            ViewModelProvider(this, CatalogViewModel.Factory(repository, feed, container.listFilterPreferences, container.account) {
-                ru.seasonvar.tv.data.playback.markOwner(container.account.session.value.user)
-            })
-                .get("catalog-" + feed.name, CatalogViewModel::class.java)
-        } }
-        browseModel = startupMeasure("model_catalog") { ViewModelProvider(this, ru.seasonvar.tv.ui.catalog.BrowseCatalogViewModel.Factory(
-            repository, container.listFilterPreferences, container.account) {
-                ru.seasonvar.tv.data.playback.markOwner(container.account.session.value.user)
-            })[ru.seasonvar.tv.ui.catalog.BrowseCatalogViewModel::class.java] }
         val accountModel = startupMeasure("model_account") { ViewModelProvider(this, AccountViewModel.Factory(container.account, container))[AccountViewModel::class.java] }
-        personalModels = startupMeasure("models_personal") { PersonalFeed.entries.associateWith { feed ->
-            ViewModelProvider(this, PersonalListViewModel.Factory(container.account, feed, container.listFilterPreferences))
-                .get("personal-" + feed.name, PersonalListViewModel::class.java)
-        } }
-        smartModel = startupMeasure("model_continue") { ViewModelProvider(this, ru.seasonvar.tv.ui.smart.SmartContinueViewModel.Factory(
-            container.account, container.smartContinueCache, container.smartContinue))[ru.seasonvar.tv.ui.smart.SmartContinueViewModel::class.java] }
-        val historyClearModel = ViewModelProvider(this, ru.seasonvar.tv.ui.account.HistoryClearViewModel.Factory(
-            container.account,
-            onStarted = { personalModels.getValue(PersonalFeed.HISTORY).invalidate() },
-            onCleared = {
-                personalModels.getValue(PersonalFeed.HISTORY).historyCleared()
-                smartModel.historyCleared()
-                (application as SeasonvarApplication).homeChannels.requestRefresh()
-            }))[ru.seasonvar.tv.ui.account.HistoryClearViewModel::class.java]
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                container.account.historyRevision.collect { revision ->
-                    if (refreshHistoryIfChanged(revision)) smartModel.invalidate()
-                }
-            }
+        browsing = startupMeasure("models_browse") {
+            ViewModelProvider(this, BrowseModels.Factory(container))[BrowseModels::class.java]
         }
-        searchModel = startupMeasure("model_search") { ViewModelProvider(this, SearchViewModel.Factory(repository, container.searchHistory))[SearchViewModel::class.java] }
-        detailsModel = startupMeasure("model_details") { ViewModelProvider(this, SeriesDetailsViewModel.Factory(repository, container.playbackProgress, container.account,
-            preferredTranslations = { container.interfaceSettings.preferredTranslations.value }, comments = container.comments))[SeriesDetailsViewModel::class.java] }
-        listRefresh = ViewModelProvider(this, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Factory(
-            container.networkSettings.configuration.value, container::prepareNetwork, buildMap {
-                models.forEach { (feed, model) -> put(ru.seasonvar.tv.ui.navigation.Section.entries.first { it.publicFeed == feed },
-                    ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(model::cancelForNetworkChange, model::refreshIfStarted, model::activate)) }
-                personalModels.forEach { (feed, model) -> put(ru.seasonvar.tv.ui.navigation.Section.entries.first { it.personalFeed == feed },
-                    ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(model::cancelForNetworkChange, model::refreshIfStarted, model::activate)) }
-                put(ru.seasonvar.tv.ui.navigation.Section.CATALOG, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(
-                    browseModel::cancelForNetworkChange, browseModel::refreshIfStarted))
-                put(ru.seasonvar.tv.ui.navigation.Section.SEARCH, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(
-                    searchModel::cancelForNetworkChange, searchModel::networkChanged))
-                put(ru.seasonvar.tv.ui.navigation.Section.SMART_CONTINUE, ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator.Target(
-                    smartModel::cancelForNetworkChange, smartModel::refreshIfStarted, smartModel::preload))
-            }, preloadOnStart = container.interfaceSettings.listPrefetchEnabled.value))[ru.seasonvar.tv.ui.catalog.ListRefreshCoordinator::class.java]
+        browsing.onHistoryCleared = container.homeChannels::requestRefresh
+        val browseModel = browsing.catalog
+        val models = browsing.publicLists
+        val personalModels = browsing.personalLists
+        val smartModel = browsing.continueWatching
         val removalModel = ViewModelProvider(this, ru.seasonvar.tv.ui.account.MarkRemovalViewModel.Factory(
             container.account, container.accountMarks, onRemoved = {}))[ru.seasonvar.tv.ui.account.MarkRemovalViewModel::class.java]
         val probeStart = if (startupProbe) intent.getStringExtra("startup_probe_start")
@@ -153,48 +91,33 @@ class MainActivity : ComponentActivity() {
             val accountState by accountModel.state.collectAsStateWithLifecycle()
             val removalState by removalModel.state.collectAsStateWithLifecycle()
             val smartState by smartModel.state.collectAsStateWithLifecycle()
-            val marksRevision by container.account.marksRevision.collectAsStateWithLifecycle()
-            LaunchedEffect(marksRevision) {
-                val changes = container.cardData.changesSince(markRevision)
-                for (change in changes) {
-                    personalModels.forEach { (feed, model) -> model.markChanged(feed, change) }
-                    smartModel.markChanged(change, container.cardData.knownDetails(change.entry.id))
-                }
-                markRevision = marksRevision
-            }
             val personalStates = personalModels.mapValues { (_, model) -> model.state.collectAsStateWithLifecycle().value }
-            LaunchedEffect(accountSession.version) {
-                if (accountSession.version > 0) {
-                    models.values.forEach { it.sessionChanged() }
-                    browseModel.sessionChanged()
-                    searchModel.sessionChanged()
-                }
-            }
             val search by searchModel.state.collectAsStateWithLifecycle()
             val states = models.mapValues { (_, model) -> model.state.collectAsStateWithLifecycle().value }
             val network by container.networkSettings.configuration.collectAsStateWithLifecycle()
             val connectionCheck by connectionCheckModel.state.collectAsStateWithLifecycle()
-            val imagePrefetchEnabled by container.interfaceSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
-            val listPrefetchEnabled by container.interfaceSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
-            val showComments by container.interfaceSettings.showComments.collectAsStateWithLifecycle()
-            val showActors by container.interfaceSettings.showActors.collectAsStateWithLifecycle()
+            val imagePrefetchEnabled by container.appSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
+            val listPrefetchEnabled by container.appSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
+            val showComments by container.appSettings.showComments.collectAsStateWithLifecycle()
+            val showActors by container.appSettings.showActors.collectAsStateWithLifecycle()
             val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
-            val fontSize by container.interfaceSettings.fontSize.collectAsStateWithLifecycle()
+            val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             val catalogLayouts by container.interfaceSettings.catalogLayouts.collectAsStateWithLifecycle()
-            val startPage by container.interfaceSettings.startPage.collectAsStateWithLifecycle()
-            val hiddenSections by container.interfaceSettings.hiddenSections.collectAsStateWithLifecycle()
-            val menuOrder by container.interfaceSettings.menuOrder.collectAsStateWithLifecycle()
+            val configuredStartPage by container.appSettings.startPage.collectAsStateWithLifecycle()
+            val startPage = configuredStartPage ?: ru.seasonvar.tv.ui.navigation.Section.TODAY
+            val hiddenSections by container.appSettings.hiddenSections.collectAsStateWithLifecycle()
+            val menuOrder by container.appSettings.menuOrder.collectAsStateWithLifecycle()
             LaunchedEffect(accountState.busy, accountSession.version, hiddenSections) {
                 if (!accountState.busy) {
                     withFrameNanos { }
-                    listRefresh.preloadMenuLists(accountState.busy, accountSession.user != null, hiddenSections)
+                    browsing.preload(accountState.busy, accountSession.user != null, hiddenSections)
                 }
             }
-            val autoNextEnabled by container.interfaceSettings.autoNextEnabled.collectAsStateWithLifecycle()
-            val autoNextSeasonEnabled by container.interfaceSettings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
-            val playbackSpeed by container.interfaceSettings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
-            val showPlayerControls by container.interfaceSettings.showPlayerControls.collectAsStateWithLifecycle()
-            val playerClockPosition by container.interfaceSettings.playerClockPosition.collectAsStateWithLifecycle()
+            val autoNextEnabled by container.appSettings.autoNextEnabled.collectAsStateWithLifecycle()
+            val autoNextSeasonEnabled by container.appSettings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
+            val playbackSpeed by container.appSettings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
+            val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
+            val playerClockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
             var previewEnabled by remember { mutableStateOf(true) }
             var startupPreview by remember { mutableStateOf<PersonalStartPreview?>(null) }
             val firstSection = remember { probeStart ?: startPage }
@@ -215,21 +138,21 @@ class MainActivity : ComponentActivity() {
             SeasonvarApp(
                 browseCatalog = browseModel,
                 updateModel = updateModel, translationSettingsModel = translationSettingsModel,
-                imagePrefetchEnabled = imagePrefetchEnabled, onImagePrefetchChange = container.interfaceSettings::setImagePrefetchEnabled,
-                listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.interfaceSettings::setListPrefetchEnabled,
-                showActors = showActors, onShowActorsChange = container.interfaceSettings::setShowActors,
-                showComments = showComments, onShowCommentsChange = container.interfaceSettings::setShowComments,
+                imagePrefetchEnabled = imagePrefetchEnabled, onImagePrefetchChange = container.appSettings::setImagePrefetchEnabled,
+                listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.appSettings::setListPrefetchEnabled,
+                showActors = showActors, onShowActorsChange = container.appSettings::setShowActors,
+                showComments = showComments, onShowCommentsChange = container.appSettings::setShowComments,
                 interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceSettings::setInterfaceTheme,
-                fontSize = fontSize, onFontSizeChange = container.interfaceSettings::setFontSize,
+                fontSize = fontSize, onFontSizeChange = container.appSettings::setFontSize,
                 catalogLayouts = catalogLayouts, onCatalogLayoutChange = container.interfaceSettings::setCatalogLayout,
-                startPage = probeStart ?: startPage, onStartPageChange = container.interfaceSettings::setStartPage,
-                hiddenSections = hiddenSections, onSectionVisibilityChange = container.interfaceSettings::setSectionVisible,
-                menuOrder = menuOrder, onMenuOrderChange = container.interfaceSettings::setMenuOrder,
-                autoNextEnabled = autoNextEnabled, onAutoNextChange = container.interfaceSettings::setAutoNextEnabled,
-                autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = container.interfaceSettings::setAutoNextSeasonEnabled,
-                playbackSpeed = playbackSpeed, onPlaybackSpeedChange = container.interfaceSettings.playbackSpeeds::setDefault,
-                showPlayerControls = showPlayerControls, onShowPlayerControlsChange = container.interfaceSettings::setShowPlayerControls,
-                playerClockPosition = playerClockPosition, onPlayerClockPositionChange = container.interfaceSettings::setPlayerClockPosition,
+                startPage = probeStart ?: startPage, onStartPageChange = container.appSettings::setStartPage,
+                hiddenSections = hiddenSections, onSectionVisibilityChange = container.appSettings::setSectionVisible,
+                menuOrder = menuOrder, onMenuOrderChange = container.appSettings::setMenuOrder,
+                autoNextEnabled = autoNextEnabled, onAutoNextChange = container.appSettings::setAutoNextEnabled,
+                autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = container.appSettings::setAutoNextSeasonEnabled,
+                playbackSpeed = playbackSpeed, onPlaybackSpeedChange = container.appSettings.playbackSpeeds::setDefault,
+                showPlayerControls = showPlayerControls, onShowPlayerControlsChange = container.appSettings::setShowPlayerControls,
+                playerClockPosition = playerClockPosition, onPlayerClockPositionChange = container.appSettings::setPlayerClockPosition,
                 detailsModel = detailsModel,
                 removalState = removalState, onRemovalActions = { entry, fromDetails -> removalModel.show(entry, fromDetails = fromDetails) },
                 onRemovalRefresh = removalModel::refreshStatus, onRemovalSetStatus = removalModel::selectStatus,
@@ -238,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 accountSession = accountSession, accountState = accountState,
                 personalStartPreview = currentPreview,
                 personalStates = personalStates,
-                historyClear = historyClearModel,
+                historyClear = browsing.historyClear,
                 personalFilters = personalModels.mapNotNull { (feed, model) -> model.filters?.let { feed to it } }.toMap(),
                 publicFilters = models.mapNotNull { (feed, model) -> model.filters?.let { feed to it } }.toMap(),
                 smartState = smartState,
@@ -246,10 +169,7 @@ class MainActivity : ComponentActivity() {
                 onLogin = { login, password -> previewEnabled = false; accountModel.login(login, password) },
                 onSessionStorageChoice = accountModel::chooseSessionStorage,
                 onLogout = { previewEnabled = false; accountModel.logout() }, onCheckAccount = accountModel::restore,
-                onPersonalVisible = { feed ->
-                    visiblePersonalFeed = feed
-                    feed?.let { personalModels.getValue(it).activate() }
-                },
+                onPersonalVisible = { feed -> feed?.let { personalModels.getValue(it).activate() } },
                 onPersonalRefresh = { personalModels.getValue(it).retryOrRefresh() },
                 onPersonalMore = { personalModels.getValue(it).loadMore() },
                 onPlay = { playbackLauncher.launch(PlayerActivity.intent(this, it)) },
@@ -264,36 +184,22 @@ class MainActivity : ComponentActivity() {
                 onSearchVisible = { visible -> if (visible) searchModel.activate() else searchModel.deactivate() },
                 onRefresh = { feed -> models.getValue(feed).refresh() },
                 onFeedVisible = { feed -> models.getValue(feed).activate() },
-                onListVisibilityChange = { section ->
-                    listRefresh.setVisible(section)
-                    container.continueForeground = section == ru.seasonvar.tv.ui.navigation.Section.SMART_CONTINUE
-                },
+                onListVisibilityChange = browsing::setVisible,
                 connectionCheck = connectionCheck,
                 onConnectionRefresh = connectionCheckModel::refresh,
                 onConnectionVisible = connectionCheckModel::setVisible,
                 bypassEnabled = network.bypassEnabled,
-                onBypassChange = { enabled ->
-                    container.networkSettings.setBypassEnabled(enabled)
-                    networkChanged()
-                },
+                onBypassChange = container.networkSettings::setBypassEnabled,
                 onExit = ::finishAndRemoveTask,
                 proxy = network.proxy,
                 onProxyChange = { proxy -> connectionCheckModel.reconfigure {
                     val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { container.selectProxy(proxy) }.isSuccess
                     }
-                    if (saved && proxy != network.proxy) {
-                        networkChanged()
-                    }
                     saved
                 } },
                 dnsProvider = network.dnsProvider,
-                onDnsChange = { provider ->
-                    if (provider != network.dnsProvider) {
-                        container.networkSettings.setDnsProvider(provider)
-                        networkChanged()
-                    }
-                },
+                onDnsChange = container.networkSettings::setDnsProvider,
             )
         }
     }
@@ -329,25 +235,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        if (::searchModel.isInitialized) searchModel.rememberPendingQuery()
+        if (::browsing.isInitialized) searchModel.rememberPendingQuery()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshHistoryIfChanged((application as SeasonvarApplication).account.historyRevision.value)
-        smartModel.invalidate()
-        models.values.forEach { it.refreshIfDateChanged() }
-        detailsModel.refreshResume()
-        (application as SeasonvarApplication).accountMarks.retry()
+        browsing.resume()
         (application as SeasonvarApplication).homeChannels.requestRefresh()
-    }
-
-    private fun refreshHistoryIfChanged(revision: Long): Boolean {
-        if (revision == historyRevision) return false
-        historyRevision = revision
-        personalModels.getValue(PersonalFeed.HISTORY).invalidate()
-        if (visiblePersonalFeed == PersonalFeed.HISTORY) personalModels.getValue(PersonalFeed.HISTORY).activate()
-        return true
     }
 }

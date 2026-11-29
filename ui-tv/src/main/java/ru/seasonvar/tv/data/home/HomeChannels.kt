@@ -41,7 +41,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
         }
         scope.launch {
             combine(store.enabled, app.account.session,
-                app.interfaceSettings.preferredTranslations, requests) { _, _, _, _ -> Unit }
+                app.appSettings.preferredTranslations, requests) { _, _, _, _ -> Unit }
                 .collectLatest {
                     try { schedule(); refresh() }
                     catch (cancelled: CancellationException) { currentCoroutineContext().ensureActive() }
@@ -89,7 +89,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
         val history = app.account.historyRevision.value
         val historyReset = app.account.historyReset.value
         val connection = app.account.readGeneration
-        val voices = app.interfaceSettings.preferredTranslations.value
+        val voices = app.appSettings.preferredTranslations.value
         HomeChannel.entries.filter { it.personal }.forEach { channel ->
             if (owner == null || publisherCardOwnerChanged(channel, owner)) publisher.clear(channel)
         }
@@ -113,7 +113,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
                     fun valid() = selectedChannels() == enabled && app.account.session.value == session &&
                         app.account.marksRevision.value == marks && app.account.historyRevision.value == history &&
                         app.account.historyReset.value == historyReset && app.account.readGeneration == connection &&
-                        app.interfaceSettings.preferredTranslations.value == voices
+                        app.appSettings.preferredTranslations.value == voices
                     if (!valid()) throw CancellationException()
                     publisher.publish(channel, entries, owner, ::valid)
                 } catch (cancelled: CancellationException) { throw cancelled }
@@ -146,7 +146,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
 
     fun resolver() = HomePlaybackResolver(
         details = { app.repository.details(it, force = true) }, local = app.playbackProgress::latest,
-        preferred = { app.interfaceSettings.preferredTranslations.value },
+        preferred = { app.appSettings.preferredTranslations.value },
         account = { details ->
             if (app.account.session.value.user == null) null else {
                 val ids = details.seasons.map { it.id }.toSet() + details.entry.id
@@ -161,7 +161,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
                     if (snapshot.mark != null || snapshot.status == -2) {
                         val marked = MarkedSeason(SeriesDetailsParser.parse(html, entry), snapshot)
                         continuation = AccountContinuation(SmartContinueRepository(app.account,
-                            { app.interfaceSettings.preferredTranslations.value }).resolve(marked))
+                            { app.appSettings.preferredTranslations.value }).resolve(marked))
                         break
                     }
                 }

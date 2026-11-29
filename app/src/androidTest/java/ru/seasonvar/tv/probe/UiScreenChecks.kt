@@ -1,5 +1,6 @@
 package ru.seasonvar.tv.probe
 
+import ru.seasonvar.core.R as SharedR
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -43,22 +44,22 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             translationSettingsModel = translations, updateModel = update,
             personalFilters = PersonalFeed.entries.filter { it != PersonalFeed.HISTORY }.associateWith { filterController },
             publicFilters = mapOf(PublicFeed.BEST to filterController),
-            showActors = toggles.getValue(R.string.show_actors_title), onShowActorsChange = { toggles[R.string.show_actors_title] = it },
-            showComments = toggles.getValue(R.string.comments_setting_title),
-            onShowCommentsChange = { toggles[R.string.comments_setting_title] = it },
-            autoNextEnabled = toggles.getValue(R.string.auto_next_setting_title), onAutoNextChange = { toggles[R.string.auto_next_setting_title] = it },
-            autoNextSeasonEnabled = toggles.getValue(R.string.auto_next_season_setting_title), onAutoNextSeasonChange = { toggles[R.string.auto_next_season_setting_title] = it },
-            imagePrefetchEnabled = toggles.getValue(R.string.image_prefetch_title), onImagePrefetchChange = { toggles[R.string.image_prefetch_title] = it },
-            listPrefetchEnabled = toggles.getValue(R.string.list_prefetch_title), onListPrefetchChange = { toggles[R.string.list_prefetch_title] = it },
-            bypassEnabled = toggles.getValue(R.string.bypass_title), onBypassChange = { toggles[R.string.bypass_title] = it },
+            showActors = toggles.getValue(SharedR.string.show_actors_title), onShowActorsChange = { toggles[SharedR.string.show_actors_title] = it },
+            showComments = toggles.getValue(SharedR.string.comments_setting_title),
+            onShowCommentsChange = { toggles[SharedR.string.comments_setting_title] = it },
+            autoNextEnabled = toggles.getValue(SharedR.string.auto_next_setting_title), onAutoNextChange = { toggles[SharedR.string.auto_next_setting_title] = it },
+            autoNextSeasonEnabled = toggles.getValue(SharedR.string.auto_next_season_setting_title), onAutoNextSeasonChange = { toggles[SharedR.string.auto_next_season_setting_title] = it },
+            imagePrefetchEnabled = toggles.getValue(SharedR.string.image_prefetch_title), onImagePrefetchChange = { toggles[SharedR.string.image_prefetch_title] = it },
+            listPrefetchEnabled = toggles.getValue(SharedR.string.list_prefetch_title), onListPrefetchChange = { toggles[SharedR.string.list_prefetch_title] = it },
+            bypassEnabled = toggles.getValue(SharedR.string.bypass_title), onBypassChange = { toggles[SharedR.string.bypass_title] = it },
             playbackSpeed = playbackSpeed.value, onPlaybackSpeedChange = { playbackSpeed.value = it },
             fontSize = fontSize.value, onFontSizeChange = { fontSize.value = it },
             menuOrder = menuOrder.value, onMenuOrderChange = { menuOrder.value = it },
             hiddenSections = hiddenSections.value, onSectionVisibilityChange = { item, visible ->
                 hiddenSections.value = if (visible) hiddenSections.value - item else hiddenSections.value + item
             },
-            showPlayerControls = toggles.getValue(R.string.show_player_controls_title),
-            onShowPlayerControlsChange = { toggles[R.string.show_player_controls_title] = it },
+            showPlayerControls = toggles.getValue(SharedR.string.show_player_controls_title),
+            onShowPlayerControlsChange = { toggles[SharedR.string.show_player_controls_title] = it },
             dnsProvider = dns.value, onDnsChange = { dns.value = it })
     } }
 
@@ -68,20 +69,20 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             root(page); capture("catalog-" + page.storageId)
         }
         root(Section.TODAY, CatalogUiState(loading = false, failure = LoadFailure.NETWORK))
-        centered(text(R.string.retry)); capture("catalog-error")
+        centered(text(SharedR.string.retry)); capture("catalog-error")
         root(Section.TODAY); click(text(R.string.search_title)); capture("search-history")
         centered(text(R.string.search_history_clear))
     } }
 
     fun settingsNavigation() = with(ui) { with(fixture) {
         stage("settings_navigation")
-        root(Section.SETTINGS); click(text(R.string.settings_title))
-        val rows = listOf(R.string.start_page_title, R.string.menu_visibility_title, R.string.home_settings_title,
-            R.string.preferred_translation_title, R.string.show_actors_title, R.string.comments_setting_title,
-            R.string.interface_theme_title, R.string.font_size_title,
-            R.string.auto_next_setting_title, R.string.auto_next_season_setting_title, R.string.player_clock_title,
-            R.string.playback_speed_default_title, R.string.show_player_controls_title, R.string.image_prefetch_title, R.string.list_prefetch_title,
-            R.string.connection_refresh, R.string.bypass_title, R.string.dns_setting_title, R.string.proxy_title)
+        root(Section.SETTINGS); click(text(SharedR.string.settings_title))
+        val rows = listOf(SharedR.string.start_page_title, SharedR.string.menu_visibility_title, R.string.home_settings_title,
+            SharedR.string.preferred_translation_title, SharedR.string.show_actors_title, SharedR.string.comments_setting_title,
+            SharedR.string.interface_theme_title, SharedR.string.font_size_title, SharedR.string.interface_mode_title,
+            SharedR.string.auto_next_setting_title, SharedR.string.auto_next_season_setting_title, SharedR.string.player_clock_title,
+            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
+            SharedR.string.connection_refresh, SharedR.string.bypass_title, SharedR.string.dns_setting_title, SharedR.string.proxy_title)
         for ((index, id) in rows.withIndex()) {
             if (index > 0) { sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle() }
             check(control(text(id))?.isFocused == true) { "Settings focus missing: " + text(id) }
@@ -90,7 +91,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
                 check(toggles.getValue(id) != initial && control(text(id))?.isChecked == !initial)
                 check(control(text(id))?.isFocused == true)
-                if (id == R.string.list_prefetch_title) capture("settings-list-prefetch")
+                if (id == SharedR.string.list_prefetch_title) capture("settings-list-prefetch")
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
                 check(toggles.getValue(id) == initial && control(text(id))?.isChecked == initial)
             }
@@ -100,15 +101,15 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             check(control(text(id))?.isFocused == true) { "Reverse settings focus missing: " + text(id) }
         }
         sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT); settle()
-        check(control(text(R.string.settings_title))?.isFocused == true)
+        check(control(text(SharedR.string.settings_title))?.isFocused == true)
         capture("settings-navigation")
     } }
 
     fun accountMenuFocus() = with(ui) { with(fixture) {
         stage("account_menu_focus")
         val accountState = mutableStateOf(AccountUiState(busy = false))
-        val accountButton = text(R.string.account_title)
-        val signOutButton = text(R.string.account_sign_out)
+        val accountButton = text(SharedR.string.account_title)
+        val signOutButton = text(SharedR.string.account_sign_out)
         render {
             SeasonvarApp(
                 PublicFeed.entries.associateWith { catalog }, {},
@@ -164,19 +165,19 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                     )
                 }
             }
-            val actionLabel = text(if (session.user != null) R.string.account_sign_out else if (state.busy) R.string.account_wait else R.string.account_sign_in)
+            val actionLabel = text(if (session.user != null) SharedR.string.account_sign_out else if (state.busy) SharedR.string.account_wait else SharedR.string.account_sign_in)
             centered(actionLabel)
             capture("account-$name")
             if (name == "guest") {
                 val url = "https://seasonvar.ru/?mod=reg"
-                val button = text(R.string.account_registration_open)
+                val button = text(SharedR.string.account_registration_open)
                 val root = uiAutomation.rootInActiveWindow
-                val loginBounds = Rect().also(checkNotNull(find(root, text(R.string.account_login)))::getBoundsInScreen)
-                val registrationTitle = checkNotNull(find(root, text(R.string.account_registration_title)))
+                val loginBounds = Rect().also(checkNotNull(find(root, text(SharedR.string.account_login)))::getBoundsInScreen)
+                val registrationTitle = checkNotNull(find(root, text(SharedR.string.account_registration_title)))
                 val registrationBounds = Rect().also(registrationTitle::getBoundsInScreen)
                 check(loginBounds.right < registrationBounds.left)
-                val steps = listOf(R.string.account_registration_step_form, R.string.account_registration_step_email,
-                    R.string.account_registration_step_sign_in)
+                val steps = listOf(SharedR.string.account_registration_step_form, SharedR.string.account_registration_step_email,
+                    SharedR.string.account_registration_step_sign_in)
                 var previousBottom = registrationBounds.bottom
                 for (step in steps) {
                     val bounds = Rect().also(checkNotNull(find(root, text(step)))::getBoundsInScreen)
@@ -200,13 +201,13 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 waitFor { control(actionLabel)?.isFocused == true }
             }
             val expected = when (name) {
-                "signed-in", "premium-loading" -> text(R.string.account_premium_unknown)
-                "premium" -> targetContext.getString(R.string.account_premium_until, "31.12.2030")
-                "premium-inactive" -> text(R.string.account_premium_inactive)
+                "signed-in", "premium-loading" -> text(SharedR.string.account_premium_unknown)
+                "premium" -> targetContext.getString(SharedR.string.account_premium_until, "31.12.2030")
+                "premium-inactive" -> text(SharedR.string.account_premium_inactive)
                 else -> null
             }
             if (expected != null) check(find(uiAutomation.rootInActiveWindow, expected) != null)
-            val hdHint = find(uiAutomation.rootInActiveWindow, text(R.string.account_premium_hd_hint))
+            val hdHint = find(uiAutomation.rootInActiveWindow, text(SharedR.string.account_premium_hd_hint))
             check((hdHint != null) == (session.user?.premium is AccountPremium.Until))
             if (name == "premium") {
                 val hintBounds = Rect().also(checkNotNull(find(uiAutomation.rootInActiveWindow, text(R.string.account_signed_in_hint)))::getBoundsInScreen)
@@ -217,7 +218,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 check(premiumBounds.top - signOutBounds.bottom >= premiumBounds.height())
             }
             if (session.user != null) {
-                val avatar = checkNotNull(find(uiAutomation.rootInActiveWindow, text(R.string.account_avatar)))
+                val avatar = checkNotNull(find(uiAutomation.rootInActiveWindow, text(SharedR.string.account_avatar)))
                 val avatarBounds = Rect().also(avatar::getBoundsInScreen)
                 val nameBounds = Rect().also(checkNotNull(find(uiAutomation.rootInActiveWindow, user.name))::getBoundsInScreen)
                 check(!avatar.isFocusable && !avatar.isClickable)
@@ -264,17 +265,17 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) }
         }
 
-        val withoutSaving = text(R.string.account_storage_do_not_remember)
-        val remember = text(R.string.account_storage_remember)
+        val withoutSaving = text(SharedR.string.account_storage_do_not_remember)
+        val remember = text(SharedR.string.account_storage_remember)
         val choice = AtomicReference<Boolean?>()
         val visible = mutableStateOf(false)
         render {
-            ThemeButton(text(R.string.account_sign_in), { visible.value = true })
+            ThemeButton(text(SharedR.string.account_sign_in), { visible.value = true })
             if (visible.value) SessionStorageDialog { choice.set(it); visible.value = false }
         }
         fun open() {
             choice.set(null)
-            click(text(R.string.account_sign_in))
+            click(text(SharedR.string.account_sign_in))
             waitFor { optionFocused(withoutSaving) }
         }
         stage("session_storage_open")
@@ -310,23 +311,24 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
     fun settingsDialogs() = with(ui) { with(fixture) {
         stage("settings_dialogs")
         root(Section.SETTINGS); capture("settings-application")
-        for ((name, id) in listOf("start" to R.string.start_page_title, "menu" to R.string.menu_visibility_title,
-            "channels" to R.string.home_settings_title, "font_size" to R.string.font_size_title, "clock" to R.string.player_clock_title,
-            "speed" to R.string.playback_speed_default_title, "dns" to R.string.dns_setting_title)) {
+        for ((name, id) in listOf("start" to SharedR.string.start_page_title, "menu" to SharedR.string.menu_visibility_title,
+            "channels" to R.string.home_settings_title, "font_size" to SharedR.string.font_size_title, "clock" to SharedR.string.player_clock_title,
+            "interface_mode" to SharedR.string.interface_mode_title, "speed" to SharedR.string.playback_speed_default_title,
+            "dns" to SharedR.string.dns_setting_title)) {
             stage("settings_" + name)
             click(text(id))
-            if (name in listOf("menu", "channels")) centered(text(R.string.menu_visibility_done))
+            if (name in listOf("menu", "channels")) centered(text(SharedR.string.menu_visibility_done))
             if (name == "menu") {
                 fun label(id: Int, value: String) = targetContext.getString(id, value)
                 fun dpad(key: Int) { sendKeyDownUpSync(key); settle() }
-                val groupDown = label(R.string.menu_order_move_down, text(menuGroupTitle(MenuGroup.CATALOG)))
+                val groupDown = label(SharedR.string.menu_order_move_down, text(menuGroupTitle(MenuGroup.CATALOG)))
                 waitFor { optionFocused(groupDown) }
                 dpad(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitFor { optionFocused(groupDown) }
                 check(menuOrder.value.groups().first().first == MenuGroup.SMART)
                 dpad(KeyEvent.KEYCODE_DPAD_DOWN)
                 val today = text(R.string.today_title)
-                val todayDown = label(R.string.menu_order_move_down, today)
+                val todayDown = label(SharedR.string.menu_order_move_down, today)
                 waitFor { optionFocused(todayDown) }
                 dpad(KeyEvent.KEYCODE_DPAD_CENTER)
                 waitFor { optionFocused(todayDown) }
@@ -342,70 +344,76 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 check(Section.TODAY !in hiddenSections.value)
             }
             if (name == "font_size") {
-                check(optionFocused(text(R.string.font_size_normal)))
+                check(optionFocused(text(SharedR.string.font_size_normal)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
                 check(fontSize.value == ru.seasonvar.tv.ui.settings.InterfaceFontSize.LARGE)
-                waitFor { control(text(R.string.font_size_title))?.isFocused == true }
+                waitFor { control(text(SharedR.string.font_size_title))?.isFocused == true }
                 capture("settings-font-large")
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
-                check(optionFocused(text(R.string.font_size_large)))
+                check(optionFocused(text(SharedR.string.font_size_large)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
                 check(fontSize.value == ru.seasonvar.tv.ui.settings.InterfaceFontSize.NORMAL)
-                waitFor { control(text(R.string.font_size_title))?.isFocused == true }
+                waitFor { control(text(SharedR.string.font_size_title))?.isFocused == true }
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
+            }
+            if (name == "interface_mode") {
+                val modes = listOf(SharedR.string.interface_mode_automatic, SharedR.string.interface_mode_television,
+                    SharedR.string.interface_mode_mobile)
+                modes.forEach { id -> check(find(uiAutomation.rootInActiveWindow, text(id)) != null) }
+                check(modes.count { optionFocused(text(it)) } == 1)
             }
             if (name == "speed") {
                 capture("settings-speed-open")
-                check(optionFocused(text(R.string.playback_speed_normal)))
+                check(optionFocused(text(SharedR.string.playback_speed_normal)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
                 check(playbackSpeed.value == PlaybackSpeed.NORMAL)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
                 check(playbackSpeed.value == PlaybackSpeed.ONE_QUARTER)
-                check(control(text(R.string.playback_speed_default_title))?.isFocused == true)
+                check(control(text(SharedR.string.playback_speed_default_title))?.isFocused == true)
                 capture("settings-speed-selected")
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
-                check(optionFocused(text(R.string.playback_speed_one_quarter)))
+                check(optionFocused(text(SharedR.string.playback_speed_one_quarter)))
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
                 check(playbackSpeed.value == PlaybackSpeed.ONE_QUARTER)
             }
             if (name == "dns") {
-                check(control(text(R.string.dns_system)) != null)
-                check(find(uiAutomation.rootInActiveWindow, text(R.string.dns_quad9)) != null)
-                check(control(text(R.string.dns_cloudflare)) != null)
+                check(control(text(SharedR.string.dns_system)) != null)
+                check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.dns_quad9)) != null)
+                check(control(text(SharedR.string.dns_cloudflare)) != null)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
                 settle()
                 check(dns.value == DnsProvider.CLOUDFLARE_DOH)
-                check(find(uiAutomation.rootInActiveWindow, text(R.string.dns_cloudflare)) != null)
+                check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.dns_cloudflare)) != null)
                 capture("settings-dns-selected")
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
                 settle()
-                check(control(text(R.string.dns_system)) != null)
+                check(control(text(SharedR.string.dns_system)) != null)
             }
             capture("settings-$name-dialog"); back()
         }
-        click(text(R.string.preferred_translation_title))
-        centered(text(R.string.preferred_translations_add)); capture("settings-translation-priorities")
-        click(text(R.string.preferred_translations_add))
-        waitFor { control(text(R.string.preferred_translation_retry)) != null }
-        settle(); centered(text(R.string.preferred_translation_retry)); capture("settings-translation-error")
+        click(text(SharedR.string.preferred_translation_title))
+        centered(text(SharedR.string.preferred_translations_add)); capture("settings-translation-priorities")
+        click(text(SharedR.string.preferred_translations_add))
+        waitFor { control(text(SharedR.string.preferred_translation_retry)) != null }
+        settle(); centered(text(SharedR.string.preferred_translation_retry)); capture("settings-translation-error")
         back(); back()
     } }
 
     fun aboutAndUpdate() = with(ui) { with(fixture) {
         root(Section.ABOUT)
-        centered(text(R.string.about_github), text(R.string.update_download)); capture("about-update")
+        centered(text(SharedR.string.about_github), text(SharedR.string.update_download)); capture("about-update")
     } }
 
     fun filterDialogs() = with(ui) { with(fixture) {
         stage("filter_dialogs")
         root(Section.RESUME); click(text(R.string.filters))
-        centered(text(R.string.filters_apply), text(R.string.filters_reset), text(R.string.filters_back)); capture("filters-personal")
-        click(text(R.string.filter_genre)); capture("filters-options"); back(); back()
+        centered(text(SharedR.string.filters_apply), text(R.string.filters_reset), text(R.string.filters_back)); capture("filters-personal")
+        click(text(SharedR.string.filter_genre)); capture("filters-options"); back(); back()
         root(Section.BEST); click(text(R.string.filters))
-        centered(text(R.string.filters_apply), text(R.string.filters_reset)); capture("filters-best")
+        centered(text(SharedR.string.filters_apply), text(R.string.filters_reset)); capture("filters-best")
         main { filterController.state.value = filterController.state.value.copy(applying = true) }; settle()
         centered(text(R.string.filters_applying), text(R.string.filters_reset)); capture("filters-applying")
         main { filterController.state.value = filterController.state.value.copy(applying = false) }; back()

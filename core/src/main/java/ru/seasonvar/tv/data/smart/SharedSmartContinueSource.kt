@@ -22,7 +22,14 @@ class SharedSmartContinueSource(
     private var current = key()
     private var ready: SmartContinuePage? = null
     private val foregroundReaders = AtomicInteger()
-    val foreground get() = foregroundReaders.get() > 0
+    private val visibleScreens = mutableSetOf<Any>()
+    val foreground get() = foregroundReaders.get() > 0 || synchronized(monitor) { visibleScreens.isNotEmpty() }
+
+    fun setVisible(screen: Any, visible: Boolean) {
+        synchronized(monitor) {
+            if (visible) visibleScreens.add(screen) else visibleScreens.remove(screen)
+        }
+    }
 
     init { scope.launch { changes.collect { invalidateIfChanged() } } }
 
