@@ -125,7 +125,7 @@ androidComponents {
 
 // Keep the existing cross-module probes on the assembled app without
 // exposing implementation details through the production module APIs.
-val testLibraryRoots = listOf(":core", ":ui-tv").map { project(it).projectDir.toPath() }
+val testLibraryRoots = listOf(":core", ":ui-tv", ":ui-mobile").map { project(it).projectDir.toPath() }
 tasks.withType<KotlinCompile>().configureEach {
     if (name.endsWith("UnitTestKotlin") || name.endsWith("AndroidTestKotlin")) {
         friendPaths.from(libraries.filter { jar -> testLibraryRoots.any(jar.toPath()::startsWith) })

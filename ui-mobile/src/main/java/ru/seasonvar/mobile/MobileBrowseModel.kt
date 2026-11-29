@@ -328,7 +328,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         val translation = current.translation ?: return null
         val episodes = translation.episodes ?: return null
         val episode = episodes.firstOrNull { it.id == (episodeId ?: current.episodeId) } ?: return null
-        val resume = current.resume?.takeIf { it.episodeId == episode.id && it.translationId == translation.id }
+        val resume = current.resumeFor(episode.id)
         series = current.copy(episodeId = episode.id)
         return PlaybackRequest(details.entry.id, details.entry.url, translation.id, episode.id, episode.label,
             details.entry.title, episodes.toList(), resume?.positionMillis, details.entry.season, details.serialId)

@@ -23,6 +23,7 @@ APP_ID := ru.seasonvar.tv
 APP_LAUNCHER := ru.seasonvar.app.LauncherActivity
 MOBILE_AVD ?= Seasonvar_Mobile_API_34
 MOBILE_DEVICE ?= emulator-5556
+MOBILE_EMULATOR_FEATURES := $(shell python3 -c 'import json; print(" ".join("-feature " + name for name in json.load(open("toolchain.lock.json"))["mobile_avd"]["features"]))')
 PROFILE_BUILD_TYPE := $(shell python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["performance"]["build_type"])')
 PROFILE_OUT ?= build/profile-navigation
 PROFILE_ARGS ?=
@@ -333,12 +334,13 @@ mobile-avd:
 	image="$$(python3 -c 'import json, platform; cfg=json.load(open("toolchain.lock.json"))["mobile_avd"]; abi="arm64-v8a" if platform.machine() in ("arm64", "aarch64") else "x86_64"; print("system-images;android-" + str(cfg["api"]) + ";" + cfg["tag"] + ";" + abi)')"; \
 	$(ENV) sdkmanager "$$image"; \
 	printf 'no\n' | $(ENV) avdmanager create avd --name "$(MOBILE_AVD)" --package "$$image" --device pixel_7; fi
+	python3 scripts/configure-avd.py --name "$(MOBILE_AVD)"
 
 mobile-emulator: mobile-avd
 	@case "$(MOBILE_DEVICE)" in emulator-[0-9]*) ;; *) echo 'Expected MOBILE_DEVICE=emulator-PORT.' >&2; exit 1;; esac
 	@if $(ENV) adb -s "$(MOBILE_DEVICE)" emu avd name 2>/dev/null | tr -d '\r' | grep -Fxq "$(MOBILE_AVD)"; then \
 		echo "AVD $(MOBILE_AVD) is already running on $(MOBILE_DEVICE)."; \
-	else serial="$(MOBILE_DEVICE)"; $(ENV) emulator -avd "$(MOBILE_AVD)" -port "$${serial#emulator-}" -no-boot-anim -no-snapshot-save; fi
+	else serial="$(MOBILE_DEVICE)"; $(ENV) emulator -avd "$(MOBILE_AVD)" -port "$${serial#emulator-}" -no-boot-anim -no-snapshot-save -use-keycode-forwarding $(MOBILE_EMULATOR_FEATURES); fi
 
 emulator-display:
 	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for display verification.' >&2; exit 1;; esac

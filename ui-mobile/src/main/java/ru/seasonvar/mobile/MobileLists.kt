@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,7 +43,7 @@ internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, L
                 item { ListLink("Продолжить", "Все →") { model.openPage(MobilePage.Continue) } }
                 val first = model.rows(MobilePage.Continue).entries.firstOrNull()
                 if (first != null) item {
-                    Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).padding(bottom = 12.dp)) {
                         SeriesRow(first, onClick = null)
                     }
                 }
@@ -58,7 +60,7 @@ internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, L
 
 @Composable
 internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pointerHoverIcon(PointerIcon.Hand).clickable(onClick = open)
         .heightIn(min = 54.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         Text(trailing, color = MaterialTheme.colorScheme.primary)
@@ -128,7 +130,7 @@ private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, open: (SeriesEn
 
 @Composable
 internal fun SeriesRow(entry: SeriesEntry, onClick: (() -> Unit)?) {
-    val modifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
+    val modifier = if (onClick == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick)
     Row(modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Poster(entry.posterUrl, Modifier.width(64.dp).height(94.dp))

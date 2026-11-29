@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -59,6 +61,7 @@ import java.time.ZoneId
 @androidx.annotation.OptIn(UnstableApi::class)
 class MobilePlayerActivity : ComponentActivity() {
     private val services get() = application as SeasonvarServices
+    private val playerViewId = View.generateViewId()
     private var player by mutableStateOf<ExoPlayer?>(null)
     private var request by mutableStateOf<PlaybackRequest?>(null)
     private var speed by mutableStateOf(PlaybackSpeed.NORMAL)
@@ -85,7 +88,7 @@ class MobilePlayerActivity : ComponentActivity() {
                 Surface(color = Color.Black, contentColor = MaterialTheme.colorScheme.onSurface) {
                     val controls by services.appSettings.showPlayerControls.collectAsStateWithLifecycle()
                     val clock by services.appSettings.playerClockPosition.collectAsStateWithLifecycle()
-                    PlayerScreen(request ?: initial, player, speed, failure, controls, clock, ::finish,
+                    PlayerScreen(request ?: initial, player, speed, failure, controls, clock, playerViewId, ::finish,
                         retry = { request?.let(::open) }, chooseSpeed = ::chooseSpeed, changeEpisode = ::adjacent)
                 }
             }
@@ -97,6 +100,13 @@ class MobilePlayerActivity : ComponentActivity() {
                 save(MarkEvent.SAMPLE)
             }
         }
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE) && event.actionMasked == MotionEvent.ACTION_HOVER_MOVE) {
+            findViewById<PlayerView>(playerViewId)?.showController()
+        }
+        return super.dispatchGenericMotionEvent(event)
     }
 
     private fun open(selected: PlaybackRequest) {
@@ -277,7 +287,7 @@ class MobilePlayerActivity : ComponentActivity() {
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: PlaybackSpeed, failure: Boolean, allControls: Boolean, clock: PlayerClockPosition,
-    back: () -> Unit, retry: () -> Unit, chooseSpeed: (PlaybackSpeed) -> Unit, changeEpisode: (Int) -> Unit) {
+    playerViewId: Int, back: () -> Unit, retry: () -> Unit, chooseSpeed: (PlaybackSpeed) -> Unit, changeEpisode: (Int) -> Unit) {
     var speedOpen by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -286,6 +296,7 @@ private fun PlayerScreen(request: PlaybackRequest, player: ExoPlayer?, speed: Pl
             player == null -> Loading()
             else -> AndroidView(
                 factory = { context -> PlayerView(context).apply {
+                    id = playerViewId
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     setShowNextButton(false)
                     setShowPreviousButton(false)

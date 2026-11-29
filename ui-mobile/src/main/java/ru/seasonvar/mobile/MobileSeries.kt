@@ -21,10 +21,7 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
     val detail = state.details
     val selectedTranslation = state.translation
     val episodes = selectedTranslation?.episodes.orEmpty()
-    val resume = state.resume
     val canPlay = detail != null && detail.playbackUnavailableReason == null
-    val continueSelected = resume?.translationId == selectedTranslation?.id && resume?.episodeId == state.episodeId &&
-        (resume?.positionMillis ?: 0) > 0
 
     LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -42,11 +39,8 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
             state.loading -> item { Loading() }
             state.error != null -> item { Failure(state.error) { model.openSeries(state.entry) } }
             detail != null -> {
-                if (canPlay && state.episodeId != null) item {
-                    Button(onClick = { play(null) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (continueSelected) "Продолжить с " + time(checkNotNull(resume).positionMillis)
-                            else "Смотреть серию " + state.episodeId.let { id -> episodes.firstOrNull { it.id == id }?.label.orEmpty() })
-                    }
+                if (canPlay) state.playButtonLabel()?.let { action ->
+                    item { Button(onClick = { play(null) }, modifier = Modifier.fillMaxWidth()) { Text(action) } }
                 }
                 item {
                     val number = detail.seasons.firstOrNull { it.id == detail.entry.id }?.number ?: state.entry.season
@@ -66,8 +60,8 @@ internal fun MobileSeries(state: MobileSeriesState, model: MobileBrowseModel, pl
                         episodes.drop(start).take(5)
                     }
                     items(initial, key = { "episode-" + it.id }) { episode ->
-                        val position = resume?.takeIf { it.translationId == selectedTranslation?.id && it.episodeId == episode.id }
-                        ListLink("Серия " + episode.label, position?.let { time(it.positionMillis) } ?: "▶") { play(episode.id) }
+                        val position = state.resumeFor(episode.id)?.positionMillis?.takeIf { it > 0 }
+                        ListLink("Серия " + episode.label, position?.let(::time) ?: "▶") { play(episode.id) }
                     }
                     if (episodes.size > 5 && !expanded) item {
                         ListLink("Все серии (" + episodes.size + ")") { expanded = true }

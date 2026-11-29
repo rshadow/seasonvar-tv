@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -162,7 +164,7 @@ internal fun SettingsHeading(title: String) {
 
 @Composable
 internal fun SettingRow(title: String, detail: String = "", onClick: (() -> Unit)? = null) {
-    val action = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
+    val action = if (onClick == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.fillMaxWidth().then(action).padding(vertical = 10.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (detail.isNotEmpty()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -171,7 +173,7 @@ internal fun SettingRow(title: String, detail: String = "", onClick: (() -> Unit
 
 @Composable
 internal fun SettingToggle(title: String, detail: String, enabled: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = change).padding(vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).toggleable(enabled, role = Role.Switch, onValueChange = change).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -188,7 +190,7 @@ internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, lab
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) }, text = {
         Column(Modifier.heightIn(max = 410.dp).verticalScroll(rememberScrollState())) {
             options.forEach { value ->
-                Row(Modifier.fillMaxWidth().selectable(value == selected, role = Role.RadioButton,
+                Row(Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).selectable(value == selected, role = Role.RadioButton,
                     onClick = { open = false; change(value) }).padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(value == selected, onClick = null)

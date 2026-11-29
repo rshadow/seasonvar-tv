@@ -64,6 +64,19 @@ internal data class MobileSeriesState(
     val commentsError: String? = null,
 ) {
     val translation get() = details?.translations?.firstOrNull { it.id == translationId }
+    fun resumeFor(episodeId: String) = resume?.takeIf {
+        it.seasonId == entry.id && it.translationId == translationId && it.episodeId == episodeId
+    }
+
+    fun playButtonLabel(): String? {
+        val episode = translation?.episodes?.firstOrNull { it.id == episodeId } ?: return null
+        val position = resumeFor(episode.id)?.positionMillis
+        return when {
+            position == null -> "Смотреть серию ${episode.label}"
+            position > 0 -> "Продолжить · серия ${episode.label} · ${time(position)}"
+            else -> "Продолжить · серия ${episode.label}"
+        }
+    }
 }
 
 internal fun ru.seasonvar.tv.ui.navigation.Section.mobilePage(): MobilePage? = when {

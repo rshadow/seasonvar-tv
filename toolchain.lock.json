@@ -1811,7 +1811,8 @@
   },
   "mobile_avd": {
     "api": 34,
-    "tag": "google_apis"
+    "tag": "google_apis",
+    "features": ["-VirtioMouse", "-VirtioDualModeMouse"]
   },
   "workflow_lint": {
     "darwin-arm64": {
