@@ -135,6 +135,15 @@ internal fun MobileTheme(services: SeasonvarServices, content: @Composable () ->
     )
 }
 
+@Composable
+private fun RefreshButton(enabled: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_refresh), contentDescription = "Обновить"
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.details.DetailsUiState, session: ru.seasonvar.tv.data.account.AccountSession,
@@ -172,11 +181,20 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                 },
                 actions = {
                     if (series != null && reviews == null && onMarks != null) {
-                        MarkActionsButton(androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.series_actions_menu)) {
+                        MoreActionsButton(androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.series_actions_menu)) {
                             model.markEntry()?.let { onMarks(it, true) }
                         }
                     }
-                    if (!hasBack) TextButton(onClick = model::openSettings) { Text("Настройки") }
+                    if (!settings && series == null && reviews == null) {
+                        if (page == null && model.tab == MobileTab.CATALOG) {
+                            val catalog by model.catalog.state.collectAsStateWithLifecycle()
+                            RefreshButton(!catalog.page.loading, model.catalog::refresh)
+                        } else if (page != null && page != MobilePage.About) {
+                            val feed by model.rows(page).collectAsStateWithLifecycle()
+                            RefreshButton(!feed.loading) { model.reload(page) }
+                        }
+                    }
+                    if (!hasBack) MoreActionsButton("Настройки", model::openSettings)
                 },
             )
         },

@@ -23,7 +23,7 @@ import ru.seasonvar.tv.ui.account.listStatusLabel
 import ru.seasonvar.tv.ui.account.presentation
 
 @Composable
-internal fun MarkActionsButton(label: String, onClick: () -> Unit) {
+internal fun MoreActionsButton(label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
         Text("⋮", fontSize = 24.sp)
     }

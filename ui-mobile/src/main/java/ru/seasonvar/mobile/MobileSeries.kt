@@ -83,7 +83,7 @@ internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, mode
                             Box(Modifier.weight(1f)) {
                                 ListLink(stringResource(R.string.episode_number, episode.label), position?.let(::time) ?: "▶") { play(episode.id) }
                             }
-                            if (onEpisodeMarks != null) MarkActionsButton(stringResource(R.string.mark_episode_menu, episode.label)) {
+                            if (onEpisodeMarks != null) MoreActionsButton(stringResource(R.string.mark_episode_menu, episode.label)) {
                                 onEpisodeMarks(episode.id)
                             }
                         }

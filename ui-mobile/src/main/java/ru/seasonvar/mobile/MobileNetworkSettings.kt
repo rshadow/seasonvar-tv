@@ -54,7 +54,7 @@ internal fun NetworkSettings(services: SeasonvarServices, model: ConnectionCheck
             DnsProvider.CLOUDFLARE_DOH -> stringResource(R.string.dns_cloudflare)
         }
     }, description = stringResource(R.string.dns_description), change = network::setDnsProvider)
-    SettingRow(stringResource(R.string.proxy_title), stringResource(proxyLabel(configuration.proxy)), onClick = { proxyOpen = true })
+    SettingRow(stringResource(R.string.proxy_title), value = stringResource(proxyLabel(configuration.proxy)), onClick = { proxyOpen = true })
     if (proxyOpen) ProxyEditor(configuration.proxy, services, save = { proxy ->
         model.reconfigure {
             services.selectProxy(proxy)
