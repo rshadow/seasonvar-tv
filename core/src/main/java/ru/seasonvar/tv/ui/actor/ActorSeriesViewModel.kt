@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.CatalogPage
 import ru.seasonvar.tv.data.CatalogRepository
-import ru.seasonvar.tv.data.MarkupChangedException
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 import ru.seasonvar.tv.ui.catalog.manageListParsing
@@ -48,11 +46,7 @@ class ActorSeriesViewModel(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                mutableState.value = state.value.copy(loading = false, failure = when (error) {
-                    is MarkupChangedException -> LoadFailure.MARKUP
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.NETWORK
-                })
+                mutableState.value = state.value.copy(loading = false, failure = LoadFailure.from(error, fallback = LoadFailure.NETWORK))
             }
         }
     }

@@ -10,11 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.data.account.AccountRepository
 import ru.seasonvar.tv.data.account.AccountSession
 import ru.seasonvar.tv.ui.catalog.LoadFailure
-import java.io.IOException
 
 data class HistoryClearUiState(val visible: Boolean = false, val busy: Boolean = false, val failure: LoadFailure? = null)
 
@@ -74,11 +72,7 @@ class HistoryClearViewModel(
             } catch (error: Exception) {
                 ensureActive()
                 if (session.value.version == expected) {
-                    mutableState.value = state.value.copy(busy = false, failure = when (error) {
-                        is IOException -> LoadFailure.NETWORK
-                        is SiteHttpException -> LoadFailure.HTTP
-                        else -> LoadFailure.MARKUP
-                    })
+                    mutableState.value = state.value.copy(busy = false, failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
                 }
             }
         }

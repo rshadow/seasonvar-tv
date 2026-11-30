@@ -17,7 +17,6 @@ import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.data.playback.markOwner
 import ru.seasonvar.tv.data.smart.*
 import ru.seasonvar.tv.ui.catalog.*
-import java.io.IOException
 
 class SmartContinueViewModel(
     private val session: StateFlow<AccountSession>,
@@ -119,7 +118,7 @@ class SmartContinueViewModel(
                 if (session.value.version != version) return@launch
                 dirty = page.incomplete
                 mutableState.value = CatalogUiState(entries = merged, loading = false, loaded = true,
-                    cached = page.incomplete, failure = page.failure?.let(::failure) ?: if (page.incomplete) LoadFailure.MARKUP else null)
+                    cached = page.incomplete, failure = page.failure?.let { LoadFailure.from(it, fallback = LoadFailure.MARKUP) } ?: if (page.incomplete) LoadFailure.MARKUP else null)
             } catch (e: CancellationException) {
                 if (currentCoroutineContext().isActive && session.value.version == version) {
                     dirty = true
@@ -130,14 +129,9 @@ class SmartContinueViewModel(
             catch (e: Exception) {
                 ensureActive()
                 if (session.value.version == version) mutableState.value = state.value.copy(loading = false,
-                    failure = failure(e))
+                    failure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
             }
         }
-    }
-    private fun failure(error: Exception) = when (error) {
-        is IOException -> LoadFailure.NETWORK
-        is SiteHttpException -> LoadFailure.HTTP
-        else -> LoadFailure.MARKUP
     }
     class Factory(private val account: AccountRepository,
         private val cache: SmartContinueCache, private val source: SharedSmartContinueSource) : ViewModelProvider.Factory {

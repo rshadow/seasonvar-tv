@@ -11,9 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.CatalogRepository
-import ru.seasonvar.tv.data.MarkupChangedException
 import ru.seasonvar.tv.data.SeriesEntry
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
@@ -171,11 +169,7 @@ class SearchViewModel(
             } catch (e: Exception) {
                 ensureActive()
                 mutableState.value = mutableState.value.copy(results = mutableState.value.results.copy(
-                    loading = false, failure = when (e) {
-                        is MarkupChangedException -> LoadFailure.MARKUP
-                        is SiteHttpException -> LoadFailure.HTTP
-                        else -> LoadFailure.NETWORK
-                    }))
+                    loading = false, failure = LoadFailure.from(e, fallback = LoadFailure.NETWORK)))
             }
         }
     }
