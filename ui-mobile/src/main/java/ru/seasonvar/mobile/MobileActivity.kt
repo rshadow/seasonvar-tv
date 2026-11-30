@@ -46,35 +46,41 @@ import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
 import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
 class MobileActivity : ComponentActivity() {
-    private val services get() = application as SeasonvarServices
-    private val model: MobileBrowseModel by viewModels {
+    private val screen = MobileRoot(this)
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); screen.show() }
+    override fun onResume() { super.onResume(); screen.resume() }
+    override fun onPause() { screen.pause(); super.onPause() }
+}
+
+class MobileRoot(private val host: ComponentActivity) {
+    private val services get() = host.application as SeasonvarServices
+    private val model: MobileBrowseModel by host.viewModels {
         viewModelFactory { initializer { MobileBrowseModel(services) } }
     }
-    private val account: AccountViewModel by viewModels {
-        AccountViewModel.Factory(services.account, applicationContext)
+    private val account: AccountViewModel by host.viewModels {
+        AccountViewModel.Factory(services.account, host.applicationContext)
     }
 
-    private val connections: ConnectionCheckViewModel by viewModels {
+    private val connections: ConnectionCheckViewModel by host.viewModels {
         ConnectionCheckViewModel.Factory(services.networkSettings.configuration, services.pac, services::prepareNetwork)
     }
-    private val translations: TranslationSettingsViewModel by viewModels {
+    private val translations: TranslationSettingsViewModel by host.viewModels {
         TranslationSettingsViewModel.Factory(services.translationCatalog, services.appSettings)
     }
 
-    private val marks: MarkRemovalViewModel by viewModels {
+    private val marks: MarkRemovalViewModel by host.viewModels {
         MarkRemovalViewModel.Factory(services.account, services.accountMarks, onRemoved = {})
     }
 
-    private val update: UpdateViewModel by viewModels {
+    private val update: UpdateViewModel by host.viewModels {
         UpdateViewModel.Factory(services.updates, ru.seasonvar.core.BuildConfig.VERSION_NAME)
     }
 
-    private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val playback = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.onPlaybackFinished(PlaybackResult.read(result.data))
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    fun show() = with(host) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -103,13 +109,11 @@ class MobileActivity : ComponentActivity() {
         }
     }
 
-    override fun onPause() {
+    fun pause() {
         model.search.rememberPendingQuery()
-        super.onPause()
     }
 
-    override fun onResume() {
-        super.onResume()
+    fun resume() {
         model.resume()
     }
 }
