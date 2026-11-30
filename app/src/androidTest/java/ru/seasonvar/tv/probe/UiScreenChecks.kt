@@ -77,11 +77,11 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
     fun settingsNavigation() = with(ui) { with(fixture) {
         stage("settings_navigation")
         root(Section.SETTINGS); click(text(SharedR.string.settings_title))
-        val rows = listOf(SharedR.string.start_page_title, SharedR.string.menu_visibility_title, R.string.home_settings_title,
+        val rows = listOf(SharedR.string.start_page_title, SharedR.string.menu_visibility_title,
             SharedR.string.preferred_translation_title, SharedR.string.show_actors_title, SharedR.string.comments_setting_title,
             SharedR.string.interface_theme_title, SharedR.string.font_size_title, SharedR.string.interface_mode_title,
             SharedR.string.auto_next_setting_title, SharedR.string.auto_next_season_setting_title, SharedR.string.player_clock_title,
-            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
+            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, R.string.home_publication_title, R.string.home_list_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
             SharedR.string.connection_refresh, SharedR.string.bypass_title, SharedR.string.dns_setting_title, SharedR.string.proxy_title)
         for ((index, id) in rows.withIndex()) {
             if (index > 0) { sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle() }
@@ -312,7 +312,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         stage("settings_dialogs")
         root(Section.SETTINGS); capture("settings-application")
         for ((name, id) in listOf("start" to SharedR.string.start_page_title, "menu" to SharedR.string.menu_visibility_title,
-            "channels" to R.string.home_settings_title, "font_size" to SharedR.string.font_size_title, "clock" to SharedR.string.player_clock_title,
+            "channels" to R.string.home_list_title, "font_size" to SharedR.string.font_size_title, "clock" to SharedR.string.player_clock_title,
             "interface_mode" to SharedR.string.interface_mode_title, "speed" to SharedR.string.playback_speed_default_title,
             "dns" to SharedR.string.dns_setting_title)) {
             stage("settings_" + name)

@@ -45,7 +45,19 @@ import ru.seasonvar.tv.ui.navigation.backNavigationKeys
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
-internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequester, previousFocus: FocusRequester,
+internal fun HomeChannelsSection(controls: SettingsFocus, onBack: () -> Unit, onClose: () -> Unit, onInteraction: () -> Unit) {
+    val home = (LocalContext.current.applicationContext as SeasonvarApplication).homeChannels
+    val publication by home.store.publication.collectAsStateWithLifecycle()
+    SettingsGroupTitle(R.string.home_settings_title)
+    SettingsToggle(R.string.home_publication_title, R.string.home_publication_description, publication,
+        { onInteraction(); home.store.setPublication(it) }, controls.publication, controls.menu,
+        controls.showPlayerControls, controls.home)
+    Spacer(Modifier.height(SeasonvarTheme.dimensions.spacingMedium))
+    HomeChannelsSetting(controls.home, controls.menu, controls.publication, controls.prefetch, onBack, onClose, onInteraction)
+}
+
+@Composable
+private fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequester, previousFocus: FocusRequester,
     nextFocus: FocusRequester, onBack: () -> Unit, onClose: () -> Unit, onInteraction: () -> Unit) {
     val app = LocalContext.current.applicationContext as SeasonvarApplication
     val home = app.homeChannels
@@ -67,7 +79,7 @@ internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequeste
         pending = null
         scope.launch { repeat(2) { withFrameNanos { } }; if (open) pendingFocus?.requestFocus() }
     }
-    val supported = remember { home.publisher.supported }
+    val publication by home.store.publication.collectAsStateWithLifecycle()
     val launcherSettings = remember { home.usesLauncherSettings }
     Row(Modifier.fillMaxWidth().focusRequester(focus)
         .focusProperties { left = menuFocus; up = previousFocus; down = nextFocus }
@@ -76,7 +88,7 @@ internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequeste
         .clickable(role = Role.Button) { onInteraction(); open = true }
         .padding(d.spacingMedium), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.home_settings_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
+            Text(stringResource(R.string.home_list_title), style = MaterialTheme.typography.titleLarge, color = SeasonvarTheme.textColor({ focused }, c.onBackground), fontWeight = SeasonvarTheme.textWeight { focused })
             Spacer(Modifier.height(d.spacingSmall))
             Text(stringResource(R.string.home_settings_description), style = MaterialTheme.typography.bodyLarge, color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant), fontWeight = SeasonvarTheme.textWeight { focused })
         }
@@ -87,7 +99,7 @@ internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequeste
     if (open) {
         val choices = remember { HomeChannel.entries.associateWith { FocusRequester() } }
         val done = remember { FocusRequester() }
-        val available = HomeChannel.entries.filter { supported && !launcherSettings && (!it.personal || account.user != null || it in enabled) }
+        val available = HomeChannel.entries.filter { publication && !launcherSettings && (!it.personal || account.user != null || it in enabled) }
         fun close() { open = false; scope.launch { repeat(2) { withFrameNanos { } }; focus.requestFocus() } }
         Dialog(onDismissRequest = { open = false; onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             BackHandler { open = false; onBack() }
@@ -95,9 +107,9 @@ internal fun HomeChannelsSetting(focus: FocusRequester, menuFocus: FocusRequeste
                 .backNavigationKeys({ open = false; onBack() }, onInteraction)
                 .background(c.background, RoundedCornerShape(d.cardCornerRadius)).padding(d.spacingLarge),
                 verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
-                Text(stringResource(R.string.home_settings_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
+                Text(stringResource(R.string.home_list_title), style = MaterialTheme.typography.headlineMedium, color = c.onBackground)
                 if (!launcherSettings) Text(stringResource(when {
-                    !supported -> R.string.home_unsupported
+                    !publication -> R.string.home_list_disabled_hint
                     refreshing -> R.string.home_refreshing
                     else -> R.string.home_settings_hint
                 }), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)

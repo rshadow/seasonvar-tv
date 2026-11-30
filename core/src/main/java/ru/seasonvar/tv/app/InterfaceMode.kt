@@ -25,10 +25,14 @@ object InterfaceModeSettings {
         return InterfaceMode.entries.firstOrNull { it.name == saved } ?: InterfaceMode.AUTOMATIC
     }
 
-    fun resolved(context: Context): InterfaceMode {
+    fun resolved(context: Context) = detect(context, read(context))
+
+    fun deviceMode(context: Context) = detect(context, InterfaceMode.AUTOMATIC)
+
+    private fun detect(context: Context, mode: InterfaceMode): InterfaceMode {
         val manager = context.getSystemService(UiModeManager::class.java)
         val features = context.packageManager
-        return read(context).resolved(
+        return mode.resolved(
             television = manager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION,
             leanback = features.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
             touchscreen = features.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN),

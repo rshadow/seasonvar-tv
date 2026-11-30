@@ -20,7 +20,8 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
     val store = HomeStore(app)
     val publisher = HomePublisher(app, store)
     val usesLauncherSettings get() = publisher.supported && !publisher.canRequestBrowsing
-    private fun selectedChannels() = if (usesLauncherSettings) HomeChannel.entries.toSet() else store.enabled.value
+    val active get() = app.supportsHomeChannels && store.publication.value
+    private fun selectedChannels() = if (!active) emptySet() else if (usesLauncherSettings) HomeChannel.entries.toSet() else store.enabled.value
     private val mutex = Mutex()
     private val restoreMutex = Mutex()
     private val requests = MutableStateFlow(0L)
@@ -31,6 +32,23 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
 
     fun start() {
         scope.launch {
+            store.publication.collectLatest { enabled ->
+                if (enabled) observeChannels()
+                else {
+                    app.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+                    withContext(Dispatchers.IO) {
+                        mutex.withLock {
+                            try { HomeChannel.entries.forEach(publisher::clear) }
+                            catch (error: Exception) { mutableFailure.value = true }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun observeChannels() = coroutineScope {
+        launch {
             var revision = 0L
             app.account.marksRevision.collect { current ->
                 val changes = app.cardData.changesSince(revision)
@@ -39,7 +57,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
                     .onFailure { if (it is CancellationException) throw it else mutableFailure.value = true }
             }
         }
-        scope.launch {
+        launch {
             combine(store.enabled, app.account.session,
                 app.appSettings.preferredTranslations, requests) { _, _, _, _ -> Unit }
                 .collectLatest {
@@ -55,7 +73,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
     suspend fun marksChanged(changes: List<ru.seasonvar.tv.data.cache.CardMarkChange>) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val owner = app.account.session.value.user?.id ?: return@withLock
-            if (!publisher.supported) return@withLock
+            if (!active) return@withLock
             for (change in changes) if (app.htmlCache.isCurrent(ru.seasonvar.tv.data.cache.CacheLease(change.scope, 0)))
                 publisher.updateMark(change, owner, app.cardData.knownDetails(change.entry.id))
         }
@@ -69,6 +87,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
             .setPeriodic(6 * 60 * 60 * 1000L).setPersisted(true).build())
     }
     suspend fun enable(channel: HomeChannel): Long = withContext(Dispatchers.IO) { mutex.withLock {
+        check(active)
         check(!channel.personal || app.account.session.value.user != null)
         val id = publisher.prepare(channel)
         store.setEnabled(channel, true)
@@ -77,7 +96,7 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
     fun disable(channel: HomeChannel) { store.setEnabled(channel, false) }
 
     suspend fun refresh() = withContext(Dispatchers.IO) { mutex.withLock {
-        if (!publisher.supported) return@withLock
+        if (!active) return@withLock
         if (usesLauncherSettings) publisher.registerForLauncher()
         val enabled = selectedChannels()
         HomeChannel.entries.filter { it !in enabled }.forEach(publisher::clear)

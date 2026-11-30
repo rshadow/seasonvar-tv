@@ -11,6 +11,13 @@ data class HomeCard(val channel: HomeChannel, val entry: SeriesEntry, val owner:
 
 class HomeStore(context: Context) {
     private val preferences = context.getSharedPreferences("home-channels", Context.MODE_PRIVATE)
+    private val master = MutableStateFlow(preferences.getBoolean("publication", true))
+    val publication = master.asStateFlow()
+    fun setPublication(enabled: Boolean) {
+        preferences.edit().putBoolean("publication", enabled).apply()
+        master.value = enabled
+    }
+
     private val mutableEnabled = MutableStateFlow(HomeChannel.decode(preferences.getStringSet("enabled", emptySet()).orEmpty()))
     val enabled = mutableEnabled.asStateFlow()
     fun setEnabled(channel: HomeChannel, enabled: Boolean) {
