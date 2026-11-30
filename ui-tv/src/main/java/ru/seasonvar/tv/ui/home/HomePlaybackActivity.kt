@@ -41,7 +41,7 @@ class HomePlaybackActivity : ComponentActivity() {
         launched = savedInstanceState?.getBoolean("launched") == true
         val container = application as SeasonvarApplication
         setContent {
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             SeasonvarTheme(interfaceTheme, fontSize) {
                 val d = SeasonvarTheme.dimensions

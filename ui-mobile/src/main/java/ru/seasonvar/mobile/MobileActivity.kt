@@ -29,11 +29,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import ru.seasonvar.tv.app.AppearancePalette
+import ru.seasonvar.tv.ui.settings.resolveAppearancePalette
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.ui.account.AccountViewModel
 import ru.seasonvar.tv.ui.account.MarkRemovalViewModel
@@ -114,23 +116,20 @@ class MobileActivity : ComponentActivity() {
 
 @Composable
 internal fun MobileTheme(services: SeasonvarServices, content: @Composable () -> Unit) {
-    val appearance = remember(services) { services.appearance }
-    val initial = remember(services) { services.currentAppearance() }
-    val palette by appearance.collectAsStateWithLifecycle(initialValue = initial)
-    CompositionLocalProvider(LocalAppearance provides palette) {
-        MaterialTheme(
-            colorScheme = darkColorScheme(
-                background = Color(palette.background), surface = Color(palette.surface),
-                surfaceContainer = Color(palette.panel), surfaceVariant = Color(palette.inactiveSurface),
-                primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
-                secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
-                onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
-            ), content = content,
-        )
-    }
+    val theme by services.interfaceThemes.selected.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val palette = remember(context, configuration, theme) { resolveAppearancePalette(context, theme) }
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Color(palette.background), surface = Color(palette.surface),
+            surfaceContainer = Color(palette.panel), surfaceVariant = Color(palette.inactiveSurface),
+            primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
+            secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
+            onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
+        ), content = content,
+    )
 }
-
-internal val LocalAppearance = androidx.compose.runtime.staticCompositionLocalOf<AppearancePalette> { error("Mobile theme is unavailable") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

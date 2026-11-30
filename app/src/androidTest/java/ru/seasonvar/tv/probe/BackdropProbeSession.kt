@@ -38,7 +38,7 @@ internal class BackdropProbeSession(private val probe: Instrumentation) {
         var fixtures: BackdropFixtures? = null
         try {
             check(android.os.Build.MODEL.contains("sdk", true) || android.os.Build.FINGERPRINT.contains("generic"))
-            original = app.interfaceSettings.interfaceTheme.value
+            original = app.interfaceThemes.selected.value
             check(artifacts.isDirectory || artifacts.mkdirs())
             fixtures = BackdropFixtures(artifacts)
             result.putBoolean("fixture_only", true)
@@ -55,7 +55,7 @@ internal class BackdropProbeSession(private val probe: Instrumentation) {
 
     private fun cleanup(original: InterfaceTheme?, fixtures: BackdropFixtures?) {
         val uiCleanup = runCatching { runOnMainSync {
-            try { original?.let { app.interfaceSettings.setInterfaceTheme(it) } }
+            try { original?.let { app.interfaceThemes.select(it) } }
             finally { preview?.finish() }
         }; waitForIdleSync() }
         val resourceCleanup = runCatching { runOnMainSync { fixtures?.close() } }

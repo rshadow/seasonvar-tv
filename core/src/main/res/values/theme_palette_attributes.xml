@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="SeasonvarInterfacePalette">
+        <attr name="seasonvarSurfaceColor" format="color" />
+        <attr name="seasonvarInactiveSurfaceColor" format="color" />
+        <attr name="seasonvarAccentColor" format="color" />
+        <attr name="seasonvarOnAccentColor" format="color" />
+        <attr name="seasonvarTextColor" format="color" />
+        <attr name="seasonvarSecondaryTextColor" format="color" />
+        <attr name="seasonvarPageBackgroundColor" format="color" />
+        <attr name="seasonvarDialogBackgroundColor" format="color" />
+    </declare-styleable>
+</resources>
