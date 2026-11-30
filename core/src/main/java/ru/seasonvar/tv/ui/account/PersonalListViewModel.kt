@@ -13,7 +13,6 @@ import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.*
 import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.ui.catalog.*
-import java.io.IOException
 import ru.seasonvar.tv.ui.filters.*
 import ru.seasonvar.tv.data.playback.markOwner
 
@@ -131,7 +130,7 @@ class PersonalListViewModel(
             catch (e: Exception) {
                 ensureActive()
                 if (session.value.version == expected && generation == expectedGeneration) mutableState.value = state.value.copy(loading = false,
-                    failure = when (e) { is IOException -> LoadFailure.NETWORK; is SiteHttpException -> LoadFailure.HTTP; else -> LoadFailure.MARKUP })
+                    failure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
             }
         }
     }
@@ -161,7 +160,7 @@ class PersonalListViewModel(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 ensureActive()
-                if (session.value.version == expected) mutableFilters.value = mutableFilters.value.copy(loading = false, failure = failure(e))
+                if (session.value.version == expected) mutableFilters.value = mutableFilters.value.copy(loading = false, failure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
             }
         }
     }
@@ -193,12 +192,11 @@ class PersonalListViewModel(
             catch (e: Exception) {
                 ensureActive()
                 if (session.value.version == expected && generation == expectedGeneration) {
-                    mutableFilters.value = mutableFilters.value.copy(applying = false, applyFailure = failure(e))
+                    mutableFilters.value = mutableFilters.value.copy(applying = false, applyFailure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
                 }
             }
         }
     }
-    private fun failure(e: Exception) = when (e) { is IOException -> LoadFailure.NETWORK; is SiteHttpException -> LoadFailure.HTTP; else -> LoadFailure.MARKUP }
     fun loadMore(retry: Boolean = false) {
         val parsed = (state.value.entries as? ParsedSeriesEntries)?.window?.state?.value
         if (parsed?.hasMore == true || parsed?.failed == true) return
@@ -226,7 +224,7 @@ class PersonalListViewModel(
             catch (e: Exception) {
                 ensureActive()
                 if (session.value.version == expected && generation == expectedGeneration) mutableState.value = state.value.copy(loadingMore = false,
-                    moreFailure = when (e) { is IOException -> LoadFailure.NETWORK; is SiteHttpException -> LoadFailure.HTTP; else -> LoadFailure.MARKUP })
+                    moreFailure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
             }
         }
     }

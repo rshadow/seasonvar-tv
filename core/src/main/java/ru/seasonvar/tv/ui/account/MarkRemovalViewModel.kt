@@ -11,11 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.SeriesEntry
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.data.playback.AccountMarkWriter
 import ru.seasonvar.tv.ui.catalog.LoadFailure
-import java.io.IOException
 
 enum class RemovalStage { ACTIONS, CONFIRM, EPISODE_CONFIRM }
 data class MarkRemovalUiState(
@@ -88,7 +86,7 @@ class MarkRemovalViewModel internal constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (session.value.version == version) mutableState.value = state.value.copy(loadingStatus = false, failure = failure(error))
+                if (session.value.version == version) mutableState.value = state.value.copy(loadingStatus = false, failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
             }
         }
     }
@@ -108,14 +106,9 @@ class MarkRemovalViewModel internal constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = failure(error))
+                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
             }
         }
-    }
-    private fun failure(error: Exception) = when (error) {
-        is IOException -> LoadFailure.NETWORK
-        is SiteHttpException -> LoadFailure.HTTP
-        else -> LoadFailure.MARKUP
     }
     fun markEpisode() {
         if (state.value.stage == RemovalStage.ACTIONS) saveEpisode(confirmed = null)
@@ -140,7 +133,7 @@ class MarkRemovalViewModel internal constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = failure(error))
+                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
             }
         }
     }
@@ -175,11 +168,7 @@ class MarkRemovalViewModel internal constructor(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = when (error) {
-                    is IOException -> LoadFailure.NETWORK
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.MARKUP
-                })
+                if (session.value.version == version) mutableState.value = state.value.copy(busy = false, failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
             }
         }
     }

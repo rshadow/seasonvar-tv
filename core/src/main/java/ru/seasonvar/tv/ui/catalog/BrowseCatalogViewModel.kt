@@ -94,11 +94,7 @@ class BrowseCatalogViewModel(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 ensureActive()
-                if (current()) mutableState.value = state.value.copy(page = state.value.page.copy(loading = false, failure = when (e) {
-                    is MarkupChangedException -> LoadFailure.MARKUP
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.NETWORK
-                }))
+                if (current()) mutableState.value = state.value.copy(page = state.value.page.copy(loading = false, failure = LoadFailure.from(e, fallback = LoadFailure.NETWORK)))
             }
         }
     }

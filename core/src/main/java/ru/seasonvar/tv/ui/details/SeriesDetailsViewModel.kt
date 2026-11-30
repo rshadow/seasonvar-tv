@@ -14,7 +14,6 @@ import ru.seasonvar.tv.diagnostics.failureSummary
 import ru.seasonvar.tv.data.playback.PlaybackProgress
 import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.ui.catalog.LoadFailure
-import java.io.IOException
 
 data class DetailsUiState(
     val entry: SeriesEntry? = null,
@@ -109,11 +108,7 @@ class SeriesDetailsViewModel(
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 ensureActive()
-                val failure = when (e) {
-                    is SiteHttpException -> LoadFailure.HTTP
-                    is IOException -> LoadFailure.NETWORK
-                    else -> LoadFailure.MARKUP
-                }
+                val failure = LoadFailure.from(e, fallback = LoadFailure.MARKUP)
                 mutableState.value = DetailsUiState(entry = entry, failure = failure)
             }
         }
@@ -134,9 +129,7 @@ class SeriesDetailsViewModel(
             catch (e: Exception) {
                 ensureActive()
                 val current = state.value
-                if (current.entry?.id == details.entry.id) mutableState.value = current.copy(progressLoading = false, progressFailure = when (e) {
-                    is IOException -> LoadFailure.NETWORK; is SiteHttpException -> LoadFailure.HTTP; else -> LoadFailure.MARKUP
-                })
+                if (current.entry?.id == details.entry.id) mutableState.value = current.copy(progressLoading = false, progressFailure = LoadFailure.from(e, fallback = LoadFailure.MARKUP))
             }
         }
     }

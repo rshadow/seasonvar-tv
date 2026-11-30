@@ -10,9 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.PublicFeed
-import ru.seasonvar.tv.data.MarkupChangedException
 import ru.seasonvar.tv.data.SeriesDescription
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.CatalogRepository
 import java.time.LocalDate
@@ -94,11 +92,7 @@ class CatalogViewModel(private val repository: CatalogRepository, private val fe
             } catch (e: Exception) {
                 ensureActive()
                 if (generation != expected) return@launch
-                val failure = when (e) {
-                    is MarkupChangedException -> LoadFailure.MARKUP
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.NETWORK
-                }
+                val failure = LoadFailure.from(e, fallback = LoadFailure.NETWORK)
                 mutableState.value = mutableState.value.copy(loading = false, failure = failure)
             }
         }
@@ -131,11 +125,7 @@ class CatalogViewModel(private val repository: CatalogRepository, private val fe
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 ensureActive()
-                if (generation == expected && accountOwner() == expectedOwner) mutableState.value = state.value.copy(loading = false, failure = when (e) {
-                    is MarkupChangedException -> LoadFailure.MARKUP
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.NETWORK
-                })
+                if (generation == expected && accountOwner() == expectedOwner) mutableState.value = state.value.copy(loading = false, failure = LoadFailure.from(e, fallback = LoadFailure.NETWORK))
             }
         }
     }
