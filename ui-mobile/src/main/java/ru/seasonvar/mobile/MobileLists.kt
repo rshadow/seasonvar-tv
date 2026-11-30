@@ -284,3 +284,16 @@ internal fun Failure(message: String, retry: () -> Unit) {
         OutlinedButton(onClick = retry) { Text("Повторить") }
     }
 }
+
+@Composable
+internal fun MobilePersonal(pages: List<MobilePage>, signedIn: Boolean, open: (MobilePage) -> Unit) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        if (pages.isEmpty()) item {
+            Text(if (signedIn) "Нет доступных личных списков" else "Личные списки появятся после входа в настройках аккаунта.")
+        }
+        items(pages.size) { index ->
+            val page = pages[index]
+            ListLink(page.title) { open(page) }
+        }
+    }
+}

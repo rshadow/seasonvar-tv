@@ -46,8 +46,10 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         private set
     var page by mutableStateOf<MobilePage?>(null)
         private set
-    var settings by mutableStateOf(false)
+    enum class SettingsPage { ROOT, ACCOUNT }
+    var settingsPage by mutableStateOf<SettingsPage?>(null)
         private set
+    val settings get() = settingsPage != null
     var reviews by mutableStateOf<ReviewsViewModel?>(null)
         private set
     private var initialized = false
@@ -129,20 +131,22 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         details = browsing.details
         browsing.setDetailsModel(details)
         details.close()
-        settings = false
+        settingsPage = null
         page = null
         tab = target
     }
 
     fun openPage(target: MobilePage) { page = target }
-    fun openSettings() { settings = true }
-    fun openAbout() { page = MobilePage.About; settings = false }
+    fun openSettings() { settingsPage = SettingsPage.ROOT }
+    fun openAccountSettings() { settingsPage = SettingsPage.ACCOUNT }
+    fun openAbout() { page = MobilePage.About; settingsPage = null }
 
     fun back(): Boolean {
         val parent = page as? MobilePage.Actor
         when {
             reviews != null -> clearReviews()
-            settings -> settings = false
+            settingsPage == SettingsPage.ACCOUNT -> openSettings()
+            settings -> settingsPage = null
             details.state.value.entry != null -> details.close()
             parent != null -> {
                 val route = actorRoutes.removeLast()
@@ -151,7 +155,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                 browsing.setDetailsModel(details)
                 page = route.parent
             }
-            page == MobilePage.About -> { page = null; settings = true }
+            page == MobilePage.About -> { page = null; settingsPage = SettingsPage.ROOT }
             page != null -> page = null
             tab != MobileTab.HOME -> selectTab(MobileTab.HOME)
             else -> return false

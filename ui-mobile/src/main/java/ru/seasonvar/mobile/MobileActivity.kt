@@ -100,7 +100,7 @@ class MobileRoot(private val host: ComponentActivity) {
                     val markState by marks.state.collectAsStateWithLifecycle()
                     MobileScreen(model, details, user, accountState, account, services, update,
                         onMarks = if (user.user != null) { entry, fromDetails -> marks.show(entry, fromDetails = fromDetails) } else null,
-                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAbout) },
+                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAccountSettings, model::openAbout) },
                         play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
                     MobileMarksDialog(markState, marks)
                     MobileHistoryClear(model.historyClear)
@@ -159,6 +159,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
         topBar = {
             TopAppBar(
                 title = { Text(when {
+                    model.settingsPage == MobileBrowseModel.SettingsPage.ACCOUNT -> androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.account_title)
                     settings -> "Настройки"
                     reviews != null && series != null -> "Рецензии · " + series.title
                     series != null -> series.title
@@ -190,6 +191,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
+                model.settingsPage == MobileBrowseModel.SettingsPage.ACCOUNT -> MobileAccount(session, accountState, account)
                 settings -> settingsScreen()
                 reviews != null -> MobileReviews(reviews)
                 series != null -> holder.SaveableStateProvider("series-" + series.id) {
@@ -205,7 +207,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                         MobileTab.HOME -> MobileHome(model, homeGroups, listMarks)
                         MobileTab.CATALOG -> MobileCatalog(model, images, listMarks, session.user != null)
                         MobileTab.SEARCH -> MobileSearch(model, images, listMarks)
-                        MobileTab.PERSONAL -> MobilePersonal(model, session, accountState, account, personalPages)
+                        MobileTab.PERSONAL -> MobilePersonal(personalPages, session.user != null, model::openPage)
                     }
                 }
             }
