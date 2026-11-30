@@ -9,6 +9,8 @@ class HomeRefreshJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var work: Job? = null
     override fun onStartJob(params: JobParameters): Boolean {
+        val app = application as SeasonvarApplication
+        if (!app.supportsHomeChannels || !app.homeChannels.active) return false
         work = scope.launch {
             val retry = try {
                 val home = (application as SeasonvarApplication).homeChannels

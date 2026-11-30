@@ -10,6 +10,10 @@ import ru.seasonvar.tv.ui.settings.InterfaceSettings
 abstract class SeasonvarApplication : SeasonvarServicesApplication() {
     internal val interfaceSettings by lazy { InterfaceSettings(this) }
     internal val posterBackdrops by lazy { ru.seasonvar.tv.data.images.PosterBackdropCache() }
+    val supportsHomeChannels by lazy {
+        ru.seasonvar.tv.app.InterfaceModeSettings.deviceMode(this) == ru.seasonvar.tv.app.InterfaceMode.TELEVISION &&
+            packageManager.resolveContentProvider(android.media.tv.TvContract.AUTHORITY, 0) != null
+    }
     val homeChannels by lazy { ru.seasonvar.tv.data.home.HomeChannels(this, applicationScope) }
 
     override val publicFeedObserver: ((PublicFeed) -> Unit)? get() = if (BuildConfig.BUILD_TYPE == "profile") {
@@ -24,7 +28,10 @@ abstract class SeasonvarApplication : SeasonvarServicesApplication() {
     override fun startPac() = startupMeasure("application_pac_start") { super.startPac() }
 
     protected fun startTvFeatures() {
-        startupMeasure("application_channels_start") { homeChannels.start() }
+        startupMeasure("application_channels_start") {
+            if (supportsHomeChannels) homeChannels.start()
+            else getSystemService(android.app.job.JobScheduler::class.java).cancel(ru.seasonvar.tv.data.home.HomeChannels.JOB_ID)
+        }
         startupMark("application_created")
     }
 }

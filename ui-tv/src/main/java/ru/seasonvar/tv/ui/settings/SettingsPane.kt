@@ -66,7 +66,8 @@ internal fun SettingsPane(
     onInteraction: () -> Unit,
 ) {
     val d = SeasonvarTheme.dimensions
-    val focus = remember(settingsContentFocus, menuFocus) { SettingsFocus(settingsContentFocus, menuFocus) }
+    val supportsChannels = (androidx.compose.ui.platform.LocalContext.current.applicationContext as ru.seasonvar.tv.SeasonvarApplication).supportsHomeChannels
+    val focus = remember(settingsContentFocus, menuFocus) { SettingsFocus(settingsContentFocus, menuFocus, supportsChannels) }
     val visibleCallback by rememberUpdatedState(onConnectionVisible)
     DisposableEffect(Unit) {
         visibleCallback(true)
@@ -83,6 +84,10 @@ internal fun SettingsPane(
             playerClockPosition, onPlayerClockPositionChange, playbackSpeed, onPlaybackSpeedChange,
             showPlayerControls, onShowPlayerControlsChange, focus, onBack, onCloseDialog, onInteraction)
         Spacer(Modifier.height(d.spacingLarge))
+        if (supportsChannels) {
+            HomeChannelsSection(focus, onBack, onCloseDialog, onInteraction)
+            Spacer(Modifier.height(d.spacingLarge))
+        }
         NetworkSettingsSection(imagePrefetchEnabled, onImagePrefetchChange, listPrefetchEnabled, onListPrefetchChange,
             focus, onInteraction)
         Spacer(Modifier.height(d.spacingLarge))
@@ -95,8 +100,9 @@ internal fun SettingsPane(
 
 /** Фокус переживает изменения значений и открытие диалогов на общей прокручиваемой странице. */
 @Stable
-internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester) {
+internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester, val supportsChannels: Boolean) {
     val visibility = FocusRequester()
+    val publication = FocusRequester()
     val home = FocusRequester()
     val translations = FocusRequester()
     val actors = FocusRequester()
