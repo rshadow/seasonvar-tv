@@ -34,11 +34,11 @@ import ru.seasonvar.tv.ui.account.accountRegistrationSteps
 import ru.seasonvar.tv.ui.account.openAccountRegistration
 
 @Composable
-internal fun MobilePersonal(model: MobileBrowseModel, session: AccountSession, state: AccountUiState, account: AccountViewModel, pages: List<MobilePage>) {
+internal fun MobileAccount(session: AccountSession, state: AccountUiState, account: AccountViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (session.user == null) MobileLogin(state, account, session.version)
-        else MobileSignedIn(session, state, account, pages, model::openPage)
+        else MobileSignedIn(session, state, account)
         state.errorMessage(session)?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         if (state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
         state.storageFailureCode?.let { Text(stringResource(R.string.account_storage_failure_code, it)) }
@@ -65,7 +65,6 @@ private fun MobileLogin(state: AccountUiState, account: AccountViewModel, versio
         keyboard?.hide()
         account.login(login, submitted)
     }
-    Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(R.string.account_login_hint))
     OutlinedTextField(value = login, onValueChange = { login = it }, modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.account_login)) }, singleLine = true, enabled = !state.busy,
@@ -94,8 +93,7 @@ private fun MobileRegistration() {
 }
 
 @Composable
-private fun MobileSignedIn(session: AccountSession, state: AccountUiState, account: AccountViewModel,
-    pages: List<MobilePage>, openPage: (MobilePage) -> Unit) {
+private fun MobileSignedIn(session: AccountSession, state: AccountUiState, account: AccountViewModel) {
     val user = checkNotNull(session.user)
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -110,7 +108,6 @@ private fun MobileSignedIn(session: AccountSession, state: AccountUiState, accou
         Text(accountPremiumText(context, user.premium))
         if (user.premium is AccountPremium.Until) Text(stringResource(R.string.account_premium_hd_hint))
         if (!state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
-        for (page in pages) ListLink(page.title) { openPage(page) }
         var confirm by remember { mutableStateOf(false) }
         TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text(stringResource(R.string.account_sign_out)) }
         if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Выйти из аккаунта?") },

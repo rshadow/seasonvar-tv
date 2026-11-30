@@ -31,8 +31,10 @@ import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
 @Composable
 internal fun MobileSettings(services: SeasonvarServices, signedIn: Boolean,
-    connections: ConnectionCheckViewModel, translations: TranslationSettingsViewModel, openAbout: () -> Unit) {
+    connections: ConnectionCheckViewModel, translations: TranslationSettingsViewModel, openAccount: () -> Unit, openAbout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        SettingRow(stringResource(R.string.account_title), onClick = openAccount)
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         SettingsHeading(stringResource(R.string.application_settings_title))
         ApplicationSettings(services, signedIn, translations)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
