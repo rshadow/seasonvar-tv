@@ -115,7 +115,7 @@ private fun PreferredVoices(model: TranslationSettingsViewModel) {
     var open by remember { mutableStateOf(false) }
     var add by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    SettingRow(stringResource(R.string.preferred_translation_title), preferred.joinToString().ifEmpty { "По умолчанию" }, onClick = { open = true })
+    SettingRow(stringResource(R.string.preferred_translation_title), value = preferred.joinToString().ifEmpty { "По умолчанию" }, onClick = { open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(stringResource(R.string.preferred_translation_title)) }, text = {
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
             preferred.forEachIndexed { index, voice ->
@@ -173,11 +173,22 @@ internal fun SettingsHeading(title: String) {
 }
 
 @Composable
-internal fun SettingRow(title: String, detail: String = "", onClick: (() -> Unit)? = null) {
+internal fun SettingRow(title: String, detail: String = "", value: String? = null, onClick: (() -> Unit)? = null) {
     val action = if (onClick == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button, onClick = onClick)
-    Column(Modifier.fillMaxWidth().then(action).padding(vertical = 10.dp)) {
+    Row(Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingLabel(title, detail, Modifier.weight(1f))
+        if (value != null) Text(value, Modifier.widthIn(max = 136.dp), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+@Composable
+private fun SettingLabel(title: String, detail: String, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        if (detail.isNotEmpty()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -185,10 +196,7 @@ internal fun SettingRow(title: String, detail: String = "", onClick: (() -> Unit
 internal fun SettingToggle(title: String, detail: String, enabled: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).toggleable(enabled, role = Role.Switch, onValueChange = change).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (detail.isNotEmpty()) Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        SettingLabel(title, detail, Modifier.weight(1f))
         Switch(enabled, onCheckedChange = null)
     }
 }
@@ -196,7 +204,7 @@ internal fun SettingToggle(title: String, detail: String, enabled: Boolean, chan
 @Composable
 internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, label: @Composable (T) -> String, description: String = "", change: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(title, listOf(label(selected), description).filter(String::isNotBlank).joinToString("\n"), onClick = { open = true })
+    SettingRow(title, description, value = label(selected), onClick = { open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) }, text = {
         Column(Modifier.heightIn(max = 410.dp).verticalScroll(rememberScrollState())) {
             options.forEach { value ->

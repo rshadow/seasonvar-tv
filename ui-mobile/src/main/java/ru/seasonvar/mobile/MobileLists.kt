@@ -126,7 +126,6 @@ internal fun MobileFeed(model: MobileBrowseModel, page: MobilePage, images: Bool
                     Text(stringResource(R.string.history_clear_action))
                 }
             }
-            TextButton(onClick = { model.reload(page) }, enabled = !state.loading) { Text("Обновить") }
         }
         MobileList(model, page, state, Modifier.weight(1f), images, onMarks)
     }
@@ -193,7 +192,7 @@ internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, onClic
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (onMarks != null) MarkActionsButton(stringResource(R.string.series_actions_menu), onMarks)
+        if (onMarks != null) MoreActionsButton(stringResource(R.string.series_actions_menu), onMarks)
         else if (onClick != null) Text("›", color = MaterialTheme.colorScheme.primary)
     }
 }

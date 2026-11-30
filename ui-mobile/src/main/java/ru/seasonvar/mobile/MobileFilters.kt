@@ -31,7 +31,6 @@ internal fun MobileCatalog(model: MobileBrowseModel, images: Boolean, onMarks: (
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { panel = true }) { Text("Фильтры и сортировка") }
-            TextButton(onClick = controller::refresh, enabled = !state.page.loading) { Text("Обновить") }
         }
         key(state.applied) { MobileList(model, MobilePage.Catalog, state.page, Modifier.weight(1f), images, onMarks) }
     }
