@@ -13,7 +13,7 @@ import androidx.core.graphics.ColorUtils
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.settings.*
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
-import ru.seasonvar.tv.ui.theme.playerInterfaceTheme
+import ru.seasonvar.tv.ui.settings.resolveAppearancePalette
 import ru.seasonvar.tv.ui.theme.resolveInterfaceTheme
 import java.util.concurrent.atomic.AtomicReference
 
@@ -25,19 +25,28 @@ internal class ThemeAppearanceChecks(private val ui: BackdropProbeSession) {
         val classic = resolveInterfaceTheme(targetContext, InterfaceTheme.CLASSIC)
         val glass = resolveInterfaceTheme(targetContext, InterfaceTheme.GLASS)
         check(!classic.poster.enabled && classic.poster.blurRadius == 0)
-        check(classic.surface == androidx.compose.ui.graphics.Color(targetContext.getColor(ru.seasonvar.tv.R.color.seasonvar_surface)))
-        check(classic.inactiveSurface == androidx.compose.ui.graphics.Color(targetContext.getColor(ru.seasonvar.tv.R.color.seasonvar_background)))
+        check(classic.surface == androidx.compose.ui.graphics.Color(targetContext.getColor(ru.seasonvar.core.R.color.seasonvar_surface)))
+        check(classic.inactiveSurface == androidx.compose.ui.graphics.Color(targetContext.getColor(ru.seasonvar.core.R.color.seasonvar_background)))
         check(classic.outline.alpha == 0f)
         check(glass.poster.enabled && glass.poster.blurRadius > 0)
         check(glass.surface.alpha < 1f && glass.inactiveSurface.alpha < 1f && glass.outline.alpha > 0f)
         val catalog = loadInterfaceThemes(targetContext)
+        catalog.entries.forEach { theme ->
+            val palette = resolveAppearancePalette(targetContext, theme)
+            val television = resolveInterfaceTheme(targetContext, theme)
+            check(palette.background == television.pageBackground.toArgb())
+            check(palette.surface == television.surface.toArgb() && palette.inactiveSurface == television.inactiveSurface.toArgb())
+            check(palette.panel == television.dialogBackground.toArgb() && palette.primary == television.primary.toArgb())
+            check(palette.onPrimary == television.onPrimary.toArgb() && palette.text == television.text.toArgb())
+            check(palette.secondaryText == television.secondaryText.toArgb())
+        }
         val videoteka = catalog.restore("videoteka")
-        check(videoteka.label == R.string.interface_theme_videoteka && catalog.default == InterfaceTheme.CLASSIC)
+        check(videoteka.label == ru.seasonvar.core.R.string.interface_theme_videoteka && catalog.default == InterfaceTheme.CLASSIC)
         val library = resolveInterfaceTheme(targetContext, videoteka)
-        val player = resolveInterfaceTheme(targetContext, playerInterfaceTheme(targetContext, videoteka))
+        val player = resolveInterfaceTheme(targetContext, videoteka, player = true)
         check(!library.poster.enabled && library.cardOutline && library.textButtonOutline)
-        check(playerInterfaceTheme(targetContext, InterfaceTheme.CLASSIC) == InterfaceTheme.CLASSIC)
-        check(playerInterfaceTheme(targetContext, InterfaceTheme.GLASS) == InterfaceTheme.GLASS)
+        check(resolveInterfaceTheme(targetContext, InterfaceTheme.CLASSIC, player = true).player == classic.player)
+        check(resolveInterfaceTheme(targetContext, InterfaceTheme.GLASS, player = true).player == glass.player)
         check(player.spacing == library.spacing && player.buttonCornerRadius == library.buttonCornerRadius)
         check(player.player.background == player.pageBackground && player.player.played == player.player.foreground)
         check(ColorUtils.calculateContrast(library.text.toArgb(), library.pageBackground.toArgb()) >= 4.5)
@@ -45,16 +54,16 @@ internal class ThemeAppearanceChecks(private val ui: BackdropProbeSession) {
         check(ColorUtils.calculateContrast(player.text.toArgb(), player.player.background.toArgb()) >= 4.5)
         check(ColorUtils.calculateContrast(player.player.foreground.toArgb(), player.player.background.toArgb()) >= 4.5)
         val neon = resolveInterfaceTheme(targetContext, catalog.restore("neon"))
-        check(neon.theme.label == R.string.interface_theme_neon && neon.focusGlow != null)
+        check(neon.theme.label == ru.seasonvar.core.R.string.interface_theme_neon && neon.focusGlow != null)
         check(classic.focusGlow == null && glass.focusGlow == null && library.focusGlow == null)
         check(neon.player.played == neon.primary && neon.player.buffered != neon.player.played)
         check(ColorUtils.calculateContrast(neon.text.toArgb(), neon.pageBackground.toArgb()) >= 4.5)
         check(ColorUtils.calculateContrast(neon.onPrimary.toArgb(), neon.primary.toArgb()) >= 4.5)
         val winterTheme = catalog.restore("winter_lights")
         val winter = resolveInterfaceTheme(targetContext, winterTheme)
-        val winterPlayer = resolveInterfaceTheme(targetContext, playerInterfaceTheme(targetContext, winterTheme))
-        check(winterTheme.label == R.string.interface_theme_winter_lights && winter.focusGlow != null)
-        check(winter.animatedSideGarland && winter.primary.toArgb() == targetContext.getColor(R.color.seasonvar_winter_gold))
+        val winterPlayer = resolveInterfaceTheme(targetContext, winterTheme, player = true)
+        check(winterTheme.label == ru.seasonvar.core.R.string.interface_theme_winter_lights && winter.focusGlow != null)
+        check(winter.animatedSideGarland && winter.primary.toArgb() == targetContext.getColor(ru.seasonvar.core.R.color.seasonvar_winter_gold))
         check(winter.poster.enabled && winter.poster.staticImage == R.drawable.theme_winter_tree)
         check(glass.poster.staticImage == 0)
         check(!classic.animatedSideGarland && !neon.animatedSideGarland)
@@ -164,42 +173,32 @@ internal class ThemeAppearanceChecks(private val ui: BackdropProbeSession) {
             val d = SeasonvarTheme.dimensions
             val focus = remember { FocusRequester() }
             Column(Modifier.fillMaxSize().background(SeasonvarTheme.pageBackground).padding(d.spacingLarge)) {
-                InterfaceThemeSetting(appearance.value, { appearance.value = it; app.interfaceSettings.setInterfaceTheme(it) },
+                InterfaceThemeSetting(appearance.value, { appearance.value = it; app.interfaceThemes.select(it) },
                     focus, FocusRequester.Cancel, FocusRequester.Cancel, FocusRequester.Cancel, {}, {}, {})
             }
             LaunchedEffect(Unit) { focus.requestFocus() }
         } } }
-        await { node(targetContext.getString(ru.seasonvar.core.R.string.interface_theme_title)) != null }
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { node(targetContext.getString(ru.seasonvar.tv.R.string.interface_theme_glass)) != null }
-        capture("04-options")
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { appearance.value == InterfaceTheme.GLASS }
-        check(InterfaceSettings(targetContext).interfaceTheme.value == InterfaceTheme.GLASS)
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { node(targetContext.getString(ru.seasonvar.tv.R.string.interface_theme_glass)) != null }
-        capture("10-theme-choices")
-        await { node(targetContext.getString(R.string.interface_theme_videoteka)) != null }
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { appearance.value.storageId == "videoteka" }
-        check(InterfaceSettings(targetContext).interfaceTheme.value.storageId == "videoteka")
-        capture("11-videoteka-setting")
-        phase = "neon-setting"
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { node(targetContext.getString(R.string.interface_theme_neon)) != null }
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { appearance.value.storageId == "neon" }
-        check(InterfaceSettings(targetContext).interfaceTheme.value.storageId == "neon")
-        capture("12-neon-setting")
-        phase = "winter-lights-setting"
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { node(targetContext.getString(R.string.interface_theme_winter_lights)) != null }
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        await { appearance.value.storageId == "winter_lights" }
-        check(InterfaceSettings(targetContext).interfaceTheme.value.storageId == "winter_lights")
-        capture("13-winter-lights-setting")
+        val setting = targetContext.getString(ru.seasonvar.core.R.string.interface_theme_title)
+        val options = loadInterfaceThemes(targetContext).entries
+        val captures = listOf(null, "11-videoteka-setting", "12-neon-setting", "13-winter-lights-setting")
+        check(options.map { it.storageId } == listOf("plain", "glass", "videoteka", "neon", "winter_lights"))
+        for ((index, next) in options.drop(1).withIndex()) {
+            phase = "${next.storageId}-setting"
+            val otherOption = targetContext.getString(options[if (index == 2) 1 else 2].label)
+            val nextLabel = targetContext.getString(next.label)
+            await { clickable(setting)?.isFocused == true }
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            await { node(otherOption) != null }
+            when (index) {
+                0 -> capture("04-options")
+                1 -> capture("10-theme-choices")
+            }
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            await { node(nextLabel) != null }
+            sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            await { appearance.value == next && clickable(setting)?.isFocused == true }
+            check(InterfaceThemePreferences(targetContext).selected.value == next)
+            captures[index]?.let(::capture)
+        }
     }
 }

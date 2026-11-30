@@ -30,7 +30,7 @@ class ReviewsActivity : ComponentActivity() {
         val container = application as SeasonvarApplication
         val model = ViewModelProvider(this, ReviewsViewModel.Factory(container.reviews, entry))[ReviewsViewModel::class.java]
         setContent {
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             SeasonvarTheme(interfaceTheme, fontSize) {
                 val state by model.state.collectAsStateWithLifecycle()

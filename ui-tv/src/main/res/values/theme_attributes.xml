@@ -10,18 +10,18 @@
         <attr name="seasonvarPosterDimPercent" format="integer" />
         <attr name="seasonvarPreviewPosterAspectPercent" format="integer" />
         <attr name="seasonvarPreviewPosterMaxWidthPercent" format="integer" />
-        <attr name="seasonvarSurfaceColor" format="color" />
-        <attr name="seasonvarInactiveSurfaceColor" format="color" />
+        <attr name="seasonvarSurfaceColor" />
+        <attr name="seasonvarInactiveSurfaceColor" />
         <attr name="seasonvarSurfaceOutlineColor" format="color" />
-        <attr name="seasonvarAccentColor" format="color" />
-        <attr name="seasonvarOnAccentColor" format="color" />
-        <attr name="seasonvarTextColor" format="color" />
+        <attr name="seasonvarAccentColor" />
+        <attr name="seasonvarOnAccentColor" />
+        <attr name="seasonvarTextColor" />
         <attr name="seasonvarFocusedTextColor" format="color" />
         <attr name="seasonvarFocusedOutlineTextColor" format="color" />
         <attr name="seasonvarFocusedTextFontWeight" format="integer" />
-        <attr name="seasonvarSecondaryTextColor" format="color" />
-        <attr name="seasonvarPageBackgroundColor" format="color" />
-        <attr name="seasonvarDialogBackgroundColor" format="color" />
+        <attr name="seasonvarSecondaryTextColor" />
+        <attr name="seasonvarPageBackgroundColor" />
+        <attr name="seasonvarDialogBackgroundColor" />
         <attr name="seasonvarStatusSuccessColor" format="color" />
         <attr name="seasonvarStatusFailureColor" format="color" />
         <attr name="seasonvarStatusPendingColor" format="color" />

@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
             val listPrefetchEnabled by container.appSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
             val showComments by container.appSettings.showComments.collectAsStateWithLifecycle()
             val showActors by container.appSettings.showActors.collectAsStateWithLifecycle()
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             val catalogLayouts by container.interfaceSettings.catalogLayouts.collectAsStateWithLifecycle()
             val configuredStartPage by container.appSettings.startPage.collectAsStateWithLifecycle()
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
                 listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.appSettings::setListPrefetchEnabled,
                 showActors = showActors, onShowActorsChange = container.appSettings::setShowActors,
                 showComments = showComments, onShowCommentsChange = container.appSettings::setShowComments,
-                interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceSettings::setInterfaceTheme,
+                interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceThemes::select,
                 fontSize = fontSize, onFontSizeChange = container.appSettings::setFontSize,
                 catalogLayouts = catalogLayouts, onCatalogLayoutChange = container.interfaceSettings::setCatalogLayout,
                 startPage = probeStart ?: startPage, onStartPageChange = container.appSettings::setStartPage,

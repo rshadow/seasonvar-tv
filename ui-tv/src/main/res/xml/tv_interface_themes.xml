@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<themes>
+    <theme id="plain" style="@style/SeasonvarInterfaceTheme.Classic" />
+    <theme id="glass" style="@style/SeasonvarInterfaceTheme.Glass" />
+    <theme id="videoteka" style="@style/SeasonvarInterfaceTheme.Videoteka" />
+    <theme id="neon" style="@style/SeasonvarInterfaceTheme.Neon" />
+    <theme id="winter_lights" style="@style/SeasonvarInterfaceTheme.WinterLights" />
+</themes>

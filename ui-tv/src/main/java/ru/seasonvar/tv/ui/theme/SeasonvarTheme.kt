@@ -181,7 +181,7 @@ object SeasonvarTheme {
 
 @Composable
 internal fun SeasonvarTheme(interfaceTheme: InterfaceTheme = InterfaceTheme.CLASSIC,
-    fontSize: InterfaceFontSize = InterfaceFontSize.NORMAL, content: @Composable () -> Unit) {
+    fontSize: InterfaceFontSize = InterfaceFontSize.NORMAL, player: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
@@ -192,7 +192,7 @@ internal fun SeasonvarTheme(interfaceTheme: InterfaceTheme = InterfaceTheme.CLAS
     }
     val resources = LocalResources.current
     val catalog = remember(context, configuration) { loadInterfaceThemes(context) }
-    val appearance = remember(context, configuration, interfaceTheme) { resolveInterfaceTheme(context, interfaceTheme) }
+    val appearance = remember(context, configuration, interfaceTheme, player) { resolveInterfaceTheme(context, interfaceTheme, player) }
     val pageBackground = appearance.pageBackground
     val colors = remember(appearance) {
         darkColorScheme(

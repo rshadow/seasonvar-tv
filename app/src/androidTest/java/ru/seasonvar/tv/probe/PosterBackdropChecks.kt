@@ -41,7 +41,7 @@ internal class PosterBackdropChecks(private val ui: BackdropProbeSession) {
             val fallback = cache.prepareResource(targetContext, ru.seasonvar.tv.R.drawable.ic_launcher, spec)
             check(fallback.width == prepared.width && fallback.height == prepared.height)
             check(cache.prepareResource(targetContext, ru.seasonvar.tv.R.drawable.ic_launcher, spec) === fallback)
-            val base = targetContext.getColor(ru.seasonvar.tv.R.color.seasonvar_background)
+            val base = targetContext.getColor(ru.seasonvar.core.R.color.seasonvar_background)
             val iconSpec = spec.copy(background = base, dim = 0f, edge = 0f, blurRadius = 0)
             val iconFull = cache.prepareResource(targetContext, ru.seasonvar.tv.R.drawable.ic_launcher, iconSpec)
             val scaledSpec = iconSpec.copy(imageScale = 0.33f)

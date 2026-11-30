@@ -55,7 +55,7 @@ object PlayerAutoNextProbe {
         val originalClockPosition = app.appSettings.playerClockPosition.value
         val settings = targetContext.getSharedPreferences("interface", Context.MODE_PRIVATE)
         val originalClockValue = settings.getString("player_clock_position", null)
-        val originalTheme = app.interfaceSettings.interfaceTheme.value
+        val originalTheme = app.interfaceThemes.selected.value
         val originalThemeValue = settings.getString("details_appearance", null)
         val originalControls = app.appSettings.showPlayerControls.value
         val hadControlsSetting = settings.contains("show_player_controls")
@@ -191,7 +191,7 @@ object PlayerAutoNextProbe {
             val timelineId = androidx.media3.ui.R.id.exo_progress
             fun control(id: Int) = checkNotNull(activity).findViewById<View>(id)
             main {
-                app.interfaceSettings.setInterfaceTheme(InterfaceTheme.GLASS)
+                app.interfaceThemes.select(InterfaceTheme.GLASS)
                 app.appSettings.setShowPlayerControls(true)
                 playerView(checkNotNull(activity).window.decorView)?.showController()
             }
@@ -223,7 +223,7 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { control(timelineId).hasFocus() } }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { !control(timelineId).hasFocus() } }
             main {
-                app.interfaceSettings.setInterfaceTheme(originalTheme)
+                app.interfaceThemes.select(originalTheme)
                 app.appSettings.setShowPlayerControls(true)
             }
             result.putBoolean("hidden_controls_verified", true)
@@ -408,7 +408,7 @@ object PlayerAutoNextProbe {
                 app.appSettings.setAutoNextEnabled(originalEnabled)
                 app.appSettings.setAutoNextSeasonEnabled(originalSeasonEnabled)
                 app.appSettings.setPlayerClockPosition(originalClockPosition)
-                app.interfaceSettings.setInterfaceTheme(originalTheme)
+                app.interfaceThemes.select(originalTheme)
                 app.appSettings.setShowPlayerControls(originalControls)
             }
             val saved = settings.edit().putBoolean("auto_next_episode", originalEnabled)

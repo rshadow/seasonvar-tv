@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="seasonvar_winter_gold">#FFD48A</color>
-    <color name="seasonvar_winter_snow">#EFF5F7</color>
     <color name="seasonvar_winter_cranberry">#D85C76</color>
 
     <color name="seasonvar_winter_ice">#98DFFB</color>
@@ -67,15 +65,7 @@
         <item name="seasonvarPosterBlurRadius">1</item>
         <item name="seasonvarPosterDimPercent">20</item>
         <item name="seasonvarPosterEdgePercent">28</item>
-        <item name="seasonvarPageBackgroundColor">#0B1C2B</item>
-        <item name="seasonvarSurfaceColor">#163330</item>
-        <item name="seasonvarInactiveSurfaceColor">#112831</item>
-        <item name="seasonvarDialogBackgroundColor">#132B2E</item>
-        <item name="seasonvarTextColor">@color/seasonvar_winter_snow</item>
-        <item name="seasonvarSecondaryTextColor">#B6CDCF</item>
         <item name="seasonvarSurfaceOutlineColor">#8B9B6C4C</item>
-        <item name="seasonvarAccentColor">@color/seasonvar_winter_gold</item>
-        <item name="seasonvarOnAccentColor">#182720</item>
         <item name="seasonvarFocusedOutlineTextColor">@color/seasonvar_winter_gold</item>
         <item name="seasonvarFocusGlowRadius">8dp</item>
         <item name="seasonvarFocusGlowColor">#95FFD48A</item>

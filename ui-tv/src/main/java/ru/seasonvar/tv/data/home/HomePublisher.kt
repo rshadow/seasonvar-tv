@@ -75,7 +75,7 @@ class HomePublisher(private val context: Context, private val store: HomeStore) 
         val id = ContentUris.parseId(uri)
         val bitmap = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(context.getColor(R.color.seasonvar_background))
+        canvas.drawColor(context.getColor(ru.seasonvar.core.R.color.seasonvar_background))
         context.getDrawable(R.drawable.ic_launcher)?.let { logo -> logo.setBounds(0, 0, 160, 160); logo.draw(canvas) }
         resolver.openOutputStream(TvContract.buildChannelLogoUri(id))?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()

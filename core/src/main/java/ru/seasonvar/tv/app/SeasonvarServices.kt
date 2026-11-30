@@ -1,6 +1,5 @@
 package ru.seasonvar.tv.app
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Semaphore
 import ru.seasonvar.tv.data.images.PrefetchImage
 import ru.seasonvar.tv.data.CatalogRepository
@@ -15,6 +14,7 @@ import ru.seasonvar.tv.data.playback.PlaybackHistoryWriter
 import ru.seasonvar.tv.data.playback.PlaybackProgress
 import ru.seasonvar.tv.data.playback.VideoRepository
 import ru.seasonvar.tv.data.smart.SharedSmartContinueSource
+import ru.seasonvar.tv.ui.settings.InterfaceThemePreferences
 
 /** Access to the same session and repositories from either interface. */
 interface SeasonvarServices {
@@ -36,10 +36,7 @@ interface SeasonvarServices {
     val playbackHistory: PlaybackHistoryWriter
     val accountMarks: AccountMarkWriter
     val smartContinue: SharedSmartContinueSource
-    val appearance: Flow<AppearancePalette>
-    fun currentAppearance(): AppearancePalette
-    fun availableAppearances(): List<AppearancePalette>
-    fun setAppearance(id: String)
+    val interfaceThemes: InterfaceThemePreferences
     val appSettings: AppSettings
     val pac: ru.seasonvar.tv.data.network.pac.PacCoordinator
     val translationCatalog: ru.seasonvar.tv.data.TranslationCatalogRepository
@@ -47,7 +44,3 @@ interface SeasonvarServices {
     suspend fun selectProxy(proxy: ru.seasonvar.tv.data.network.ProxyConfiguration)
     suspend fun prepareNetwork(configuration: NetworkConfiguration)
 }
-
-/** Visual values shared across surfaces, adapted to each interface's layout. */
-data class AppearancePalette(val id: String, val label: String, val background: Int, val surface: Int,
-    val inactiveSurface: Int, val panel: Int, val primary: Int, val onPrimary: Int, val text: Int, val secondaryText: Int)

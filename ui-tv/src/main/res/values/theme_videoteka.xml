@@ -1,15 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="SeasonvarInterfaceTheme.Videoteka" parent="SeasonvarInterfaceTheme.Classic">
-        <item name="seasonvarPageBackgroundColor">#E7DECA</item>
-        <item name="seasonvarSurfaceColor">#F2EBDD</item>
-        <item name="seasonvarInactiveSurfaceColor">#E7DECA</item>
-        <item name="seasonvarDialogBackgroundColor">#F2EBDD</item>
         <item name="seasonvarSurfaceOutlineColor">#A49987</item>
-        <item name="seasonvarTextColor">#25222A</item>
-        <item name="seasonvarSecondaryTextColor">#514951</item>
-        <item name="seasonvarAccentColor">#593D64</item>
-        <item name="seasonvarOnAccentColor">#FFF8ED</item>
         <item name="seasonvarFocusedOutlineTextColor">#593D64</item>
         <item name="seasonvarStatusSuccessColor">#2E633C</item>
         <item name="seasonvarStatusFailureColor">#9C333F</item>

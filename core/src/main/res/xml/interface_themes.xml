@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<themes defaultTheme="plain">
+    <theme id="plain" label="@string/interface_theme_classic" style="@style/SeasonvarInterfacePalette.Classic" />
+    <theme id="glass" label="@string/interface_theme_glass" style="@style/SeasonvarInterfacePalette.Glass" />
+    <theme id="videoteka" label="@string/interface_theme_videoteka" style="@style/SeasonvarInterfacePalette.Videoteka" />
+    <theme id="neon" label="@string/interface_theme_neon" style="@style/SeasonvarInterfacePalette.Neon" />
+    <theme id="winter_lights" label="@string/interface_theme_winter_lights" style="@style/SeasonvarInterfacePalette.WinterLights" />
+</themes>
