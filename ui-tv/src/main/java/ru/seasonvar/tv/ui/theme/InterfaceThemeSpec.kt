@@ -8,9 +8,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.use
+import org.xmlpull.v1.XmlPullParser
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.images.PosterBackdropCache
 import ru.seasonvar.tv.ui.settings.InterfaceTheme
+import ru.seasonvar.tv.ui.settings.resolveAppearancePalette
 
 internal data class PosterBackgroundStyle(val enabled: Boolean, val blurRadius: Int, val dimPercent: Int,
     val edgePercent: Int, val fadeEdgePercent: Int, val fadeMillis: Int, val fallbackImage: Int,
@@ -90,21 +92,34 @@ internal data class InterfaceThemeSpec(val theme: InterfaceTheme, val poster: Po
     }
 }
 
-internal fun playerInterfaceTheme(context: Context, theme: InterfaceTheme): InterfaceTheme {
-    val style = context.obtainStyledAttributes(theme.styleRes, intArrayOf(R.attr.seasonvarPlayerStyle)).use {
-        it.getResourceId(0, theme.styleRes)
-    }
-    return if (style == theme.styleRes) theme else theme.copy(styleRes = style)
+private fun tvThemeStyle(context: Context, theme: InterfaceTheme): Int {
+    val xml = context.resources.getXml(R.xml.tv_interface_themes)
+    try {
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == XmlPullParser.START_TAG && xml.name == "theme" &&
+                xml.getAttributeValue(null, "id") == theme.storageId) {
+                return xml.getAttributeResourceValue(null, "style", theme.styleRes)
+            }
+        }
+        return theme.styleRes
+    } finally { xml.close() }
 }
 
-internal fun resolveInterfaceTheme(context: Context, theme: InterfaceTheme): InterfaceThemeSpec {
-    val values = context.obtainStyledAttributes(theme.styleRes, R.styleable.SeasonvarInterfaceTheme)
+internal fun resolveInterfaceTheme(context: Context, theme: InterfaceTheme, player: Boolean = false): InterfaceThemeSpec {
+    val palette = resolveAppearancePalette(context, theme)
+    val tvStyle = tvThemeStyle(context, theme)
+    val style = if (player) context.obtainStyledAttributes(tvStyle, intArrayOf(R.attr.seasonvarPlayerStyle)).use {
+        it.getResourceId(0, tvStyle)
+    } else tvStyle
+    val values = context.obtainStyledAttributes(style, R.styleable.SeasonvarInterfaceTheme)
     fun color(attribute: Int, fallback: Int) = Color(values.getColor(attribute, context.getColor(fallback)))
+    fun paletteColor(attribute: Int, fallback: Int) = Color(values.getColor(attribute, fallback))
     fun dimension(attribute: Int, fallback: Int) =
         (values.getDimension(attribute, context.resources.getDimension(fallback)) / context.resources.displayMetrics.density).dp
     fun integer(attribute: Int, fallback: Int) = values.getInt(attribute, context.resources.getInteger(fallback))
     try {
-        val primary = color(R.styleable.SeasonvarInterfaceTheme_seasonvarAccentColor, R.color.seasonvar_accent)
+        val primary = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarAccentColor, palette.primary)
+        val onPrimary = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarOnAccentColor, palette.onPrimary)
         val glowRadius = values.getDimension(R.styleable.SeasonvarInterfaceTheme_seasonvarFocusGlowRadius, 0f)
         return InterfaceThemeSpec(
             theme = theme,
@@ -119,21 +134,21 @@ internal fun resolveInterfaceTheme(context: Context, theme: InterfaceTheme): Int
                 integer(R.styleable.SeasonvarInterfaceTheme_seasonvarPosterFallbackScalePercent, R.integer.seasonvar_poster_fallback_scale_percent),
                 values.getResourceId(R.styleable.SeasonvarInterfaceTheme_seasonvarPosterStaticImage, 0)),
             animatedSideGarland = values.getBoolean(R.styleable.SeasonvarInterfaceTheme_seasonvarAnimatedSideGarland, false),
-            surface = color(R.styleable.SeasonvarInterfaceTheme_seasonvarSurfaceColor, R.color.seasonvar_surface),
-            inactiveSurface = color(R.styleable.SeasonvarInterfaceTheme_seasonvarInactiveSurfaceColor, R.color.seasonvar_background),
+            surface = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarSurfaceColor, palette.surface),
+            inactiveSurface = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarInactiveSurfaceColor, palette.inactiveSurface),
             outline = Color(values.getColor(R.styleable.SeasonvarInterfaceTheme_seasonvarSurfaceOutlineColor, android.graphics.Color.TRANSPARENT)),
             primary = primary,
-            onPrimary = color(R.styleable.SeasonvarInterfaceTheme_seasonvarOnAccentColor, R.color.seasonvar_on_accent),
-            text = color(R.styleable.SeasonvarInterfaceTheme_seasonvarTextColor, R.color.seasonvar_text),
+            onPrimary = onPrimary,
+            text = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarTextColor, palette.text),
             focusedText = Color(values.getColor(R.styleable.SeasonvarInterfaceTheme_seasonvarFocusedTextColor,
-                values.getColor(R.styleable.SeasonvarInterfaceTheme_seasonvarOnAccentColor, context.getColor(R.color.seasonvar_on_accent)))),
+                onPrimary.toArgb())),
             focusedOutlineText = if (values.hasValue(R.styleable.SeasonvarInterfaceTheme_seasonvarFocusedOutlineTextColor))
                 Color(values.getColor(R.styleable.SeasonvarInterfaceTheme_seasonvarFocusedOutlineTextColor, 0)) else Color.Unspecified,
             focusedTextFontWeight = integer(R.styleable.SeasonvarInterfaceTheme_seasonvarFocusedTextFontWeight,
                 R.integer.seasonvar_focused_text_font_weight).also { require(it in 0..1000) }.takeIf { it != 0 }?.let(::FontWeight),
-            secondaryText = color(R.styleable.SeasonvarInterfaceTheme_seasonvarSecondaryTextColor, R.color.seasonvar_secondary_text),
-            pageBackground = color(R.styleable.SeasonvarInterfaceTheme_seasonvarPageBackgroundColor, R.color.seasonvar_background),
-            dialogBackground = color(R.styleable.SeasonvarInterfaceTheme_seasonvarDialogBackgroundColor, R.color.seasonvar_background),
+            secondaryText = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarSecondaryTextColor, palette.secondaryText),
+            pageBackground = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarPageBackgroundColor, palette.background),
+            dialogBackground = paletteColor(R.styleable.SeasonvarInterfaceTheme_seasonvarDialogBackgroundColor, palette.panel),
             statusSuccess = color(R.styleable.SeasonvarInterfaceTheme_seasonvarStatusSuccessColor, R.color.seasonvar_status_success),
             statusFailure = color(R.styleable.SeasonvarInterfaceTheme_seasonvarStatusFailureColor, R.color.seasonvar_status_failure),
             statusPending = color(R.styleable.SeasonvarInterfaceTheme_seasonvarStatusPendingColor, R.color.seasonvar_status_pending),

@@ -45,7 +45,7 @@ class BaselineProfileTests(unittest.TestCase):
             root = Path(directory)
             source = root / "baseline-prof.txt"
             apk = root / "app.apk"
-            source.write_text("HSPLru/seasonvar/tv/MainActivity;->onCreate()V\nHSPLru/seasonvar/tv/ui/SeasonvarAppKt;->SeasonvarApp()V\n", encoding="utf-8")
+            source.write_text("HSPLru/seasonvar/app/LauncherActivity;->onCreate()V\nHSPLru/seasonvar/tv/ui/SeasonvarAppKt;->SeasonvarApp()V\n", encoding="utf-8")
             with ZipFile(apk, "w") as archive:
                 archive.writestr("assets/dexopt/baseline.prof", b"pro\0" + bytes(12))
                 archive.writestr("assets/dexopt/baseline.profm", b"prm\0" + bytes(12))
@@ -53,7 +53,7 @@ class BaselineProfileTests(unittest.TestCase):
             source.write_text("HSPLandroidx/compose/runtime/Composer;->start()V\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 MODULE.check_apk(apk, source)
-            source.write_text("HSPLru/seasonvar/tv/MainActivity;\nHSPLru/seasonvar/tv/ui/SeasonvarAppKt;\n", encoding="utf-8")
+            source.write_text("HSPLru/seasonvar/app/LauncherActivity;\nHSPLru/seasonvar/tv/ui/SeasonvarAppKt;\n", encoding="utf-8")
             with ZipFile(apk, "w") as archive:
                 archive.writestr("assets/dexopt/baseline.prof", b"pro\0" + bytes(12))
             with self.assertRaises(KeyError):

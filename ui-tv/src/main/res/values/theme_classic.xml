@@ -2,13 +2,7 @@
 <resources>
     <integer name="seasonvar_poster_backdrop_dim_percent">52</integer>
     <integer name="seasonvar_poster_fallback_scale_percent">100</integer>
-    <color name="seasonvar_surface">#980C3D</color>
-    <color name="seasonvar_background">#2B2521</color>
-    <color name="seasonvar_accent">#F5B50C</color>
-    <color name="seasonvar_on_accent">#2B2521</color>
-    <color name="seasonvar_text">#F3F3F3</color>
     <integer name="seasonvar_focused_text_font_weight">0</integer>
-    <color name="seasonvar_secondary_text">#D5D9D9</color>
     <color name="seasonvar_status_success">#66BB6A</color>
     <color name="seasonvar_status_failure">#FF6B6B</color>
     <color name="seasonvar_status_pending">#A0A0A0</color>
@@ -51,16 +45,8 @@
         <item name="seasonvarPosterFallbackScalePercent">@integer/seasonvar_poster_fallback_scale_percent</item>
         <item name="seasonvarPosterBlurRadius">0</item>
         <item name="seasonvarPosterDimPercent">@integer/seasonvar_poster_backdrop_dim_percent</item>
-        <item name="seasonvarSurfaceColor">@color/seasonvar_surface</item>
-        <item name="seasonvarInactiveSurfaceColor">@color/seasonvar_background</item>
         <item name="seasonvarSurfaceOutlineColor">@android:color/transparent</item>
-        <item name="seasonvarAccentColor">@color/seasonvar_accent</item>
-        <item name="seasonvarOnAccentColor">@color/seasonvar_on_accent</item>
-        <item name="seasonvarTextColor">@color/seasonvar_text</item>
         <item name="seasonvarFocusedTextFontWeight">@integer/seasonvar_focused_text_font_weight</item>
-        <item name="seasonvarSecondaryTextColor">@color/seasonvar_secondary_text</item>
-        <item name="seasonvarPageBackgroundColor">@color/seasonvar_background</item>
-        <item name="seasonvarDialogBackgroundColor">@color/seasonvar_background</item>
         <item name="seasonvarStatusSuccessColor">@color/seasonvar_status_success</item>
         <item name="seasonvarStatusFailureColor">@color/seasonvar_status_failure</item>
         <item name="seasonvarStatusPendingColor">@color/seasonvar_status_pending</item>

@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,7 +51,6 @@ import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.SettingsChoiceDialog
 import ru.seasonvar.tv.ui.ThemeButton
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
-import ru.seasonvar.tv.ui.theme.playerInterfaceTheme
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
@@ -105,12 +103,9 @@ class PlayerActivity : ComponentActivity() {
             val loading = playbackState.loading
             val completionVisible = playbackState.completionVisible
             val currentSpeed = playbackState.speed
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
-            val playerTheme = remember(interfaceTheme, LocalConfiguration.current) {
-                playerInterfaceTheme(this@PlayerActivity, interfaceTheme)
-            }
-            SeasonvarTheme(playerTheme, fontSize) {
+            SeasonvarTheme(interfaceTheme, fontSize, player = true) {
                 val appearance = SeasonvarTheme.playerAppearance
                 val d = SeasonvarTheme.dimensions
                 val markSync by container.accountMarks.state.collectAsStateWithLifecycle()

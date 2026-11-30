@@ -29,11 +29,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import ru.seasonvar.tv.app.AppearancePalette
+import ru.seasonvar.tv.ui.settings.resolveAppearancePalette
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.ui.account.AccountViewModel
 import ru.seasonvar.tv.ui.account.MarkRemovalViewModel
@@ -44,35 +46,41 @@ import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
 import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
 class MobileActivity : ComponentActivity() {
-    private val services get() = application as SeasonvarServices
-    private val model: MobileBrowseModel by viewModels {
+    private val screen = MobileRoot(this)
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); screen.show() }
+    override fun onResume() { super.onResume(); screen.resume() }
+    override fun onPause() { screen.pause(); super.onPause() }
+}
+
+class MobileRoot(private val host: ComponentActivity) {
+    private val services get() = host.application as SeasonvarServices
+    private val model: MobileBrowseModel by host.viewModels {
         viewModelFactory { initializer { MobileBrowseModel(services) } }
     }
-    private val account: AccountViewModel by viewModels {
-        AccountViewModel.Factory(services.account, applicationContext)
+    private val account: AccountViewModel by host.viewModels {
+        AccountViewModel.Factory(services.account, host.applicationContext)
     }
 
-    private val connections: ConnectionCheckViewModel by viewModels {
+    private val connections: ConnectionCheckViewModel by host.viewModels {
         ConnectionCheckViewModel.Factory(services.networkSettings.configuration, services.pac, services::prepareNetwork)
     }
-    private val translations: TranslationSettingsViewModel by viewModels {
+    private val translations: TranslationSettingsViewModel by host.viewModels {
         TranslationSettingsViewModel.Factory(services.translationCatalog, services.appSettings)
     }
 
-    private val marks: MarkRemovalViewModel by viewModels {
+    private val marks: MarkRemovalViewModel by host.viewModels {
         MarkRemovalViewModel.Factory(services.account, services.accountMarks, onRemoved = {})
     }
 
-    private val update: UpdateViewModel by viewModels {
+    private val update: UpdateViewModel by host.viewModels {
         UpdateViewModel.Factory(services.updates, ru.seasonvar.core.BuildConfig.VERSION_NAME)
     }
 
-    private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val playback = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.onPlaybackFinished(PlaybackResult.read(result.data))
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    fun show() = with(host) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -92,7 +100,7 @@ class MobileActivity : ComponentActivity() {
                     val markState by marks.state.collectAsStateWithLifecycle()
                     MobileScreen(model, details, user, accountState, account, services, update,
                         onMarks = if (user.user != null) { entry, fromDetails -> marks.show(entry, fromDetails = fromDetails) } else null,
-                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAbout) },
+                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAccountSettings, model::openAbout) },
                         play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
                     MobileMarksDialog(markState, marks)
                     MobileHistoryClear(model.historyClear)
@@ -101,36 +109,31 @@ class MobileActivity : ComponentActivity() {
         }
     }
 
-    override fun onPause() {
+    fun pause() {
         model.search.rememberPendingQuery()
-        super.onPause()
     }
 
-    override fun onResume() {
-        super.onResume()
+    fun resume() {
         model.resume()
     }
 }
 
 @Composable
 internal fun MobileTheme(services: SeasonvarServices, content: @Composable () -> Unit) {
-    val appearance = remember(services) { services.appearance }
-    val initial = remember(services) { services.currentAppearance() }
-    val palette by appearance.collectAsStateWithLifecycle(initialValue = initial)
-    CompositionLocalProvider(LocalAppearance provides palette) {
-        MaterialTheme(
-            colorScheme = darkColorScheme(
-                background = Color(palette.background), surface = Color(palette.surface),
-                surfaceContainer = Color(palette.panel), surfaceVariant = Color(palette.inactiveSurface),
-                primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
-                secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
-                onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
-            ), content = content,
-        )
-    }
+    val theme by services.interfaceThemes.selected.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val palette = remember(context, configuration, theme) { resolveAppearancePalette(context, theme) }
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = Color(palette.background), surface = Color(palette.surface),
+            surfaceContainer = Color(palette.panel), surfaceVariant = Color(palette.inactiveSurface),
+            primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
+            secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
+            onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
+        ), content = content,
+    )
 }
-
-internal val LocalAppearance = androidx.compose.runtime.staticCompositionLocalOf<AppearancePalette> { error("Mobile theme is unavailable") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,6 +159,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
         topBar = {
             TopAppBar(
                 title = { Text(when {
+                    model.settingsPage == MobileBrowseModel.SettingsPage.ACCOUNT -> androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.account_title)
                     settings -> "Настройки"
                     reviews != null && series != null -> "Рецензии · " + series.title
                     series != null -> series.title
@@ -187,6 +191,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
+                model.settingsPage == MobileBrowseModel.SettingsPage.ACCOUNT -> MobileAccount(session, accountState, account)
                 settings -> settingsScreen()
                 reviews != null -> MobileReviews(reviews)
                 series != null -> holder.SaveableStateProvider("series-" + series.id) {
@@ -202,7 +207,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                         MobileTab.HOME -> MobileHome(model, homeGroups, listMarks)
                         MobileTab.CATALOG -> MobileCatalog(model, images, listMarks, session.user != null)
                         MobileTab.SEARCH -> MobileSearch(model, images, listMarks)
-                        MobileTab.PERSONAL -> MobilePersonal(model, session, accountState, account, personalPages)
+                        MobileTab.PERSONAL -> MobilePersonal(personalPages, session.user != null, model::openPage)
                     }
                 }
             }

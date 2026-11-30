@@ -42,12 +42,10 @@ internal fun ApplicationSettingsSection(startPage: Section, onStartPageChange: (
         focus.start, focus.menu, FocusRequester.Cancel, focus.visibility, onBack, onCloseDialog, onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     MenuVisibilitySetting(hiddenSections, onSectionVisibilityChange, menuOrder, onMenuOrderChange,
-        focus.visibility, focus.menu, focus.start, focus.home, onBack, onCloseDialog, onInteraction)
-    Spacer(Modifier.height(d.spacingMedium))
-    HomeChannelsSetting(focus.home, focus.menu, focus.visibility, focus.translations, onBack, onCloseDialog, onInteraction)
+        focus.visibility, focus.menu, focus.start, focus.translations, onBack, onCloseDialog, onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     PreferredTranslationsSetting(translationSettingsModel, focus.translations,
-        focus.menu, focus.home, focus.actors, onBack, onCloseDialog, onInteraction)
+        focus.menu, focus.visibility, focus.actors, onBack, onCloseDialog, onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.show_actors_title, SharedR.string.show_actors_description, showActors,
         { onInteraction(); onShowActorsChange(it) }, focus.actors, focus.menu, focus.translations, focus.comments)
@@ -102,7 +100,7 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
         onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.show_player_controls_title, R.string.show_player_controls_description, showPlayerControls,
-        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.speed, focus.prefetch)
+        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.speed, if (focus.supportsChannels) focus.publication else focus.prefetch)
 }
 
 @Composable
@@ -111,7 +109,7 @@ internal fun NetworkSettingsSection(imagePrefetchEnabled: Boolean, onImagePrefet
     focus: SettingsFocus, onInteraction: () -> Unit) {
     SettingsGroupTitle(SharedR.string.network_title)
     SettingsToggle(SharedR.string.image_prefetch_title, SharedR.string.image_prefetch_description, imagePrefetchEnabled,
-        { onInteraction(); onImagePrefetchChange(it) }, focus.prefetch, focus.menu, focus.showPlayerControls, focus.listPrefetch)
+        { onInteraction(); onImagePrefetchChange(it) }, focus.prefetch, focus.menu, if (focus.supportsChannels) focus.home else focus.showPlayerControls, focus.listPrefetch)
     Spacer(Modifier.height(SeasonvarTheme.dimensions.spacingMedium))
     SettingsToggle(SharedR.string.list_prefetch_title, SharedR.string.list_prefetch_description, listPrefetchEnabled,
         { onInteraction(); onListPrefetchChange(it) }, focus.listPrefetch, focus.menu, focus.prefetch, focus.connectionRefresh)
@@ -142,7 +140,7 @@ internal fun ConnectionSettingsSection(connectionCheck: ConnectionCheckState, on
 }
 
 @Composable
-private fun SettingsGroupTitle(title: Int) {
+internal fun SettingsGroupTitle(title: Int) {
     Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
     Spacer(Modifier.height(SeasonvarTheme.dimensions.spacingMedium))
 }

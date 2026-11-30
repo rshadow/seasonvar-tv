@@ -4,16 +4,16 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
 import org.xmlpull.v1.XmlPullParser
-import ru.seasonvar.tv.R
+import ru.seasonvar.core.R
 
-internal data class InterfaceTheme(val storageId: String, @get:StringRes val label: Int, @get:StyleRes val styleRes: Int) {
+data class InterfaceTheme(val storageId: String, @get:StringRes val label: Int, @get:StyleRes val styleRes: Int) {
     companion object {
-        val CLASSIC = InterfaceTheme("plain", R.string.interface_theme_classic, R.style.SeasonvarInterfaceTheme_Classic)
-        val GLASS = InterfaceTheme("glass", R.string.interface_theme_glass, R.style.SeasonvarInterfaceTheme_Glass)
+        val CLASSIC = InterfaceTheme("plain", R.string.interface_theme_classic, R.style.SeasonvarInterfacePalette_Classic)
+        val GLASS = InterfaceTheme("glass", R.string.interface_theme_glass, R.style.SeasonvarInterfacePalette_Glass)
     }
 }
 
-internal class InterfaceThemeCatalog(val entries: List<InterfaceTheme>, defaultId: String) {
+class InterfaceThemeCatalog(val entries: List<InterfaceTheme>, defaultId: String) {
     init {
         require(entries.isNotEmpty() && entries.map { it.storageId }.distinct().size == entries.size)
         require(entries.all {
@@ -27,7 +27,7 @@ internal class InterfaceThemeCatalog(val entries: List<InterfaceTheme>, defaultI
     } ?: default
 }
 
-internal fun loadInterfaceThemes(context: Context, @androidx.annotation.XmlRes registry: Int = R.xml.interface_themes): InterfaceThemeCatalog {
+fun loadInterfaceThemes(context: Context, @androidx.annotation.XmlRes registry: Int = R.xml.interface_themes): InterfaceThemeCatalog {
     val xml = context.resources.getXml(registry)
     try {
         val entries = mutableListOf<InterfaceTheme>()

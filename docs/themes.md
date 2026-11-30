@@ -1,60 +1,59 @@
 # Настройка тем
 
-Пользователь выбирает тему в «Настройки → Приложение → Тема оформления». В поставке есть «Классическая», «Стекло», «Видеотека», «Неон» и «Зимние огни». Конфигурации входят в APK; после изменения ресурсов нужно пересобрать приложение.
+Пользователь выбирает тему в «Настройки → Приложение → Тема оформления». В поставке есть «Классическая», «Стекло», «Видеотека», «Неон» и «Зимние огни». Выбор сохраняется при переключении между ТВ и мобильным интерфейсом. Оба читают общую палитру из ядра. Конфигурации входят в APK; после изменения ресурсов нужно пересобрать приложение.
 
 ## Добавить тему
 
-Создать `ui-tv/src/main/res/values/theme_night.xml`, например:
+Добавить палитру в `core/src/main/res/values/theme_palettes.xml`. Стиль может наследовать готовую палитру.
 
 ```xml
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="SeasonvarInterfaceTheme.Night" parent="SeasonvarInterfaceTheme.Classic">
-        <item name="seasonvarPosterBackgroundEnabled">true</item>
-        <item name="seasonvarPosterBlurRadius">3</item>
-        <item name="seasonvarPosterDimPercent">65</item>
-        <item name="seasonvarAccentColor">#FF80CBC4</item>
-        <item name="seasonvarOnAccentColor">#FF102020</item>
-        <item name="seasonvarFocusedTextColor">#FF102020</item>
-        <item name="seasonvarFocusedOutlineTextColor">#FF80CBC4</item>
-        <item name="seasonvarFocusedTextFontWeight">700</item>
-        <item name="seasonvarSurfaceColor">#66102020</item>
-        <item name="seasonvarDialogBackgroundColor">#FF102020</item>
-        <item name="seasonvarSpacingSmall">8dp</item>
-    </style>
-</resources>
+<style name="SeasonvarInterfacePalette.Night" parent="SeasonvarInterfacePalette.Classic">
+    <item name="seasonvarAccentColor">#FF80CBC4</item>
+    <item name="seasonvarOnAccentColor">#FF102020</item>
+    <item name="seasonvarSurfaceColor">#66102020</item>
+    <item name="seasonvarDialogBackgroundColor">#FF102020</item>
+</style>
 ```
 
-Добавить название в `ui-tv/src/main/res/values/strings.xml`:
+Добавить название в `core/src/main/res/values/interface_strings.xml` и зарегистрировать палитру в `core/src/main/res/xml/interface_themes.xml`.
 
 ```xml
-<string name="interface_theme_night">Ночная</string>
+<theme id="night" label="@string/interface_theme_night" style="@style/SeasonvarInterfacePalette.Night" />
 ```
 
-Зарегистрировать стиль в `ui-tv/src/main/res/xml/interface_themes.xml`, сохранив существующие записи:
+Идентификатор хранится в настройках и сохраняется при переименовании темы. Он начинается с латинской строчной буквы, содержит строчные буквы, цифры и подчёркивания, длина до 64 символов. Значение `blurred_poster` зарезервировано для восстановления старой настройки. Атрибут `defaultTheme` задаёт выбор при отсутствии подходящего сохранённого значения.
+
+Для особых параметров на ТВ добавить стиль в `ui-tv/src/main/res/values/theme_night.xml`.
 
 ```xml
-<theme id="night" label="@string/interface_theme_night" style="@style/SeasonvarInterfaceTheme.Night" />
+<style name="SeasonvarInterfaceTheme.Night" parent="SeasonvarInterfaceTheme.Classic">
+    <item name="seasonvarPosterBackgroundEnabled">true</item>
+    <item name="seasonvarPosterBlurRadius">3</item>
+    <item name="seasonvarPosterDimPercent">65</item>
+    <item name="seasonvarFocusedTextColor">#FF102020</item>
+    <item name="seasonvarFocusedOutlineTextColor">#FF80CBC4</item>
+    <item name="seasonvarFocusedTextFontWeight">700</item>
+</style>
 ```
 
-Идентификатор сохраняется в настройках: его нельзя менять при простом переименовании темы. Он начинается с латинской строчной буквы, содержит строчные буквы, цифры и подчёркивания, длина не больше 64 символов. Значение `blurred_poster` зарезервировано для восстановления старой настройки и не используется как идентификатор новой темы. Атрибут `defaultTheme` корневого элемента задаёт выбор при отсутствии подходящего сохранённого значения.
+Связать оформление с общим идентификатором в `ui-tv/src/main/res/xml/tv_interface_themes.xml`. Без записи ТВ применяет общую палитру и стандартные параметры оформления.
 
-Изменения Kotlin для добавления такой темы не требуются. Новые возможности оформления, которых нет в схеме атрибутов, требуют реализации в общих компонентах.
+```xml
+<theme id="night" style="@style/SeasonvarInterfaceTheme.Night" />
+```
+
+Оба интерфейса подхватывают ресурсы без изменений Kotlin. Размытие в теме «Стекло», фон с ёлкой и гирлянда в теме «Зимние огни» относятся к оформлению ТВ.
 
 ## Где находятся параметры
 
 | Файл | Назначение |
 | --- | --- |
-| `res/xml/interface_themes.xml` | Реестр, порядок выбора и тема по умолчанию |
-| `res/values/theme_attributes.xml` | Полная схема поддерживаемых атрибутов и их типов |
-| `res/values/theme_classic.xml` | Классический стиль и значения по умолчанию |
-| `res/values/theme_glass.xml` | Цвета и отличия стеклянного стиля |
-| `res/values/theme_videoteka.xml` | Светлая палитра «Видеотеки» и её тёмный стиль плеера |
-| `res/values/theme_neon.xml` | Тёмная палитра «Неона» с голубым фокусом и малиновыми рамками |
-| `res/values/theme_winter_lights.xml` | Зимняя палитра, фон с ёлкой, золотой фокус, гирлянда и тёмный стиль плеера |
-| `res/values/themes.xml` | Общие размеры элементов, пропорции, параметры поведения и тема Android-окна |
-
-Пути в таблице отсчитываются от `app/src/main`. Стиль может наследовать встроенную тему и переопределять только нужные значения.
+| `core/src/main/res/xml/interface_themes.xml` | Общий реестр, порядок выбора и тема по умолчанию |
+| `core/src/main/res/values/theme_palettes.xml` | Общие цвета пяти тем |
+| `core/src/main/res/values/theme_palette_attributes.xml` | Атрибуты общей палитры |
+| `ui-tv/src/main/res/xml/tv_interface_themes.xml` | Связь общих тем с оформлением ТВ |
+| `ui-tv/src/main/res/values/theme_*.xml` | Параметры ТВ, в том числе фокус, фон и стиль плеера |
+| `ui-tv/src/main/res/values/themes.xml` | Размеры и тема Android-окна ТВ |
 
 ## Группы атрибутов
 

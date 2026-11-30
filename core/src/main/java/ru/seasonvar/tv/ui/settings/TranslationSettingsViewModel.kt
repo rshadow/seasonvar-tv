@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.TranslationPriorities
 import ru.seasonvar.tv.data.TranslationCatalogRepository
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.ui.catalog.LoadFailure
-import java.io.IOException
 
 data class TranslationChoicesState(val loading: Boolean = false, val options: List<String> = emptyList(), val failure: LoadFailure? = null)
 
@@ -38,11 +36,7 @@ class TranslationSettingsViewModel(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                mutableState.value = TranslationChoicesState(failure = when (error) {
-                    is IOException -> LoadFailure.NETWORK
-                    is SiteHttpException -> LoadFailure.HTTP
-                    else -> LoadFailure.MARKUP
-                })
+                mutableState.value = TranslationChoicesState(failure = LoadFailure.from(error, fallback = LoadFailure.MARKUP))
             }
         }
     }

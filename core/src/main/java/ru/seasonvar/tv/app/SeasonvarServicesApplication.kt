@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 abstract class SeasonvarServicesApplication : Application(), ImageLoaderFactory, SeasonvarServices {
     val applicationScope by lazy { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO) }
     override val appSettings by lazy { ru.seasonvar.tv.app.AppSettings(this) }
+    override val interfaceThemes by lazy { ru.seasonvar.tv.ui.settings.InterfaceThemePreferences(this) }
     override val networkSettings by lazy { NetworkSettings(this) }
     val sessions: ru.seasonvar.tv.data.account.SessionManager by lazy {
         ru.seasonvar.tv.data.account.SessionManager(ru.seasonvar.tv.data.account.DeviceSessionStore(this)) {

@@ -32,20 +32,28 @@ import ru.seasonvar.tv.diagnostics.startupMark
 import ru.seasonvar.tv.diagnostics.startupMeasure
 
 class MainActivity : ComponentActivity() {
+    private val screen = TvRoot(this)
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); screen.show() }
+    override fun onResume() { super.onResume(); screen.resume() }
+    override fun onPause() { screen.pause(); super.onPause() }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent) = screen.keyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent) = screen.keyUp(keyCode, event) || super.onKeyUp(keyCode, event)
+}
+
+class TvRoot(private val host: ComponentActivity) {
     private lateinit var updateModel: ru.seasonvar.tv.ui.update.UpdateViewModel
     private lateinit var browsing: BrowseModels
     private val detailsModel get() = browsing.details
     private val searchModel get() = browsing.search
 
-    private val playbackLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
+    private val playbackLauncher = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
             detailsModel.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId)
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    fun show() = with(host) {
         startupMark("activity_on_create")
-        super.onCreate(savedInstanceState)
         val startupProbe = BuildConfig.BUILD_TYPE == "profile" &&
             intent.getStringExtra("startup_probe_run")?.matches(Regex("[a-z0-9-]{1,80}")) == true
         if (BuildConfig.BUILD_TYPE == "profile") ru.seasonvar.tv.diagnostics.StartupDiagnostics.configure(startupProbe)
@@ -100,7 +108,7 @@ class MainActivity : ComponentActivity() {
             val listPrefetchEnabled by container.appSettings.listPrefetchEnabled.collectAsStateWithLifecycle()
             val showComments by container.appSettings.showComments.collectAsStateWithLifecycle()
             val showActors by container.appSettings.showActors.collectAsStateWithLifecycle()
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             val catalogLayouts by container.interfaceSettings.catalogLayouts.collectAsStateWithLifecycle()
             val configuredStartPage by container.appSettings.startPage.collectAsStateWithLifecycle()
@@ -142,7 +150,7 @@ class MainActivity : ComponentActivity() {
                 listPrefetchEnabled = listPrefetchEnabled, onListPrefetchChange = container.appSettings::setListPrefetchEnabled,
                 showActors = showActors, onShowActorsChange = container.appSettings::setShowActors,
                 showComments = showComments, onShowCommentsChange = container.appSettings::setShowComments,
-                interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceSettings::setInterfaceTheme,
+                interfaceTheme = interfaceTheme, onInterfaceThemeChange = container.interfaceThemes::select,
                 fontSize = fontSize, onFontSizeChange = container.appSettings::setFontSize,
                 catalogLayouts = catalogLayouts, onCatalogLayoutChange = container.interfaceSettings::setCatalogLayout,
                 startPage = probeStart ?: startPage, onStartPageChange = container.appSettings::setStartPage,
@@ -219,29 +227,27 @@ class MainActivity : ComponentActivity() {
         } catch (_: SessionStorageException) { null }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    fun keyDown(keyCode: Int, event: KeyEvent): Boolean {
         traceBackKey(event, "activity")
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) return true
-        return super.onKeyDown(keyCode, event)
+        return false
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+    fun keyUp(keyCode: Int, event: KeyEvent): Boolean {
         traceBackKey(event, "activity")
         if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (!event.isCanceled) onBackPressedDispatcher.onBackPressed()
+            if (!event.isCanceled) host.onBackPressedDispatcher.onBackPressed()
             return true
         }
-        return super.onKeyUp(keyCode, event)
+        return false
     }
 
-    override fun onPause() {
+    fun pause() {
         if (::browsing.isInitialized) searchModel.rememberPendingQuery()
-        super.onPause()
     }
 
-    override fun onResume() {
-        super.onResume()
+    fun resume() {
         browsing.resume()
-        (application as SeasonvarApplication).homeChannels.requestRefresh()
+        (host.application as SeasonvarApplication).homeChannels.requestRefresh()
     }
 }

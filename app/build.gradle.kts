@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":ui-tv"))
     implementation(project(":ui-mobile"))
+    implementation("androidx.activity:activity:1.13.0")
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.runtime:runtime")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")

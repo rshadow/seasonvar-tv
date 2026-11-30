@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.data.MarkupChangedException
 import ru.seasonvar.tv.data.SeriesEntry
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.data.reviews.*
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
@@ -62,7 +61,7 @@ class ReviewsViewModel(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (request == generation) mutableState.value = state.value.copy(loading = false, failure = failure(error))
+                if (request == generation) mutableState.value = state.value.copy(loading = false, failure = LoadFailure.from(error, fallback = LoadFailure.NETWORK))
             }
         }
     }
@@ -85,7 +84,7 @@ class ReviewsViewModel(
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 ensureActive()
-                if (request == generation) mutableState.value = state.value.copy(loadingMore = false, moreFailure = failure(error))
+                if (request == generation) mutableState.value = state.value.copy(loadingMore = false, moreFailure = LoadFailure.from(error, fallback = LoadFailure.NETWORK))
             }
         }
     }
@@ -93,11 +92,6 @@ class ReviewsViewModel(
     private fun total(entries: List<SeriesReview>, total: Int?, next: String?) =
         if (next == null) entries.size else total?.coerceAtLeast(entries.size)
 
-    private fun failure(error: Exception) = when (error) {
-        is MarkupChangedException -> LoadFailure.MARKUP
-        is SiteHttpException -> LoadFailure.HTTP
-        else -> LoadFailure.NETWORK
-    }
 
     class Factory(private val repository: ReviewsRepository, private val entry: SeriesEntry) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {

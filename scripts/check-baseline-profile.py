@@ -14,7 +14,7 @@ def check_generation(metadata):
 
 def check_apk(apk, source):
     rules = source.read_text(encoding="utf-8").splitlines()
-    for required in ("Lru/seasonvar/tv/MainActivity;", "Lru/seasonvar/tv/ui/SeasonvarAppKt;"):
+    for required in ("Lru/seasonvar/app/LauncherActivity;", "Lru/seasonvar/tv/ui/SeasonvarAppKt;"):
         if not any(required in rule for rule in rules):
             raise ValueError("Baseline Profile misses an application entry point")
     with ZipFile(apk) as archive:
@@ -25,7 +25,7 @@ def check_apk(apk, source):
     if not metadata.startswith(b"prm\0") or len(metadata) <= 8:
         raise ValueError("Invalid profile metadata")
     return {"profile_bytes": len(profile), "metadata_bytes": len(metadata),
-            "application_rules": sum("Lru/seasonvar/tv/" in rule for rule in rules)}
+            "application_rules": sum("Lru/seasonvar/" in rule for rule in rules)}
 
 
 def check_binary(apk, mapping, profgen):
@@ -39,10 +39,10 @@ def check_binary(apk, mapping, profgen):
                         "--map", str(mapping), "--output", str(decoded)], check=True, timeout=120,
                        stdout=subprocess.DEVNULL)
         rules = decoded.read_text(encoding="utf-8").splitlines()
-    for prefix in ("Lru/seasonvar/tv/MainActivity;", "Lru/seasonvar/tv/ui/"):
+    for prefix in ("Lru/seasonvar/app/LauncherActivity;", "Lru/seasonvar/tv/ui/"):
         if not any(prefix in rule for rule in rules):
             raise ValueError("Binary profile misses application rules after R8")
-    return sum("Lru/seasonvar/tv/" in rule for rule in rules)
+    return sum("Lru/seasonvar/" in rule for rule in rules)
 
 
 def main():

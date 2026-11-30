@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="seasonvar_surface">#980C3D</color>
+    <color name="seasonvar_background">#2B2521</color>
+    <color name="seasonvar_accent">#F5B50C</color>
+    <color name="seasonvar_on_accent">#2B2521</color>
+    <color name="seasonvar_text">#F3F3F3</color>
+    <color name="seasonvar_secondary_text">#D5D9D9</color>
+    <color name="seasonvar_glass_surface">#66141921</color>
+    <color name="seasonvar_glass_inactive_surface">#40141921</color>
+    <color name="seasonvar_neon_cyan">#57E8FF</color>
+    <color name="seasonvar_winter_gold">#FFD48A</color>
+    <color name="seasonvar_winter_snow">#EFF5F7</color>
+
+    <style name="SeasonvarInterfacePalette.Classic" parent="">
+        <item name="seasonvarSurfaceColor">@color/seasonvar_surface</item>
+        <item name="seasonvarInactiveSurfaceColor">@color/seasonvar_background</item>
+        <item name="seasonvarAccentColor">@color/seasonvar_accent</item>
+        <item name="seasonvarOnAccentColor">@color/seasonvar_on_accent</item>
+        <item name="seasonvarTextColor">@color/seasonvar_text</item>
+        <item name="seasonvarSecondaryTextColor">@color/seasonvar_secondary_text</item>
+        <item name="seasonvarPageBackgroundColor">@color/seasonvar_background</item>
+        <item name="seasonvarDialogBackgroundColor">@color/seasonvar_background</item>
+    </style>
+
+    <style name="SeasonvarInterfacePalette.Glass" parent="SeasonvarInterfacePalette.Classic">
+        <item name="seasonvarSurfaceColor">@color/seasonvar_glass_surface</item>
+        <item name="seasonvarInactiveSurfaceColor">@color/seasonvar_glass_inactive_surface</item>
+        <item name="seasonvarDialogBackgroundColor">#FF141921</item>
+    </style>
+
+    <style name="SeasonvarInterfacePalette.Videoteka" parent="SeasonvarInterfacePalette.Classic">
+        <item name="seasonvarPageBackgroundColor">#E7DECA</item>
+        <item name="seasonvarSurfaceColor">#F2EBDD</item>
+        <item name="seasonvarInactiveSurfaceColor">#E7DECA</item>
+        <item name="seasonvarDialogBackgroundColor">#F2EBDD</item>
+        <item name="seasonvarTextColor">#25222A</item>
+        <item name="seasonvarSecondaryTextColor">#514951</item>
+        <item name="seasonvarAccentColor">#593D64</item>
+        <item name="seasonvarOnAccentColor">#FFF8ED</item>
+    </style>
+
+    <style name="SeasonvarInterfacePalette.Neon" parent="SeasonvarInterfacePalette.Classic">
+        <item name="seasonvarPageBackgroundColor">#0A0B19</item>
+        <item name="seasonvarSurfaceColor">#151327</item>
+        <item name="seasonvarInactiveSurfaceColor">#0E0F1E</item>
+        <item name="seasonvarDialogBackgroundColor">#141225</item>
+        <item name="seasonvarTextColor">#F1F5FF</item>
+        <item name="seasonvarSecondaryTextColor">#BCC9E0</item>
+        <item name="seasonvarAccentColor">@color/seasonvar_neon_cyan</item>
+        <item name="seasonvarOnAccentColor">#071421</item>
+    </style>
+
+    <style name="SeasonvarInterfacePalette.WinterLights" parent="SeasonvarInterfacePalette.Classic">
+        <item name="seasonvarPageBackgroundColor">#0B1C2B</item>
+        <item name="seasonvarSurfaceColor">#163330</item>
+        <item name="seasonvarInactiveSurfaceColor">#112831</item>
+        <item name="seasonvarDialogBackgroundColor">#132B2E</item>
+        <item name="seasonvarTextColor">@color/seasonvar_winter_snow</item>
+        <item name="seasonvarSecondaryTextColor">#B6CDCF</item>
+        <item name="seasonvarAccentColor">@color/seasonvar_winter_gold</item>
+        <item name="seasonvarOnAccentColor">#182720</item>
+    </style>
+</resources>

@@ -18,7 +18,7 @@
     <string name="filters_empty">По выбранным фильтрам ничего не найдено</string>
     <string name="filters_empty_hint">Измените условия или сбросьте фильтры</string>
     <string name="home_settings_title">Ленты на главном экране</string>
-    <string name="home_settings_description">Подборки Seasonvar на домашнем экране Android TV.</string>
+    <string name="home_settings_description">Выберите подборки для главного экрана Android TV.</string>
     <string name="home_settings_count">%1$d из 3</string>
     <string name="home_settings_hint">Выберите ленты. Android может запросить подтверждение добавления. Порядок и видимость меняются на домашнем экране.</string>
     <string name="home_settings_external_value">В настройках устройства</string>
@@ -207,10 +207,9 @@
     <string name="comment_refresh_failed">Комментарий опубликован. Не удалось обновить обсуждение.</string>
     <string name="comment_show_spoiler">Показать спойлер</string>
     <string name="comment_hide_spoiler">Скрыть спойлер</string>
-    <string name="interface_theme_classic">Классическая</string>
-    <string name="interface_theme_glass">Стекло</string>
-    <string name="interface_theme_videoteka">Видеотека</string>
-    <string name="interface_theme_neon">Неон</string>
-    <string name="interface_theme_winter_lights">Зимние огни</string>
     <string name="show_player_controls_description">Управление с пульта доступно всегда. Если снять галочку, в панели останутся только шкала перемотки и кнопка скорости.</string>
+    <string name="home_publication_title">Включить ленты</string>
+    <string name="home_publication_description">Показывать и обновлять рекомендации Seasonvar на главном экране Android TV.</string>
+    <string name="home_list_title">Список лент</string>
+    <string name="home_list_disabled_hint">Чтобы изменить список, включите ленты.</string>
 </resources>

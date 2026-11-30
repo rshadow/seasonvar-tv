@@ -31,8 +31,10 @@ import ru.seasonvar.tv.ui.settings.TranslationSettingsViewModel
 
 @Composable
 internal fun MobileSettings(services: SeasonvarServices, signedIn: Boolean,
-    connections: ConnectionCheckViewModel, translations: TranslationSettingsViewModel, openAbout: () -> Unit) {
+    connections: ConnectionCheckViewModel, translations: TranslationSettingsViewModel, openAccount: () -> Unit, openAbout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        SettingRow(stringResource(R.string.account_title), onClick = openAccount)
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
         SettingsHeading(stringResource(R.string.application_settings_title))
         ApplicationSettings(services, signedIn, translations)
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
@@ -91,8 +93,10 @@ private fun ApplicationSettings(services: SeasonvarServices, signedIn: Boolean, 
     PreferredVoices(translations)
     SettingToggle(stringResource(R.string.show_actors_title), stringResource(R.string.show_actors_description), actors, settings::setShowActors)
     SettingToggle(stringResource(R.string.comments_setting_title), stringResource(R.string.comments_setting_description), comments, settings::setShowComments)
-    val appearances = remember(services) { services.availableAppearances() }
-    SettingChoice(stringResource(R.string.interface_theme_title), LocalAppearance.current, appearances, label = { it.label }, description = stringResource(R.string.interface_theme_description)) { services.setAppearance(it.id) }
+    val theme by services.interfaceThemes.selected.collectAsStateWithLifecycle()
+    SettingChoice(stringResource(R.string.interface_theme_title), theme, services.interfaceThemes.catalog.entries,
+        label = { stringResource(it.label) }, description = stringResource(R.string.interface_theme_description),
+        change = services.interfaceThemes::select)
     SettingChoice(stringResource(R.string.font_size_title), font, InterfaceFontSize.entries,
         label = { if (it == InterfaceFontSize.NORMAL) stringResource(R.string.font_size_normal) else stringResource(R.string.font_size_large) }, description = stringResource(R.string.font_size_description), change = settings::setFontSize)
     SettingChoice(stringResource(R.string.interface_mode_title), mode, InterfaceMode.entries, label = {

@@ -3,8 +3,6 @@ package ru.seasonvar.tv.ui.filters
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import ru.seasonvar.tv.data.MarkupChangedException
-import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
 class ListFilterController<P>(
@@ -41,7 +39,7 @@ class ListFilterController<P>(
                     field.id to (current.draft[field.id]?.takeIf(field::accepts) ?: field.defaultValue)
                 })
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { ensureActive(); if (context() == expected) mutableState.value = state.value.copy(loading = false, failure = failure(e)) }
+            catch (e: Exception) { ensureActive(); if (context() == expected) mutableState.value = state.value.copy(loading = false, failure = LoadFailure.from(e, fallback = LoadFailure.NETWORK)) }
         }
     }
 
@@ -83,7 +81,7 @@ class ListFilterController<P>(
                 onApplied(result.page)
                 accept(result, close = true)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { ensureActive(); if (context() == expected) mutableState.value = state.value.copy(applying = false, applyFailure = failure(e)) }
+            catch (e: Exception) { ensureActive(); if (context() == expected) mutableState.value = state.value.copy(applying = false, applyFailure = LoadFailure.from(e, fallback = LoadFailure.NETWORK)) }
         }
     }
 
@@ -94,9 +92,4 @@ class ListFilterController<P>(
         source.save(owner, result.values)
     }
 
-    private fun failure(error: Exception) = when (error) {
-        is MarkupChangedException -> LoadFailure.MARKUP
-        is SiteHttpException -> LoadFailure.HTTP
-        else -> LoadFailure.NETWORK
-    }
 }

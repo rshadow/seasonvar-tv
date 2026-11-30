@@ -71,7 +71,7 @@ class ActorSeriesActivity : ComponentActivity() {
         val actions = ViewModelProvider(this, MarkRemovalViewModel.Factory(container.account, container.accountMarks,
             onRemoved = {}))[MarkRemovalViewModel::class.java]
         setContent {
-            val interfaceTheme by container.interfaceSettings.interfaceTheme.collectAsStateWithLifecycle()
+            val interfaceTheme by container.interfaceThemes.selected.collectAsStateWithLifecycle()
             val fontSize by container.appSettings.fontSize.collectAsStateWithLifecycle()
             SeasonvarTheme(interfaceTheme, fontSize) {
                 ActorSeriesScreen(name, url, container, model, details, actions,
