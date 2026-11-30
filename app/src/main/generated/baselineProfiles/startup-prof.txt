@@ -3989,7 +3989,7 @@ HSPLandroidx/compose/runtime/SnapshotMutableStateImpl;->getFirstStateRecord()Lan
 HSPLandroidx/compose/runtime/SnapshotMutableStateImpl;->getPolicy()Landroidx/compose/runtime/SnapshotMutationPolicy;
 HSPLandroidx/compose/runtime/SnapshotMutableStateImpl;->getValue()Ljava/lang/Object;
 HSPLandroidx/compose/runtime/SnapshotMutableStateImpl;->prependStateRecord(Landroidx/compose/runtime/snapshots/StateRecord;)V
-HSPLandroidx/compose/runtime/SnapshotMutableStateImpl;->setValue(Ljava/lang/Object;)V
+HPLandroidx/compose/runtime/SnapshotMutableStateImpl;->setValue(Ljava/lang/Object;)V
 Landroidx/compose/runtime/SnapshotMutableStateImpl$StateStateRecord;
 HSPLandroidx/compose/runtime/SnapshotMutableStateImpl$StateStateRecord;-><init>(JLjava/lang/Object;)V
 HSPLandroidx/compose/runtime/SnapshotMutableStateImpl$StateStateRecord;->assign(Landroidx/compose/runtime/snapshots/StateRecord;)V
@@ -4120,7 +4120,7 @@ HSPLandroidx/compose/runtime/collection/MutableVector;->getSize()I
 HSPLandroidx/compose/runtime/collection/MutableVector;->indexOf(Ljava/lang/Object;)I
 HSPLandroidx/compose/runtime/collection/MutableVector;->last()Ljava/lang/Object;
 HSPLandroidx/compose/runtime/collection/MutableVector;->remove(Ljava/lang/Object;)Z
-HSPLandroidx/compose/runtime/collection/MutableVector;->removeAt(I)Ljava/lang/Object;
+HPLandroidx/compose/runtime/collection/MutableVector;->removeAt(I)Ljava/lang/Object;
 HSPLandroidx/compose/runtime/collection/MutableVector;->removeRange(II)V
 HSPLandroidx/compose/runtime/collection/MutableVector;->resizeStorage(I)V
 HSPLandroidx/compose/runtime/collection/MutableVector;->set(ILjava/lang/Object;)Ljava/lang/Object;
@@ -4353,7 +4353,7 @@ HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->insertSlots(II)V
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->markGroup$default(Landroidx/compose/runtime/composer/gapbuffer/SlotWriter;IILjava/lang/Object;)V
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->markGroup(I)V
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->moveFrom(Landroidx/compose/runtime/composer/gapbuffer/SlotTable;IZ)Ljava/util/List;
-HPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->moveGroupGapTo(I)V
+HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->moveGroupGapTo(I)V
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->moveSlotGapTo(II)V
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->node(I)Ljava/lang/Object;
 HSPLandroidx/compose/runtime/composer/gapbuffer/SlotWriter;->node(Landroidx/compose/runtime/composer/gapbuffer/GapAnchor;)Ljava/lang/Object;
@@ -4544,7 +4544,7 @@ HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateNode;
 Landroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateValue;
 HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateValue;-><clinit>()V
 HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateValue;-><init>()V
-HPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateValue;->execute(Landroidx/compose/runtime/composer/gapbuffer/changelist/OperationArgContainer;Landroidx/compose/runtime/Applier;Landroidx/compose/runtime/composer/gapbuffer/SlotWriter;Landroidx/compose/runtime/composer/RememberManager;Landroidx/compose/runtime/composer/gapbuffer/changelist/OperationErrorContext;)V
+HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$UpdateValue;->execute(Landroidx/compose/runtime/composer/gapbuffer/changelist/OperationArgContainer;Landroidx/compose/runtime/Applier;Landroidx/compose/runtime/composer/gapbuffer/SlotWriter;Landroidx/compose/runtime/composer/RememberManager;Landroidx/compose/runtime/composer/gapbuffer/changelist/OperationErrorContext;)V
 Landroidx/compose/runtime/composer/gapbuffer/changelist/Operation$Ups;
 HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$Ups;-><clinit>()V
 HSPLandroidx/compose/runtime/composer/gapbuffer/changelist/Operation$Ups;-><init>()V
@@ -5177,7 +5177,6 @@ Landroidx/compose/runtime/snapshots/SnapshotId_jvmKt;
 HSPLandroidx/compose/runtime/snapshots/SnapshotId_jvmKt;->binarySearch([JJ)I
 HSPLandroidx/compose/runtime/snapshots/SnapshotId_jvmKt;->snapshotIdArrayWithCapacity(I)[J
 HSPLandroidx/compose/runtime/snapshots/SnapshotId_jvmKt;->toSnapshotId(I)J
-HSPLandroidx/compose/runtime/snapshots/SnapshotId_jvmKt;->withIdInsertedAt([JIJ)[J
 HSPLandroidx/compose/runtime/snapshots/SnapshotId_jvmKt;->withIdRemovedAt([JI)[J
 Landroidx/compose/runtime/snapshots/SnapshotKt;
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;-><clinit>()V
@@ -5234,7 +5233,7 @@ HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->takeNewSnapshot$lambda$0(Lko
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->takeNewSnapshot(Lkotlin/jvm/functions/Function1;)Landroidx/compose/runtime/snapshots/Snapshot;
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->trackPinning(JLandroidx/compose/runtime/snapshots/SnapshotIdSet;)I
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->usedLocked(Landroidx/compose/runtime/snapshots/StateObject;)Landroidx/compose/runtime/snapshots/StateRecord;
-HPLandroidx/compose/runtime/snapshots/SnapshotKt;->valid(JJLandroidx/compose/runtime/snapshots/SnapshotIdSet;)Z
+HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->valid(JJLandroidx/compose/runtime/snapshots/SnapshotIdSet;)Z
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->valid(Landroidx/compose/runtime/snapshots/StateRecord;JLandroidx/compose/runtime/snapshots/SnapshotIdSet;)Z
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->validateOpen(Landroidx/compose/runtime/snapshots/Snapshot;)V
 HSPLandroidx/compose/runtime/snapshots/SnapshotKt;->writableRecord(Landroidx/compose/runtime/snapshots/StateRecord;Landroidx/compose/runtime/snapshots/StateObject;Landroidx/compose/runtime/snapshots/Snapshot;)Landroidx/compose/runtime/snapshots/StateRecord;
@@ -7979,7 +7978,7 @@ HSPLandroidx/compose/ui/layout/PinnableContainerKt$LocalPinnableContainer$1;->in
 HSPLandroidx/compose/ui/layout/PinnableContainerKt$LocalPinnableContainer$1;->invoke()Ljava/lang/Object;
 Landroidx/compose/ui/layout/Placeable;
 HSPLandroidx/compose/ui/layout/Placeable;-><clinit>()V
-HSPLandroidx/compose/ui/layout/Placeable;-><init>()V
+HPLandroidx/compose/ui/layout/Placeable;-><init>()V
 HSPLandroidx/compose/ui/layout/Placeable;->access$getApparentToRealOffset-nOcc-ac(Landroidx/compose/ui/layout/Placeable;)J
 HSPLandroidx/compose/ui/layout/Placeable;->access$placeAt-f8xVGno(Landroidx/compose/ui/layout/Placeable;JFLkotlin/jvm/functions/Function1;)V
 HSPLandroidx/compose/ui/layout/Placeable;->getApparentToRealOffset-nOcc-ac()J
@@ -10236,7 +10235,7 @@ HSPLandroidx/compose/ui/semantics/SemanticsConfiguration;->set(Landroidx/compose
 HSPLandroidx/compose/ui/semantics/SemanticsConfiguration;->setClearingSemantics(Z)V
 HSPLandroidx/compose/ui/semantics/SemanticsConfiguration;->setMergingSemanticsOfDescendants(Z)V
 Landroidx/compose/ui/semantics/SemanticsConfigurationKt;
-HSPLandroidx/compose/ui/semantics/SemanticsConfigurationKt;->getOrNull(Landroidx/compose/ui/semantics/SemanticsConfiguration;Landroidx/compose/ui/semantics/SemanticsPropertyKey;)Ljava/lang/Object;
+HPLandroidx/compose/ui/semantics/SemanticsConfigurationKt;->getOrNull(Landroidx/compose/ui/semantics/SemanticsConfiguration;Landroidx/compose/ui/semantics/SemanticsPropertyKey;)Ljava/lang/Object;
 Landroidx/compose/ui/semantics/SemanticsConfigurationKt$getOrNull$1;
 HSPLandroidx/compose/ui/semantics/SemanticsConfigurationKt$getOrNull$1;-><clinit>()V
 HSPLandroidx/compose/ui/semantics/SemanticsConfigurationKt$getOrNull$1;-><init>()V
@@ -13346,10 +13345,7 @@ PLandroidx/profileinstaller/ProfileVerifier;->getPackageLastUpdateTime(Landroid/
 PLandroidx/profileinstaller/ProfileVerifier;->setCompilationStatus(IZZZ)Landroidx/profileinstaller/ProfileVerifier$CompilationStatus;
 PLandroidx/profileinstaller/ProfileVerifier;->writeProfileVerification(Landroid/content/Context;Z)Landroidx/profileinstaller/ProfileVerifier$CompilationStatus;
 PLandroidx/profileinstaller/ProfileVerifier$Api33Impl;->getPackageInfo(Landroid/content/pm/PackageManager;Landroid/content/Context;)Landroid/content/pm/PackageInfo;
-PLandroidx/profileinstaller/ProfileVerifier$Cache;-><init>(IIJJ)V
-PLandroidx/profileinstaller/ProfileVerifier$Cache;->equals(Ljava/lang/Object;)Z
 PLandroidx/profileinstaller/ProfileVerifier$Cache;->readFromFile(Ljava/io/File;)Landroidx/profileinstaller/ProfileVerifier$Cache;
-PLandroidx/profileinstaller/ProfileVerifier$Cache;->writeOnFile(Ljava/io/File;)V
 PLandroidx/profileinstaller/ProfileVerifier$CompilationStatus;-><init>(IZZZ)V
 Landroidx/savedstate/R$id;
 Landroidx/savedstate/Recreator;
@@ -14368,7 +14364,6 @@ HSPLcoil/decode/BitmapFactoryDecoder$Factory;-><init>(ILcoil/decode/ExifOrientat
 HSPLcoil/decode/BitmapFactoryDecoder$Factory;->create(Lcoil/fetch/SourceResult;Lcoil/request/Options;Lcoil/ImageLoader;)Lcoil/decode/Decoder;
 Lcoil/decode/BitmapFactoryDecoder$decode$1;
 HSPLcoil/decode/BitmapFactoryDecoder$decode$1;-><init>(Lcoil/decode/BitmapFactoryDecoder;Lkotlin/coroutines/Continuation;)V
-HSPLcoil/decode/BitmapFactoryDecoder$decode$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcoil/decode/DataSource;
 HSPLcoil/decode/DataSource;->$values()[Lcoil/decode/DataSource;
 HSPLcoil/decode/DataSource;-><clinit>()V
@@ -14616,7 +14611,6 @@ HSPLcoil/intercept/EngineInterceptor$ExecuteResult;->getDrawable()Landroid/graph
 HSPLcoil/intercept/EngineInterceptor$ExecuteResult;->isSampled()Z
 Lcoil/intercept/EngineInterceptor$decode$1;
 HSPLcoil/intercept/EngineInterceptor$decode$1;-><init>(Lcoil/intercept/EngineInterceptor;Lkotlin/coroutines/Continuation;)V
-HSPLcoil/intercept/EngineInterceptor$decode$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcoil/intercept/EngineInterceptor$execute$1;
 HSPLcoil/intercept/EngineInterceptor$execute$1;-><init>(Lcoil/intercept/EngineInterceptor;Lkotlin/coroutines/Continuation;)V
 HSPLcoil/intercept/EngineInterceptor$execute$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
@@ -16682,7 +16676,6 @@ Lkotlinx/coroutines/NotCompleted;
 Lkotlinx/coroutines/ParentJob;
 Lkotlinx/coroutines/ResumeAwaitOnCompletion;
 HSPLkotlinx/coroutines/ResumeAwaitOnCompletion;-><init>(Lkotlinx/coroutines/CancellableContinuationImpl;)V
-HSPLkotlinx/coroutines/ResumeAwaitOnCompletion;->getOnCancelling()Z
 HSPLkotlinx/coroutines/ResumeAwaitOnCompletion;->invoke(Ljava/lang/Throwable;)V
 Lkotlinx/coroutines/StandaloneCoroutine;
 HSPLkotlinx/coroutines/StandaloneCoroutine;-><init>(Lkotlin/coroutines/CoroutineContext;Z)V
@@ -17605,6 +17598,8 @@ HSPLkotlinx/coroutines/scheduling/WorkQueue;->getLastScheduledTask$volatile$FU()
 HSPLkotlinx/coroutines/scheduling/WorkQueue;->getProducerIndex$volatile$FU()Ljava/util/concurrent/atomic/AtomicIntegerFieldUpdater;
 HSPLkotlinx/coroutines/scheduling/WorkQueue;->poll()Lkotlinx/coroutines/scheduling/Task;
 HSPLkotlinx/coroutines/scheduling/WorkQueue;->pollBuffer()Lkotlinx/coroutines/scheduling/Task;
+HSPLkotlinx/coroutines/scheduling/WorkQueue;->pollWithExclusiveMode(Z)Lkotlinx/coroutines/scheduling/Task;
+HSPLkotlinx/coroutines/scheduling/WorkQueue;->stealWithExclusiveMode(Z)Lkotlinx/coroutines/scheduling/Task;
 HSPLkotlinx/coroutines/scheduling/WorkQueue;->trySteal(ILkotlin/jvm/internal/Ref$ObjectRef;)J
 HSPLkotlinx/coroutines/scheduling/WorkQueue;->tryStealLastScheduled(ILkotlin/jvm/internal/Ref$ObjectRef;)J
 Lkotlinx/coroutines/selects/SelectInstance;
@@ -17640,10 +17635,8 @@ Lkotlinx/coroutines/sync/Semaphore;
 Lkotlinx/coroutines/sync/SemaphoreAndMutexImpl;
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;-><clinit>()V
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;-><init>(II)V
-HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->access$addAcquireToQueue(Lkotlinx/coroutines/sync/SemaphoreAndMutexImpl;Lkotlinx/coroutines/Waiter;)Z
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->acquire(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->acquire(Lkotlinx/coroutines/CancellableContinuation;)V
-HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->acquireSlowPath(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->addAcquireToQueue(Lkotlinx/coroutines/Waiter;)Z
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->decPermits()I
 HSPLkotlinx/coroutines/sync/SemaphoreAndMutexImpl;->getAvailablePermits()I
@@ -17864,12 +17857,9 @@ HSPLokhttp3/EventListener;-><init>()V
 HSPLokhttp3/EventListener;->callEnd(Lokhttp3/Call;)V
 HSPLokhttp3/EventListener;->callStart(Lokhttp3/Call;)V
 HSPLokhttp3/EventListener;->connectEnd(Lokhttp3/Call;Ljava/net/InetSocketAddress;Ljava/net/Proxy;Lokhttp3/Protocol;)V
-HSPLokhttp3/EventListener;->connectFailed(Lokhttp3/Call;Ljava/net/InetSocketAddress;Ljava/net/Proxy;Lokhttp3/Protocol;Ljava/io/IOException;)V
 HSPLokhttp3/EventListener;->connectStart(Lokhttp3/Call;Ljava/net/InetSocketAddress;Ljava/net/Proxy;)V
 HSPLokhttp3/EventListener;->connectionAcquired(Lokhttp3/Call;Lokhttp3/Connection;)V
 HSPLokhttp3/EventListener;->connectionReleased(Lokhttp3/Call;Lokhttp3/Connection;)V
-HSPLokhttp3/EventListener;->dispatcherQueueEnd(Lokhttp3/Call;Lokhttp3/Dispatcher;)V
-HSPLokhttp3/EventListener;->dispatcherQueueStart(Lokhttp3/Call;Lokhttp3/Dispatcher;)V
 HSPLokhttp3/EventListener;->dnsEnd(Lokhttp3/Call;Ljava/lang/String;Ljava/util/List;)V
 HSPLokhttp3/EventListener;->dnsStart(Lokhttp3/Call;Ljava/lang/String;)V
 HSPLokhttp3/EventListener;->followUpDecision(Lokhttp3/Call;Lokhttp3/Response;Lokhttp3/Request;)V
@@ -18455,7 +18445,6 @@ Lokhttp3/internal/connection/ConnectPlan;
 HSPLokhttp3/internal/connection/ConnectPlan;-><clinit>()V
 HSPLokhttp3/internal/connection/ConnectPlan;-><init>(Lokhttp3/internal/concurrent/TaskRunner;Lokhttp3/internal/connection/RealConnectionPool;IIIIIZLokhttp3/internal/connection/RealCall;Lokhttp3/internal/connection/RealRoutePlanner;Lokhttp3/Route;Ljava/util/List;ILokhttp3/Request;IZLokhttp3/internal/ech/EchRetryPlan;)V
 HSPLokhttp3/internal/connection/ConnectPlan;-><init>(Lokhttp3/internal/concurrent/TaskRunner;Lokhttp3/internal/connection/RealConnectionPool;IIIIIZLokhttp3/internal/connection/RealCall;Lokhttp3/internal/connection/RealRoutePlanner;Lokhttp3/Route;Ljava/util/List;ILokhttp3/Request;IZLokhttp3/internal/ech/EchRetryPlan;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-HSPLokhttp3/internal/connection/ConnectPlan;->cancel()V
 HSPLokhttp3/internal/connection/ConnectPlan;->closeQuietly()V
 HSPLokhttp3/internal/connection/ConnectPlan;->connectSocket()V
 HSPLokhttp3/internal/connection/ConnectPlan;->connectTcp()Lokhttp3/internal/connection/RoutePlanner$ConnectResult;
@@ -18471,7 +18460,6 @@ HSPLokhttp3/internal/connection/ConnectPlan;->handleSuccess()Lokhttp3/internal/c
 HSPLokhttp3/internal/connection/ConnectPlan;->isReady()Z
 HSPLokhttp3/internal/connection/ConnectPlan;->nextCompatibleConnectionSpec(Ljava/util/List;Ljavax/net/ssl/SSLSocket;)Lokhttp3/internal/connection/ConnectPlan;
 HSPLokhttp3/internal/connection/ConnectPlan;->planWithCurrentOrInitialConnectionSpec$okhttp(Ljava/util/List;Ljavax/net/ssl/SSLSocket;)Lokhttp3/internal/connection/ConnectPlan;
-HSPLokhttp3/internal/connection/ConnectPlan;->retry()Lokhttp3/internal/connection/RoutePlanner$Plan;
 Lokhttp3/internal/connection/ConnectPlan$$ExternalSyntheticLambda0;
 HSPLokhttp3/internal/connection/ConnectPlan$$ExternalSyntheticLambda0;-><init>(Lokhttp3/CertificatePinner;Lokhttp3/Handshake;Lokhttp3/Address;)V
 HSPLokhttp3/internal/connection/ConnectPlan$$ExternalSyntheticLambda0;->invoke()Ljava/lang/Object;
@@ -18488,7 +18476,6 @@ HSPLokhttp3/internal/connection/ConnectionListener;-><clinit>()V
 HSPLokhttp3/internal/connection/ConnectionListener;-><init>()V
 HSPLokhttp3/internal/connection/ConnectionListener;->access$getNONE$cp()Lokhttp3/internal/connection/ConnectionListener;
 HSPLokhttp3/internal/connection/ConnectionListener;->connectEnd(Lokhttp3/Connection;Lokhttp3/Route;Lokhttp3/Call;)V
-HSPLokhttp3/internal/connection/ConnectionListener;->connectFailed(Lokhttp3/Route;Lokhttp3/Call;Ljava/io/IOException;)V
 HSPLokhttp3/internal/connection/ConnectionListener;->connectStart(Lokhttp3/Route;Lokhttp3/Call;)V
 HSPLokhttp3/internal/connection/ConnectionListener;->connectionAcquired(Lokhttp3/Connection;Lokhttp3/Call;)V
 HSPLokhttp3/internal/connection/ConnectionListener;->connectionClosed(Lokhttp3/Connection;)V
@@ -18625,7 +18612,6 @@ HSPLokhttp3/internal/connection/RealRoutePlanner;->hasNext(Lokhttp3/internal/con
 HSPLokhttp3/internal/connection/RealRoutePlanner;->isCanceled()Z
 HSPLokhttp3/internal/connection/RealRoutePlanner;->plan()Lokhttp3/internal/connection/RoutePlanner$Plan;
 HSPLokhttp3/internal/connection/RealRoutePlanner;->planConnect$okhttp()Lokhttp3/internal/connection/ConnectPlan;
-HSPLokhttp3/internal/connection/RealRoutePlanner;->planConnectToRoute$okhttp$default(Lokhttp3/internal/connection/RealRoutePlanner;Lokhttp3/Route;Ljava/util/List;ILjava/lang/Object;)Lokhttp3/internal/connection/ConnectPlan;
 HSPLokhttp3/internal/connection/RealRoutePlanner;->planConnectToRoute$okhttp(Lokhttp3/Route;Ljava/util/List;)Lokhttp3/internal/connection/ConnectPlan;
 HSPLokhttp3/internal/connection/RealRoutePlanner;->planReuseCallConnection()Lokhttp3/internal/connection/ReusePlan;
 HSPLokhttp3/internal/connection/RealRoutePlanner;->planReusePooledConnection$okhttp$default(Lokhttp3/internal/connection/RealRoutePlanner;Lokhttp3/internal/connection/ConnectPlan;Ljava/util/List;ILjava/lang/Object;)Lokhttp3/internal/connection/ReusePlan;
@@ -18754,8 +18740,6 @@ HSPLokhttp3/internal/dns/RealDnsCache$Entry;-><init>()V
 HSPLokhttp3/internal/dns/RealDnsCache$Entry;->getState()Ljava/util/concurrent/atomic/AtomicReference;
 Lokhttp3/internal/dns/RealDnsCache$InFlightCall;
 HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;-><init>(Lokhttp3/internal/dns/DnsQuery;Lkotlin/time/ComparableTimeMark;Ljava/util/List;)V
-HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;->copy$default(Lokhttp3/internal/dns/RealDnsCache$InFlightCall;Lokhttp3/internal/dns/DnsQuery;Lkotlin/time/ComparableTimeMark;Ljava/util/List;ILjava/lang/Object;)Lokhttp3/internal/dns/RealDnsCache$InFlightCall;
-HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;->copy(Lokhttp3/internal/dns/DnsQuery;Lkotlin/time/ComparableTimeMark;Ljava/util/List;)Lokhttp3/internal/dns/RealDnsCache$InFlightCall;
 HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;->getQueries()Ljava/util/List;
 HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;->getQuery()Lokhttp3/internal/dns/DnsQuery;
 HSPLokhttp3/internal/dns/RealDnsCache$InFlightCall;->getSentAt()Lkotlin/time/ComparableTimeMark;
@@ -19474,7 +19458,7 @@ HSPLokio/AsyncTimeout$Watchdog;->run()V
 Lokio/Buffer;
 HSPLokio/Buffer;-><init>()V
 HSPLokio/Buffer;->clear()V
-HPLokio/Buffer;->completeSegmentByteCount()J
+HSPLokio/Buffer;->completeSegmentByteCount()J
 HSPLokio/Buffer;->copyTo(Lokio/Buffer;JJ)Lokio/Buffer;
 HSPLokio/Buffer;->exhausted()Z
 HSPLokio/Buffer;->getByte(J)B
@@ -19887,7 +19871,7 @@ HSPLorg/jsoup/helper/Validate;->notNullParam(Ljava/lang/Object;Ljava/lang/String
 Lorg/jsoup/helper/ValidationException;
 Lorg/jsoup/internal/LineMap;
 Lorg/jsoup/internal/Normalizer;
-HPLorg/jsoup/internal/Normalizer;->lowerCase(Ljava/lang/String;)Ljava/lang/String;
+HSPLorg/jsoup/internal/Normalizer;->lowerCase(Ljava/lang/String;)Ljava/lang/String;
 HSPLorg/jsoup/internal/Normalizer;->normalize(Ljava/lang/String;)Ljava/lang/String;
 Lorg/jsoup/internal/QuietAppendable;
 HSPLorg/jsoup/internal/QuietAppendable;-><init>()V
@@ -20149,7 +20133,7 @@ HSPLorg/jsoup/nodes/NodeIterator;-><init>(Lorg/jsoup/nodes/Node;Ljava/lang/Class
 HSPLorg/jsoup/nodes/NodeIterator;->findNextNode()Lorg/jsoup/nodes/Node;
 HSPLorg/jsoup/nodes/NodeIterator;->hasNext()Z
 HSPLorg/jsoup/nodes/NodeIterator;->maybeFindNext()V
-HSPLorg/jsoup/nodes/NodeIterator;->next()Ljava/lang/Object;
+HPLorg/jsoup/nodes/NodeIterator;->next()Ljava/lang/Object;
 HSPLorg/jsoup/nodes/NodeIterator;->next()Lorg/jsoup/nodes/Node;
 HSPLorg/jsoup/nodes/NodeIterator;->restart(Lorg/jsoup/nodes/Node;)V
 Lorg/jsoup/nodes/NodeUtils;
@@ -20186,7 +20170,7 @@ Lorg/jsoup/parser/CharacterReader;
 HSPLorg/jsoup/parser/CharacterReader;-><clinit>()V
 HSPLorg/jsoup/parser/CharacterReader;-><init>(Ljava/io/Reader;)V
 HSPLorg/jsoup/parser/CharacterReader;-><init>(Ljava/lang/String;)V
-HPLorg/jsoup/parser/CharacterReader;->advance()V
+HSPLorg/jsoup/parser/CharacterReader;->advance()V
 HSPLorg/jsoup/parser/CharacterReader;->bufferUp()V
 HSPLorg/jsoup/parser/CharacterReader;->cacheString([C[Ljava/lang/String;II)Ljava/lang/String;
 HSPLorg/jsoup/parser/CharacterReader;->close()V
@@ -20631,7 +20615,6 @@ HSPLorg/jsoup/parser/Tokeniser;->emitCommentPending()V
 HSPLorg/jsoup/parser/Tokeniser;->emitDoctypePending()V
 HSPLorg/jsoup/parser/Tokeniser;->emitTagPending()V
 HSPLorg/jsoup/parser/Tokeniser;->isAppropriateEndTagToken()Z
-HSPLorg/jsoup/parser/Tokeniser;->transition(Lorg/jsoup/parser/TokeniserState;)V
 Lorg/jsoup/parser/TokeniserState;
 HSPLorg/jsoup/parser/TokeniserState;->$values()[Lorg/jsoup/parser/TokeniserState;
 HSPLorg/jsoup/parser/TokeniserState;-><clinit>()V
