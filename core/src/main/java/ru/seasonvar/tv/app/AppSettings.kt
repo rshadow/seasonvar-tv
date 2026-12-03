@@ -15,6 +15,14 @@ import ru.seasonvar.tv.ui.settings.MenuVisibilityPreferences
 class AppSettings(context: Context) {
     private val preferences = context.getSharedPreferences("interface", Context.MODE_PRIVATE)
 
+    private val preferredPlayer = MutableStateFlow(preferences.getString("external_player", null))
+    val externalPlayer = preferredPlayer.asStateFlow()
+
+    fun setExternalPlayer(component: String?) {
+        preferences.edit().putString("external_player", component).apply()
+        preferredPlayer.value = component
+    }
+
     val playbackSpeeds = PlaybackSpeedPreferences(
         read = { preferences.getString(it, null) },
         write = { key, value -> preferences.edit().putString(key, value).apply() },

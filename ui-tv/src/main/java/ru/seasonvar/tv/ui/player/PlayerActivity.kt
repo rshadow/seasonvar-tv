@@ -453,6 +453,6 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         fun intent(context: Context, request: PlaybackRequest): Intent =
-            Intent(context, PlayerActivity::class.java).putExtras(request.toBundle())
+            ru.seasonvar.tv.data.playback.playbackIntent(context, request, PlayerActivity::class.java)
     }
 }

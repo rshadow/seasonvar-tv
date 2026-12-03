@@ -333,4 +333,8 @@
     <string name="interface_theme_videoteka">Видеотека</string>
     <string name="interface_theme_neon">Неон</string>
     <string name="interface_theme_winter_lights">Зимние огни</string>
+    <string name="playback_app">Видеоплеер</string>
+    <string name="builtin_player">Встроенный плеер</string>
+    <string name="player_uninstalled">Выбранный плеер недоступен</string>
+    <string name="playback_app_hint">Внешний плеер открывает серию со своими настройками сети и управления. Сохранение позиции зависит от плеера.</string>
 </resources>

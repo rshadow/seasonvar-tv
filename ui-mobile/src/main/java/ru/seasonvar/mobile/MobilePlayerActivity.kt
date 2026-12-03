@@ -2,6 +2,7 @@ package ru.seasonvar.mobile
 
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -55,6 +56,15 @@ class MobilePlayerActivity : ComponentActivity() {
             resources.getInteger(R.integer.seasonvar_player_progress_interval_ms).toLong(),
             { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
             { findViewById<PlayerView>(playerViewId)?.player = null })
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        keyCode == KeyEvent.KEYCODE_ESCAPE || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_ESCAPE) return super.onKeyUp(keyCode, event)
+        if (!event.isCanceled) onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,7 +135,7 @@ class MobilePlayerActivity : ComponentActivity() {
 
     companion object {
         internal fun intent(context: Context, request: PlaybackRequest) =
-            Intent(context, MobilePlayerActivity::class.java).putExtras(request.toBundle())
+            ru.seasonvar.tv.data.playback.playbackIntent(context, request, MobilePlayerActivity::class.java)
     }
 }
 

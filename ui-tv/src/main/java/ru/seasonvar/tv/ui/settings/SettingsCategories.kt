@@ -2,6 +2,7 @@ package ru.seasonvar.tv.ui.settings
 
 import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,7 @@ internal fun ApplicationSettingsSection(startPage: Section, onStartPageChange: (
             InterfaceMode.MOBILE -> SharedR.string.interface_mode_mobile
         } },
         onChange = { mode = it; InterfaceModeSettings.change(context, it) },
-        focus = focus.interfaceMode, menu = focus.menu, previous = focus.fontSize, next = focus.autoNext,
+        focus = focus.interfaceMode, menu = focus.menu, previous = focus.fontSize, next = focus.playbackApp,
         onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
 }
 
@@ -83,8 +84,18 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
     focus: SettingsFocus, onBack: () -> Unit, onCloseDialog: () -> Unit, onInteraction: () -> Unit) {
     val d = SeasonvarTheme.dimensions
     SettingsGroupTitle(SharedR.string.player_settings_title)
+    val context = LocalContext.current
+    val settings = (context.applicationContext as ru.seasonvar.tv.app.SeasonvarServices).appSettings
+    val selected by settings.externalPlayer.collectAsStateWithLifecycle()
+    val players = remember(context, selected) { ru.seasonvar.tv.data.playback.playerOptions(context, selected) }
+    SettingsChoice(SharedR.string.playback_app, SharedR.string.playback_app_hint, options = players,
+        selected = players.first { it.component == selected }, label = { SharedR.string.builtin_player },
+        textLabel = { it.label }, onChange = { settings.setExternalPlayer(it.component) }, focus = focus.playbackApp,
+        menu = focus.menu, previous = focus.interfaceMode, next = focus.autoNext, onBack = onBack,
+        onClose = onCloseDialog, onInteraction = onInteraction)
+    Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.auto_next_setting_title, SharedR.string.auto_next_setting_description, autoNextEnabled,
-        { onInteraction(); onAutoNextChange(it) }, focus.autoNext, focus.menu, focus.interfaceMode, focus.autoSeason)
+        { onInteraction(); onAutoNextChange(it) }, focus.autoNext, focus.menu, focus.playbackApp, focus.autoSeason)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.auto_next_season_setting_title, SharedR.string.auto_next_season_setting_description, autoNextSeasonEnabled,
         { onInteraction(); onAutoNextSeasonChange(it) }, focus.autoSeason, focus.menu, focus.autoNext, focus.clock)

@@ -36,6 +36,11 @@ class PlaybackProgress(context: Context) {
     suspend fun read(seasonId: String): ResumePoint? = withContext(Dispatchers.IO) {
         runCatching { ProgressCodec.decode(preferences.getString("season-" + seasonId, null), seasonId) }.getOrNull()
     }
+    suspend fun startPosition(request: PlaybackRequest): Long? =
+        request.resumePositionMillis ?: read(request.seasonId)?.takeIf {
+            it.translationId == request.translationId && it.episodeId == request.episodeId
+        }?.positionMillis
+
     suspend fun latest(seasons: List<String>): LocalPlayback? = withContext(Dispatchers.IO) {
         seasons.reversed().mapNotNull { id ->
             runCatching {

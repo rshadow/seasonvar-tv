@@ -32,6 +32,8 @@ import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.diagnostics.failureSummary
 import java.io.IOException
 
+internal val playbackUserAgent = "Mozilla/5.0 (Android TV) SeasonvarTV/" + BuildConfig.VERSION_NAME
+
 data class PlaybackSessionState(
     val request: PlaybackRequest? = null,
     val player: ExoPlayer? = null,
@@ -129,13 +131,11 @@ class PlaybackSession(
         resolveJob = scope.launch {
             try {
                 services.prepareNetwork(services.networkSettings.configuration.value)
-                val position = if (!resume) null else selected.resumePositionMillis ?: services.playbackProgress.read(selected.seasonId)?.takeIf {
-                    it.translationId == selected.translationId && it.episodeId == selected.episodeId
-                }?.positionMillis
+                val position = if (resume) services.playbackProgress.startPosition(selected) else null
                 val source = services.videos.resolve(selected)
                 ensureActive()
                 val transport = OkHttpDataSource.Factory(services.siteClient.mediaCalls)
-                    .setUserAgent("Mozilla/5.0 (Android TV) SeasonvarTV/" + BuildConfig.VERSION_NAME)
+                    .setUserAgent(playbackUserAgent)
                     .setDefaultRequestProperties(mapOf("Referer" to selected.pageUrl))
                 val player = ExoPlayer.Builder(context)
                     .setMediaSourceFactory(DefaultMediaSourceFactory(transport))
@@ -309,7 +309,7 @@ class PlaybackSession(
     }
 }
 
-private fun playbackFailure(error: Exception): Int = when (error) {
+internal fun playbackFailure(error: Exception): Int = when (error) {
     is IOException -> R.string.player_network_error
     is SiteHttpException -> R.string.player_http_error
     is VideoUnavailableException -> R.string.player_unavailable

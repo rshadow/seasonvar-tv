@@ -146,6 +146,12 @@ private fun PreferredVoices(model: TranslationSettingsViewModel) {
 @Composable
 private fun PlaybackSettings(services: SeasonvarServices) {
     val settings = services.appSettings
+    val context = LocalContext.current
+    val selected by settings.externalPlayer.collectAsStateWithLifecycle()
+    val players = remember(context, selected) { ru.seasonvar.tv.data.playback.playerOptions(context, selected) }
+    SettingChoice(stringResource(R.string.playback_app), players.first { it.component == selected }, players,
+        label = { it.label }, description = stringResource(R.string.playback_app_hint),
+        change = { settings.setExternalPlayer(it.component) })
     val autoEpisode by settings.autoNextEnabled.collectAsStateWithLifecycle()
     val autoSeason by settings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
     val clock by settings.playerClockPosition.collectAsStateWithLifecycle()
