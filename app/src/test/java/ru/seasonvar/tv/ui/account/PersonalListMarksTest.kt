@@ -49,6 +49,39 @@ class PersonalListMarksTest {
         assertEquals(1, requests)
     }
 
+    @Test fun removing_own_mark_drops_card_from_partial_no_updates_and_selects_neighbor() = runTest(dispatcher) {
+        val next = row.copy(id = "124", sourceKey = "next")
+        val original = listOf(row, next)
+        for (fromDetails in listOf(false, true)) {
+            val model = PersonalListViewModel(session, {
+                requests++
+                AccountPage(user, original, "next-page")
+            }).also { store.put("no-updates", it) }
+            val change = CardMarkChange(row, PlaybackMarkSnapshot(), 1,
+                ru.seasonvar.tv.data.cache.CacheScope(true, 1, user.id))
+            assertTrue(change.matchesAccount(user))
+            assertFalse(change.matchesAccount(user.copy(id = "13")))
+            var deletes = 0
+            val menu = MarkRemovalViewModel(session, remove = { target, _ ->
+                assertEquals(row.accountListMark, target)
+                deletes++
+                model.markChanged(PersonalFeed.NO_UPDATES, change)
+            }, onRemoved = {}, loadStatus = { AccountListStatus.WATCHING })
+                .also { store.put("menu", it) }
+            runCurrent(); model.activate(); advanceUntilIdle()
+            val readsBeforeDelete = requests
+            menu.show(row, fromDetails = fromDetails); runCurrent()
+            menu.ask(); menu.confirm(); advanceUntilIdle()
+            val rows = ru.seasonvar.tv.ui.catalog.CatalogRows(model.state.value, null)
+            val displayed = rows.reconcile(original)
+            assertEquals(1, deletes)
+            assertEquals(listOf(next), displayed)
+            assertSame(next, displayed.single())
+            assertEquals(next.key, ru.seasonvar.tv.ui.catalog.selectedKeyAfterRefresh(original, displayed, row.key))
+            assertEquals(readsBeforeDelete, requests)
+        }
+    }
+
     @Test fun permanent_marks_do_not_remove_or_rewrite_history_context() = runTest(dispatcher) {
         val historyRow = row.copy(sourceKey = "history:1", historyVisitedAt = "01.01.2026",
             initialSelection = EntrySelection(episodeLabel = "1", translationId = "298"))

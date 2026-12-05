@@ -84,7 +84,7 @@ class BrowseModels(private val services: SeasonvarServices) : ViewModel() {
             services.account.marksRevision.collect { revision ->
                 if (applied != revision) {
                     for (change in services.repository.cardMarkChangesSince(applied)) {
-                        if (change.scope?.owner?.let { it != owner() } == true) continue
+                        if (!change.matchesAccount(services.account.session.value.user)) continue
                         personalLists.forEach { (feed, list) -> list.markChanged(feed, change) }
                         activeDetails.applyCardMark(change)
                         continueWatching.markChanged(change, services.repository.cardData.knownDetails(change.entry.id))

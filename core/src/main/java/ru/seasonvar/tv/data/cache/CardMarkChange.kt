@@ -7,6 +7,8 @@ data class CardMarkChange(val entry: SeriesEntry, val snapshot: PlaybackMarkSnap
     val scope: CacheScope? = null, val episodeTotal: Int? = null) {
     val status get() = AccountListStatus.from(snapshot)
 
+    fun matchesAccount(user: AccountUser?): Boolean = scope?.owner?.let { it == user?.id } ?: true
+
     fun apply(source: SeriesEntry, details: SeriesDetails? = null): SeriesEntry {
         if (source.id != entry.id) return source
         val previous = source.accountProgress?.episodes?.takeIf { it.seasonId == source.id }?.counter
