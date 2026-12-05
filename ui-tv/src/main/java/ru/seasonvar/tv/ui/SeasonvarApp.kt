@@ -1032,11 +1032,10 @@ internal fun CatalogPane(
         val count = state.entries.size
         val index = remember(state.entries, selected?.key) { state.entries.indexOfFirst { it.key == selected?.key }.coerceAtLeast(0) }
         val columns = if (layout == CatalogLayout.GRID) gridState.layoutInfo.maxSpan.coerceAtLeast(1) else count.coerceAtLeast(1)
-        val column = androidx.compose.animation.core.animateFloatAsState((index % columns).toFloat(), label = "neonColumn")
-        val row = androidx.compose.animation.core.animateFloatAsState((index / columns).toFloat(), label = "neonRow")
-        Modifier.neonBackdrop(catalogKey) { canvas, width, height ->
+        Modifier.neonBackdrop(catalogKey) {
             val last = (count - 1).coerceAtLeast(0)
-            draw(canvas, width, height, column.value, minOf(last, columns - 1), row.value, last / columns)
+            ru.seasonvar.tv.ui.settings.CityPosition((index % columns).toFloat(), minOf(last, columns - 1),
+                (index / columns).toFloat(), last / columns)
         }
     } else Modifier
     Column(Modifier.fillMaxSize().then(backdrop)) {

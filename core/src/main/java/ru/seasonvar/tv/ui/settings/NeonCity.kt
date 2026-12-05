@@ -1,10 +1,5 @@
 package ru.seasonvar.tv.ui.settings
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import kotlin.math.max
 import kotlin.math.min
 
 /** Viewport fractions. Keep the current crop anchored when another page arrives. */
@@ -34,22 +29,16 @@ private class CameraAxis {
     }
 }
 
-class NeonCity(private val bitmap: Bitmap) {
+data class CityPosition(val x: Float, val lastColumn: Int, val y: Float, val lastRow: Int) {
+    companion object {
+        val Origin = CityPosition(0f, 0, 0f, 0)
+    }
+}
+
+class NeonCity {
     private val horizontal = CameraAxis()
     private val vertical = CameraAxis()
-    private val target = RectF()
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 172 }
 
-    fun draw(canvas: Canvas, width: Float, height: Float, x: Float, lastColumn: Int, y: Float, lastRow: Int) {
-        val scale = 1.10f * max(width / bitmap.width, height / bitmap.height)
-        val w = bitmap.width * scale
-        val h = bitmap.height * scale
-        val left = (width - w) / 2 + width * (.05f - horizontal.sample(x, lastColumn))
-        val top = (height - h) / 2 + height * (.05f - vertical.sample(y, lastRow))
-        target.set(left, top, left + w, top + h)
-        val saved = canvas.save()
-        canvas.clipRect(0f, 0f, width, height)
-        canvas.drawBitmap(bitmap, null, target, paint)
-        canvas.restoreToCount(saved)
-    }
+    fun horizontal(position: CityPosition) = horizontal.sample(position.x, position.lastColumn)
+    fun vertical(position: CityPosition) = vertical.sample(position.y, position.lastRow)
 }
