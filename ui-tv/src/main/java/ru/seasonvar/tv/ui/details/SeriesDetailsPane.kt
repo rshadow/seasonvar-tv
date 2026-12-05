@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import ru.seasonvar.tv.ui.account.AccountEntryDetails
 import ru.seasonvar.tv.ui.account.accountProgressValue
 import ru.seasonvar.tv.ui.catalog.LoadFailure
+import ru.seasonvar.tv.ui.theme.neonListBackdrop
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -152,7 +153,7 @@ internal fun SeriesDetailsPane(
         removalDialogOpen, !preparing && onActions != null)
     val density = LocalDensity.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides VisibleControlsScrollSpec) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().neonListBackdrop(entry.id, navigation.scroll)) {
             if (backdropEnabled && onBackdropSource == null) {
                 PosterBackdrop(entry.posterUrl, posterImage, with(density) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) })
             }

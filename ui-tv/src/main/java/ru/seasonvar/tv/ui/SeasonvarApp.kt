@@ -91,6 +91,7 @@ import ru.seasonvar.tv.ui.account.AccountEntryDetails
 import ru.seasonvar.tv.BuildConfig
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.playback.PlaybackRequest
+import ru.seasonvar.tv.ui.theme.neonBackdrop
 import ru.seasonvar.tv.ui.details.PosterBackdropLayer
 import ru.seasonvar.tv.ui.details.PosterBackdropState
 import ru.seasonvar.tv.ui.details.PosterBackdropPublisher
@@ -639,7 +640,7 @@ private fun SeasonvarContent(
     val d = SeasonvarTheme.dimensions
     val backdropSource = remember(catalogKey, section, detailsSource?.key, detailsOpen) { PosterBackdropState() }
     val onBackdropSource = remember(backdropSource) { backdropSource::attach }
-    Box(
+    ru.seasonvar.tv.ui.theme.NeonPage(
         Modifier.fillMaxSize()
             .onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode !in setOf(
@@ -1027,7 +1028,18 @@ internal fun CatalogPane(
         state.failure != null -> stringResource(R.string.catalog_refresh_error)
         else -> null
     })
-    Column(Modifier.fillMaxSize()) {
+    val backdrop = if (theme.storageId == "neon" && historyContent == null) key(catalogKey, layout) {
+        val count = state.entries.size
+        val index = remember(state.entries, selected?.key) { state.entries.indexOfFirst { it.key == selected?.key }.coerceAtLeast(0) }
+        val columns = if (layout == CatalogLayout.GRID) gridState.layoutInfo.maxSpan.coerceAtLeast(1) else count.coerceAtLeast(1)
+        val column = androidx.compose.animation.core.animateFloatAsState((index % columns).toFloat(), label = "neonColumn")
+        val row = androidx.compose.animation.core.animateFloatAsState((index / columns).toFloat(), label = "neonRow")
+        Modifier.neonBackdrop(catalogKey) { canvas, width, height ->
+            val last = (count - 1).coerceAtLeast(0)
+            draw(canvas, width, height, column.value, minOf(last, columns - 1), row.value, last / columns)
+        }
+    } else Modifier
+    Column(Modifier.fillMaxSize().then(backdrop)) {
         Row(Modifier.fillMaxWidth().heightIn(min = d.headerButtonSize),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             val status = if (selected == null) null else when {

@@ -193,7 +193,7 @@ private fun ActorSeriesScreen(name: String, url: String, container: SeasonvarApp
     val d = SeasonvarTheme.dimensions
     val backdropSource = remember(entry?.key) { PosterBackdropState() }
     val onBackdropSource = remember(backdropSource) { backdropSource::attach }
-    Box(Modifier.fillMaxSize().background(SeasonvarTheme.pageBackground)) {
+    ru.seasonvar.tv.ui.theme.NeonPage(Modifier.fillMaxSize().background(SeasonvarTheme.pageBackground)) {
         val density = LocalDensity.current
         if (SeasonvarTheme.posterBackdropEnabled) BoxWithConstraints(Modifier.fillMaxSize()) {
             PosterBackdropLayer(backdropSource,
