@@ -90,7 +90,7 @@ internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: Catal
         }
     }
     if (prefetchImages) PrefetchCards(model, entries, list)
-    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().neonListBackdrop(page, list), state = list, contentPadding = PaddingValues(12.dp)) {
         val failure = rows.error
         when {
             entries.isEmpty() && state.loading -> item { Loading() }

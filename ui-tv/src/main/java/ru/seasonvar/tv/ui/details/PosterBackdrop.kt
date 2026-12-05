@@ -48,6 +48,10 @@ internal class PosterBackdropState : State<PosterBackdropSource?> {
 
 @Composable
 internal fun PosterBackdropPage(content: @Composable BoxScope.() -> Unit) {
+    if (SeasonvarTheme.interfaceTheme.storageId == "neon") {
+        ru.seasonvar.tv.ui.theme.NeonPage(Modifier.fillMaxSize().background(SeasonvarTheme.pageBackground), content)
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(SeasonvarTheme.pageBackground)) {
         val density = LocalDensity.current
         val source = remember { PosterBackdropState() }

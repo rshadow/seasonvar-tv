@@ -39,7 +39,8 @@ internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, mode
     val episodes = selectedTranslation?.episodes.orEmpty()
     val canPlay = detail != null && detail.playbackUnavailableReason == null
 
-    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(16.dp),
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().neonListBackdrop(entry.id, list), state = list, contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

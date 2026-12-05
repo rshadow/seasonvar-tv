@@ -131,7 +131,7 @@ internal fun MobileTheme(services: SeasonvarServices, content: @Composable () ->
             primary = Color(palette.primary), onPrimary = Color(palette.onPrimary),
             secondaryContainer = Color(palette.inactiveSurface), onSecondaryContainer = Color(palette.text),
             onBackground = Color(palette.text), onSurface = Color(palette.text), onSurfaceVariant = Color(palette.secondaryText),
-        ), content = content,
+        ), content = { CompositionLocalProvider(LocalNeonTheme provides (theme.storageId == "neon"), content = content) },
     )
 }
 
@@ -207,7 +207,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        NeonPage(Modifier.fillMaxSize().padding(padding)) {
             when {
                 model.settingsPage == MobileBrowseModel.SettingsPage.ACCOUNT -> MobileAccount(session, accountState, account)
                 settings -> settingsScreen()
