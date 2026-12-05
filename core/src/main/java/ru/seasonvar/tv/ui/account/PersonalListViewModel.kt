@@ -239,7 +239,7 @@ class PersonalListViewModel(
     }
 
     fun markChanged(feed: PersonalFeed, change: ru.seasonvar.tv.data.cache.CardMarkChange): Job? {
-        if (feed == PersonalFeed.HISTORY || change.scope?.owner?.let { it != session.value.user?.id } == true) return null
+        if (feed == PersonalFeed.HISTORY || !change.matchesAccount(session.value.user)) return null
         val current = state.value
         if (!current.loaded) {
             if (current.loading) invalidate() else dirty = true
@@ -262,11 +262,14 @@ class PersonalListViewModel(
             if (insert) parsed.prependSeason(added, change.revision) else if (!belongs) parsed.excludeSeason(change.entry.id, change.revision)
         } else {
             val entries = if (insert) listOf(added) + rows else if (!belongs) rows.filterNot { it.id == change.entry.id } else rows
-            mutableState.value = current.copy(entries = entries, loading = false, loadingMore = false)
+            val removed = if (belongs) current.removedSeasons - change.entry.id
+                else if (current.hasMore) current.removedSeasons + change.entry.id else current.removedSeasons
+            mutableState.value = current.copy(entries = entries, loading = false, loadingMore = false, removedSeasons = removed)
             null
         }
-        if (parsed != null && (current.loading || current.loadingMore))
-            mutableState.value = current.copy(loading = false, loadingMore = false)
+        if (parsed != null && (current.loading || current.loadingMore || belongs && change.entry.id in current.removedSeasons))
+            mutableState.value = current.copy(loading = false, loadingMore = false,
+                removedSeasons = if (belongs) current.removedSeasons - change.entry.id else current.removedSeasons)
         return update
     }
 

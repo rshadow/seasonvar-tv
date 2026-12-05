@@ -28,6 +28,7 @@ data class CatalogUiState(
     val moreFailure: LoadFailure? = null,
     val hasMore: Boolean = false,
     val parsingWindow: ru.seasonvar.tv.data.ListParsingWindow? = (entries as? ru.seasonvar.tv.data.ParsedSeriesEntries)?.window,
+    val removedSeasons: Set<String> = emptySet(),
 )
 
 data class DescriptionState(
