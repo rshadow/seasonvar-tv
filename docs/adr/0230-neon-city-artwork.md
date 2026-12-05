@@ -4,12 +4,12 @@
 
 ## Решение
 
-Для телевизора и телефона используем общий ресурс [neon_city.webp](../../core/src/main/res/drawable-nodpi/neon_city.webp). Крупные архитектурные планы, голубая линия и малиновые окна остаются узнаваемыми при небольших смещениях и портретном кадрировании. Одна иллюстрация сохраняет непрерывный фон при переходе между карточками. Правила движения описаны в [ADR-0229](0229-neon-city-parallax.md).
+Для телевизора и телефона используем общий ресурс [neon_city.webp](../../core/src/main/res/drawable-nodpi/neon_city.webp). Крупные архитектурные планы, голубая эстакада, неоновые вывески и отражения на мокрых крышах остаются узнаваемыми при небольших смещениях и портретном кадрировании. Одна иллюстрация сохраняет непрерывный фон при переходе между карточками. Правила движения описаны в [ADR-0229](0229-neon-city-parallax.md).
 
 ## Финальная генерация
 
-Встроенный ImageGen, генерация по тексту без референса, один непрозрачный кадр (`transparent_background=false`). Запрошен горизонтальный формат 16:9. Полученный PNG размером 1672 × 941 перекодирован в WebP командой `cwebp -q 83` с сохранением размеров. Модель и seed инструмент не сообщил.
+Встроенный ImageGen, редактирование исходной панорамы `core/src/main/res/drawable-nodpi/neon_city.webp` из коммита `e4d0bcfb121518a15f3008906065b41a0cb650f4`, один непрозрачный кадр (`transparent_background=false`). Запрошен горизонтальный формат 16:9. Полученный PNG размером 1672 × 941 перекодирован в WebP командой `cwebp -q 83` с сохранением размеров. Модель и seed инструмент не сообщил.
 
 ```text
-Wide 16:9 cinematic abstract cyberpunk city at midnight, a still atmospheric game menu background. Deep ink navy architectural planes recede in several layers, one long muted cyan luminous transit line crosses the middle distance diagonally, a handful of raspberry windows at varying heights on the opposite side. Atmospheric perspective, soft gentle optical defocus baked into the image, identifiable broad shapes, subtle haze, tactile cinematic lighting. Restrained low luminance throughout, moody dark center, interesting shapes through the center crop for portrait framing. Edge to edge city, no people, no text, no legible signs, no logos, no interface, no borders.
+Revise this wide 16:9 midnight city painting for a cyberpunk game menu. Keep the iconic diagonal cyan skytrain, inky blue skyline, deep layers and large dark architectural shapes. Make it feel inhabited by neon: add a handful of unmistakable projecting shop signs, stacked vertical tubes, a magenta abstract koi outline, a half-lit round cyan sign under an awning, varied heights and scales. Give the middle portrait crop its own distinctive modest sign. Rain slants through the light of a street lamp; wet concrete balconies, glazed facades and the street far below catch broken elongated cyan, raspberry and occasional amber reflections. Gentle halation and atmospheric optical defocus in the distance; the rain is part of the landscape, no screen-wide particle overlay. Cinematic restrained exposure; central dark surfaces for legible white interface text. Landscape only, no readable words, logos, people or UI.
 ```
