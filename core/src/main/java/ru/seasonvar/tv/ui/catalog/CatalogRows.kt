@@ -11,15 +11,16 @@ import ru.seasonvar.tv.ui.navigation.removalNeighbor
 val CatalogUiState.window: ListParsingWindow? get() = parsingWindow ?: (entries as? ParsedSeriesEntries)?.window
 
 class CatalogRows(private val base: CatalogUiState, parsed: ListParseState?) {
-    val entries = parsed?.entries ?: base.entries
+    private val source = parsed?.entries ?: base.entries
+    val entries = if (base.removedSeasons.isEmpty()) source else source.filterNot { it.id in base.removedSeasons }
     val parsing = parsed?.hasMore == true
     private val parseFailed = parsed?.failed == true
-    private val exclusions = parsed?.excludedSeasons.orEmpty()
+    private val exclusions = parsed?.excludedSeasons.orEmpty() + base.removedSeasons
     private val hasMore = parsing || base.hasMore
     val error = base.failure ?: base.moreFailure ?: LoadFailure.MARKUP.takeIf { parseFailed }
     val loadingMore = base.loadingMore || parsed?.loading == true
     private val retainTail = hasMore || parseFailed
-    val updateKey = CatalogRowsKey(entries, retainTail, exclusions, base.loaded)
+    val updateKey = CatalogRowsKey(source, retainTail, exclusions, base.loaded)
 
     suspend fun reconcile(previous: List<SeriesEntry>): List<SeriesEntry> = when {
         previous === entries -> previous
