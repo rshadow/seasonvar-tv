@@ -81,7 +81,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             SharedR.string.preferred_translation_title, SharedR.string.show_actors_title, SharedR.string.comments_setting_title,
             SharedR.string.interface_theme_title, SharedR.string.font_size_title, SharedR.string.interface_mode_title,
             SharedR.string.auto_next_setting_title, SharedR.string.auto_next_season_setting_title, SharedR.string.player_clock_title,
-            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, R.string.home_publication_title, R.string.home_list_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
+            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, SharedR.string.episode_ram_limit, R.string.home_publication_title, R.string.home_list_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
             SharedR.string.connection_refresh, SharedR.string.bypass_title, SharedR.string.dns_setting_title, SharedR.string.proxy_title)
         for ((index, id) in rows.withIndex()) {
             if (index > 0) { sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle() }

@@ -30,7 +30,7 @@ PROFILE_ARGS ?=
 MARK_MENU_PROBE_OUT ?= build/mark-menu-probe
 SERIES_LIST_PROBE_OUT ?= build/series-list-probe
 SHARED_CARD_CACHE_PROBE_OUT ?= build/shared-card-cache-probe
-CACHE_MEMORY_PROBE_OUT ?= build/cache-memory-probe
+CACHE_BUFFER_PROBE_OUT ?= build/cache-memory-probe
 LAYOUT_PROBE_MODE ?= mark-menu-layout
 DETAILS_PROGRESS_PROBE_OUT ?= build/details-progress-probe
 BUILD_TYPE ?= debug
@@ -707,7 +707,7 @@ selected-panel-probe:
 .PHONY: shared-card-cache-probe
 .PHONY: cache-memory-probe
 cache-memory-probe:
-	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=cache-memory MARK_MENU_PROBE_OUT="$(CACHE_MEMORY_PROBE_OUT)"
+	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=cache-memory MARK_MENU_PROBE_OUT="$(CACHE_BUFFER_PROBE_OUT)"
 
 shared-card-cache-probe:
 	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=shared-card-cache MARK_MENU_PROBE_OUT="$(SHARED_CARD_CACHE_PROBE_OUT)"
@@ -799,3 +799,17 @@ shared-sources-probe:
 	$(MAKE) mark-menu-probe LAYOUT_PROBE_MODE=shared-sources MARK_MENU_PROBE_OUT="$(SHARED_SOURCES_PROBE_OUT)"
 
 SHARED_SOURCES_PROBE_OUT ?= build/shared-sources-probe
+
+.PHONY: player-buffer-probe
+BUFFER_PROBE_OUT ?= build/player-buffer-probe/$(DEVICE)
+player-buffer-probe:
+	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for the memory probe.' >&2; exit 1;; esac
+	$(MAKE) devices
+	$(MAKE) install BUILD_TYPE=debug
+	$(GRADLE) :app:assembleDebugAndroidTest
+	$(ADB) install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+	@mkdir -p "$(BUFFER_PROBE_OUT)"
+	$(ADB) shell am instrument -w -e mode player-buffer -e surface $(if $(filter $(DEVICE),$(MOBILE_DEVICE)),mobile,tv) "$(APP_ID).test/$(ACCOUNT_MARK_RUNNER)" | tee "$(BUFFER_PROBE_OUT)/result.txt"
+	@grep -q '^INSTRUMENTATION_RESULT: verified=true' "$(BUFFER_PROBE_OUT)/result.txt"
+	@remote=$$(sed -nE 's|^INSTRUMENTATION_RESULT: artifacts=(/storage/emulated/0/Android/data/ru\.seasonvar\.tv/files/player-probe/buffer-[0-9]+)$$|\1|p' "$(BUFFER_PROBE_OUT)/result.txt"); \
+		test -n "$$remote"; $(ADB) pull "$$remote/." "$(BUFFER_PROBE_OUT)"

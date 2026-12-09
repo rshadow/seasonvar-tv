@@ -51,7 +51,7 @@ internal fun HomeChannelsSection(controls: SettingsFocus, onBack: () -> Unit, on
     SettingsGroupTitle(R.string.home_settings_title)
     SettingsToggle(R.string.home_publication_title, R.string.home_publication_description, publication,
         { onInteraction(); home.store.setPublication(it) }, controls.publication, controls.menu,
-        controls.showPlayerControls, controls.home)
+        controls.episodeLimit, controls.home)
     Spacer(Modifier.height(SeasonvarTheme.dimensions.spacingMedium))
     HomeChannelsSetting(controls.home, controls.menu, controls.publication, controls.prefetch, onBack, onClose, onInteraction)
 }

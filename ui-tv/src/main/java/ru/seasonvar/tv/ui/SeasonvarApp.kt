@@ -1376,6 +1376,7 @@ internal fun <T> SettingsChoiceDialog(
     onBack: () -> Unit,
     onInteraction: () -> Unit,
     textLabel: ((T) -> String)? = null,
+    optionDescription: ((T) -> Int?)? = null,
 ) {
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
@@ -1410,8 +1411,14 @@ internal fun <T> SettingsChoiceDialog(
                                 .padding(d.spacingMedium),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(textLabel?.invoke(provider) ?: stringResource(label(provider)), color = SeasonvarTheme.textColor({ focused }, c.onBackground),
-                                style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), fontWeight = SeasonvarTheme.textWeight { focused })
+                            Column(Modifier.weight(1f)) {
+                                Text(textLabel?.invoke(provider) ?: stringResource(label(provider)), color = SeasonvarTheme.textColor({ focused }, c.onBackground),
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = SeasonvarTheme.textWeight { focused })
+                                optionDescription?.invoke(provider)?.let {
+                                    Text(stringResource(it), style = MaterialTheme.typography.bodyLarge,
+                                        color = SeasonvarTheme.textColor({ focused }, c.onSurfaceVariant))
+                                }
+                            }
                             Spacer(Modifier.width(d.spacingMedium))
                             RadioButton(selected = selected == provider, onClick = null)
                         }
