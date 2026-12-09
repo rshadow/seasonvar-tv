@@ -127,8 +127,6 @@ class PlayerActivity : ComponentActivity() {
                                 return handled
                             }
                         }.apply {
-                            setShowRewindButton(false)
-                            setShowFastForwardButton(false)
                             findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                             controllerShowTimeoutMs = resources.getInteger(R.integer.seasonvar_player_controls_timeout_ms)
                             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -149,6 +147,8 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }, update = { native ->
                         applyPlayerAppearance(native, appearance)
+                        native.setShowRewindButton(showPlayerControls)
+                        native.setShowFastForwardButton(showPlayerControls)
                         native.setShowNextButton(showPlayerControls)
                         native.setShowPreviousButton(showPlayerControls)
                         native.findViewById<View>(androidx.media3.ui.R.id.exo_play_pause)?.visibility =

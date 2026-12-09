@@ -186,8 +186,8 @@ object PlayerAutoNextProbe {
             result.putBoolean("explicit_resume_verified", true)
             stage("hidden_controls")
             val controlIds = listOf(androidx.media3.ui.R.id.exo_prev, androidx.media3.ui.R.id.exo_play_pause, androidx.media3.ui.R.id.exo_next)
-            val seekButtonIds = listOf(androidx.media3.ui.R.id.exo_rew, androidx.media3.ui.R.id.exo_rew_with_amount,
-                androidx.media3.ui.R.id.exo_ffwd, androidx.media3.ui.R.id.exo_ffwd_with_amount)
+            val rewindButtonIds = listOf(androidx.media3.ui.R.id.exo_rew, androidx.media3.ui.R.id.exo_rew_with_amount)
+            val forwardButtonIds = listOf(androidx.media3.ui.R.id.exo_ffwd, androidx.media3.ui.R.id.exo_ffwd_with_amount)
             val timelineId = androidx.media3.ui.R.id.exo_progress
             fun control(id: Int) = checkNotNull(activity).findViewById<View>(id)
             main {
@@ -196,9 +196,25 @@ object PlayerAutoNextProbe {
                 playerView(checkNotNull(activity).window.decorView)?.showController()
             }
             waitFor(5000) { main { controlIds.all { control(it).isShown } } }
-            check(main { seekButtonIds.none { control(it)?.isShown == true } })
+            check(main { listOf(rewindButtonIds, forwardButtonIds).all { ids -> ids.any { control(it)?.isShown == true } } })
+            key(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(5000) { main { !player().isPlaying } }
+            val startPosition = main { player().currentPosition }
+            key(KeyEvent.KEYCODE_DPAD_UP)
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor(5000) { main { player().currentPosition == startPosition + 10_000 } }
+            capture("seek-button-forward")
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor(5000) { main { player().currentPosition == startPosition } }
+            capture("seek-button-rewind")
+            key(KeyEvent.KEYCODE_MEDIA_PLAY)
+            playing(episodes[0].id)
+            main { playerView(checkNotNull(activity).window.decorView)?.hideController() }
             main { app.appSettings.setShowPlayerControls(false) }
-            waitFor(5000) { main { control(timelineId).isShown && controlIds.none { control(it).isShown } } }
+            waitFor(5000) { main { control(timelineId).isShown && (controlIds + rewindButtonIds + forwardButtonIds).none { control(it)?.isShown == true } } }
             stage("hidden_controls_keys")
             key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor(5000) { main { !player().isPlaying } }
             capture("hidden-controls-paused")

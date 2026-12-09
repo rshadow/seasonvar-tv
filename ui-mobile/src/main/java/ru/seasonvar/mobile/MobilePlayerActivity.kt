@@ -147,8 +147,6 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     setShowNextButton(false)
                     setShowPreviousButton(false)
-                    setShowRewindButton(false)
-                    setShowFastForwardButton(false)
                     findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                     controlsVisible = isControllerFullyVisible
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
@@ -156,6 +154,8 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                     })
                 } },
                 update = {
+                    it.setShowRewindButton(allControls)
+                    it.setShowFastForwardButton(allControls)
                     it.useController = state.controlsAvailable
                     it.player = player
                 },
