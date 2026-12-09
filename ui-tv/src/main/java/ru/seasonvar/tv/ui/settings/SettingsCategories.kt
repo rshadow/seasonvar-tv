@@ -2,6 +2,7 @@ package ru.seasonvar.tv.ui.settings
 
 import ru.seasonvar.core.R as SharedR
 import androidx.compose.foundation.layout.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +101,18 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
         onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.show_player_controls_title, R.string.show_player_controls_description, showPlayerControls,
-        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.speed, if (focus.supportsChannels) focus.publication else focus.prefetch)
+        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.speed, focus.episodeLimit)
+    val context = LocalContext.current
+    val settings = (context.applicationContext as ru.seasonvar.tv.app.SeasonvarServices).appSettings
+    val limit by settings.episodeLimit.collectAsStateWithLifecycle()
+    val options = settings.episodeLimits
+    Spacer(Modifier.height(d.spacingMedium))
+    SettingsChoice(SharedR.string.episode_ram_limit, SharedR.string.episode_ram_limit_detail,
+        options = options, selected = limit, label = { SharedR.string.episode_ram_amount },
+        onChange = settings::setEpisodeLimit, focus = focus.episodeLimit, menu = focus.menu, previous = focus.showPlayerControls,
+        next = if (focus.supportsChannels) focus.publication else focus.prefetch, onBack = onBack, onClose = onCloseDialog,
+        onInteraction = onInteraction, textLabel = settings::episodeLimitLabel,
+        optionDescription = { if (it == 0L) SharedR.string.episode_ram_auto_detail else null })
 }
 
 @Composable
@@ -109,7 +121,7 @@ internal fun NetworkSettingsSection(imagePrefetchEnabled: Boolean, onImagePrefet
     focus: SettingsFocus, onInteraction: () -> Unit) {
     SettingsGroupTitle(SharedR.string.network_title)
     SettingsToggle(SharedR.string.image_prefetch_title, SharedR.string.image_prefetch_description, imagePrefetchEnabled,
-        { onInteraction(); onImagePrefetchChange(it) }, focus.prefetch, focus.menu, if (focus.supportsChannels) focus.home else focus.showPlayerControls, focus.listPrefetch)
+        { onInteraction(); onImagePrefetchChange(it) }, focus.prefetch, focus.menu, if (focus.supportsChannels) focus.home else focus.episodeLimit, focus.listPrefetch)
     Spacer(Modifier.height(SeasonvarTheme.dimensions.spacingMedium))
     SettingsToggle(SharedR.string.list_prefetch_title, SharedR.string.list_prefetch_description, listPrefetchEnabled,
         { onInteraction(); onListPrefetchChange(it) }, focus.listPrefetch, focus.menu, focus.prefetch, focus.connectionRefresh)

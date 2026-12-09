@@ -114,6 +114,7 @@ internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester
     val autoSeason = FocusRequester()
     val clock = FocusRequester()
     val speed = FocusRequester()
+    val episodeLimit = FocusRequester()
     val showPlayerControls = FocusRequester()
     val prefetch = FocusRequester()
     val listPrefetch = FocusRequester()

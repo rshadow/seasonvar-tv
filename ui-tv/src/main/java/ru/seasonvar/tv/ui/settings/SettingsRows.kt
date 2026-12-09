@@ -38,20 +38,21 @@ internal fun SettingsToggle(@StringRes title: Int, @StringRes description: Int, 
 internal fun <T> SettingsChoice(@StringRes title: Int, @StringRes description: Int, @StringRes dialogTitle: Int = title,
     options: List<T>, selected: T, label: (T) -> Int, onChange: (T) -> Unit,
     focus: FocusRequester, menu: FocusRequester, previous: FocusRequester, next: FocusRequester,
-    onBack: () -> Unit, onClose: () -> Unit, onInteraction: () -> Unit) {
+    onBack: () -> Unit, onClose: () -> Unit, onInteraction: () -> Unit, textLabel: ((T) -> String)? = null,
+    optionDescription: ((T) -> Int?)? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
     SettingsRow(title, description, focus, menu, previous, next,
         Modifier.clickable(role = Role.Button) { onInteraction(); open = true }) { focused ->
-        Text(stringResource(label(selected)), style = MaterialTheme.typography.bodyLarge,
+        Text(textLabel?.invoke(selected) ?: stringResource(label(selected)), style = MaterialTheme.typography.bodyLarge,
             color = SeasonvarTheme.textColor({ focused }, c.primary), fontWeight = SeasonvarTheme.textWeight { focused })
     }
     if (open) SettingsChoiceDialog(dialogTitle, options, selected, label,
         onSelect = {
             onChange(it); open = false
             scope.launch { repeat(2) { withFrameNanos { } }; focus.requestFocus() }
-        }, onClose = { open = false; onClose() }, onBack = { open = false; onBack() }, onInteraction = onInteraction)
+        }, onClose = { open = false; onClose() }, onBack = { open = false; onBack() }, onInteraction = onInteraction, textLabel = textLabel, optionDescription = optionDescription)
 }
 
 /** Одна точка фокуса на строку; trailing содержит только значение или декоративную галочку. */

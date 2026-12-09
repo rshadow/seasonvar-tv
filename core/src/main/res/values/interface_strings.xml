@@ -333,4 +333,11 @@
     <string name="interface_theme_videoteka">Видеотека</string>
     <string name="interface_theme_neon">Неон</string>
     <string name="interface_theme_winter_lights">Зимние огни</string>
+    <string name="episode_ram_limit">Размер буфера плеера</string>
+    <string name="episode_ram_limit_detail">Плеер загружает видео заранее. Если пропадёт интернет, просмотр продолжится до конца загруженной части.</string>
+    <string name="episode_ram_auto_detail">Плеер постарается загрузить серию, используя максимум доступной памяти.</string>
+    <string name="episode_ram_default">По умолчанию</string>
+    <string name="episode_ram_auto">Авто</string>
+    <string name="episode_ram_amount">%1$d МиБ</string>
+    <string name="episode_ram_gib">1 ГиБ</string>
 </resources>

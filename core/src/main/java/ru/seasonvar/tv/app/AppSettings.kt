@@ -12,8 +12,50 @@ import ru.seasonvar.tv.ui.settings.InterfaceFontSize
 import ru.seasonvar.tv.ui.settings.MenuVisibilityPreferences
 
 /** Behavioral settings shared by the television and mobile interfaces. */
-class AppSettings(context: Context) {
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class AppSettings(private val context: Context) {
     private val preferences = context.getSharedPreferences("interface", Context.MODE_PRIVATE)
+
+    private val mib = 1024L * 1024
+    private val playerDefault = androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES.toLong()
+    private val manualLimits = listOf(32, 64, 128, 256, 512, 768, 1024).map { it * mib }
+    val episodeLimits = listOf(playerDefault, 0L) + manualLimits
+
+    private fun normalizeLimit(bytes: Long): Long = when {
+        bytes in episodeLimits -> bytes
+        bytes < 0 -> playerDefault
+        else -> manualLimits.lastOrNull { it <= bytes } ?: manualLimits.first()
+    }
+
+    private val mutableEpisodeLimit = MutableStateFlow(normalizeLimit(preferences.getLong("episode_memory_bytes", playerDefault)))
+    val episodeLimit = mutableEpisodeLimit.asStateFlow()
+
+    /** Null leaves Media3's size, duration and startup thresholds at their native defaults. */
+    fun episodeLimitBytes(): Int? {
+        val selected = episodeLimit.value
+        if (selected == playerDefault) return null
+        val info = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+        val heap = Runtime.getRuntime()
+        val freeHeap = heap.maxMemory() - (heap.totalMemory() - heap.freeMemory())
+        val available = minOf(info.availMem - info.threshold, freeHeap).coerceAtLeast(0)
+        val budget = available * 3 / 4
+        val target = if (selected == 0L) budget else minOf(selected, budget)
+        return target.coerceIn(1, Int.MAX_VALUE.toLong() - mib).toInt()
+    }
+
+    fun episodeLimitLabel(bytes: Long): String = when (bytes) {
+        playerDefault -> context.getString(ru.seasonvar.core.R.string.episode_ram_default)
+        0L -> context.getString(ru.seasonvar.core.R.string.episode_ram_auto)
+        1024 * mib -> context.getString(ru.seasonvar.core.R.string.episode_ram_gib)
+        else -> context.getString(ru.seasonvar.core.R.string.episode_ram_amount, bytes / mib)
+    }
+
+    fun setEpisodeLimit(bytes: Long) {
+        val limit = normalizeLimit(bytes)
+        mutableEpisodeLimit.value = limit
+        preferences.edit().putLong("episode_memory_bytes", limit).apply()
+    }
 
     val playbackSpeeds = PlaybackSpeedPreferences(
         read = { preferences.getString(it, null) },

@@ -164,6 +164,12 @@ private fun PlaybackSettings(services: SeasonvarServices) {
     SettingChoice(stringResource(R.string.playback_speed_default_title), speed, PlaybackSpeed.entries,
         label = { stringResource(playbackSpeedLabel(it)) }, change = settings.playbackSpeeds::setDefault,
         description = stringResource(R.string.playback_speed_default_description))
+    val limit by settings.episodeLimit.collectAsStateWithLifecycle()
+    val options = settings.episodeLimits
+    SettingChoice(stringResource(R.string.episode_ram_limit), limit, options,
+        label = { settings.episodeLimitLabel(it) }, change = settings::setEpisodeLimit,
+        description = stringResource(R.string.episode_ram_limit_detail),
+        optionDescription = { if (it == 0L) R.string.episode_ram_auto_detail else null })
     SettingToggle(stringResource(R.string.show_player_controls_title), "При отключении останутся пауза, перемотка и скорость", controls, settings::setShowPlayerControls)
 }
 
@@ -202,7 +208,7 @@ internal fun SettingToggle(title: String, detail: String, enabled: Boolean, chan
 }
 
 @Composable
-internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, label: @Composable (T) -> String, description: String = "", change: (T) -> Unit) {
+internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, label: @Composable (T) -> String, description: String = "", optionDescription: ((T) -> Int?)? = null, change: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, description, value = label(selected), onClick = { open = true })
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) }, text = {
@@ -212,7 +218,10 @@ internal fun <T> SettingChoice(title: String, selected: T, options: List<T>, lab
                     onClick = { open = false; change(value) }).padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(value == selected, onClick = null)
-                    Text(label(value))
+                    Column {
+                        Text(label(value))
+                        optionDescription?.invoke(value)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+                    }
                 }
             }
         }

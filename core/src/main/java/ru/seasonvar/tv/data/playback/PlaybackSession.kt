@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.CancellationException
@@ -137,7 +138,16 @@ class PlaybackSession(
                 val transport = OkHttpDataSource.Factory(services.siteClient.mediaCalls)
                     .setUserAgent("Mozilla/5.0 (Android TV) SeasonvarTV/" + BuildConfig.VERSION_NAME)
                     .setDefaultRequestProperties(mapOf("Referer" to selected.pageUrl))
-                val player = ExoPlayer.Builder(context)
+                val builder = ExoPlayer.Builder(context)
+                settings.episodeLimitBytes()?.let { target ->
+                    builder.setLoadControl(DefaultLoadControl.Builder()
+                        .setTargetBufferBytes(target)
+                        .setBufferDurationsMsForStreaming(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, Int.MAX_VALUE,
+                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
+                        .setPrioritizeTimeOverSizeThresholdsForStreaming(false)
+                        .build())
+                }
+                val player = builder
                     .setMediaSourceFactory(DefaultMediaSourceFactory(transport))
                     .setSeekBackIncrementMs(seekMillis).setSeekForwardIncrementMs(seekMillis).build()
                 player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
