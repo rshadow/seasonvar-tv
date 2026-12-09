@@ -65,6 +65,10 @@ class AccountMarkProbe : Instrumentation() {
             return
         }
         if (mode == "history-playback") { HistoryPlaybackProbe.run(this); return }
+        if (mode == "player-buffer") {
+            PlayerBufferProbe.run(this, probeArguments)
+            return
+        }
         if (mode == "player-auto-next") {
             PlayerAutoNextProbe.run(this, probeArguments)
             return
