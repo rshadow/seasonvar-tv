@@ -115,6 +115,7 @@ import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.ui.navigation.MainFocus
 import ru.seasonvar.tv.ui.navigation.MainStartupNavigation
 import ru.seasonvar.tv.ui.navigation.MainSearchNavigation
+import ru.seasonvar.tv.ui.navigation.SearchFocusRequest
 import ru.seasonvar.tv.ui.navigation.syncMainAccountNavigation
 import ru.seasonvar.tv.ui.navigation.MainContentTarget
 import ru.seasonvar.tv.ui.navigation.requestMainContentFocus
@@ -174,7 +175,7 @@ internal fun SeasonvarApp(
     onListVisibilityChange: ((Section?) -> Unit)? = null,
     searchState: SearchUiState = SearchUiState(),
     onSearchQuery: (String) -> Unit = {},
-    onSearchSubmit: () -> Unit = {},
+    onSearchSubmit: () -> String = { searchState.query },
     onSearchRecall: (String) -> Unit = {},
     onSearchClearHistory: () -> Unit = {},
     onSearchRemember: () -> Unit = {},
@@ -317,7 +318,7 @@ private fun SeasonvarContent(
     onListVisibilityChange: ((Section?) -> Unit)? = null,
     searchState: SearchUiState = SearchUiState(),
     onSearchQuery: (String) -> Unit = {},
-    onSearchSubmit: () -> Unit = {},
+    onSearchSubmit: () -> String = { searchState.query },
     onSearchRecall: (String) -> Unit = {},
     onSearchClearHistory: () -> Unit = {},
     onSearchRemember: () -> Unit = {},
@@ -482,8 +483,7 @@ private fun SeasonvarContent(
     val gridState = position.grid
     val focus = remember { MainFocus() }
     var returningToList by remember { mutableStateOf(false) }
-    val pendingHistoryQueryState = remember { mutableStateOf<String?>(null) }
-    var pendingHistoryQuery by pendingHistoryQueryState
+    val pendingSearchFocus = remember { mutableStateOf<SearchFocusRequest?>(null) }
     val scope = rememberCoroutineScope()
     val backNavigation = remember { BackNavigation() }
     val context = LocalContext.current
@@ -503,7 +503,7 @@ private fun SeasonvarContent(
     val latestCatalogLayout by rememberUpdatedState(catalogLayout)
 
     fun selectSection(item: Section) {
-        pendingHistoryQuery = null
+        pendingSearchFocus.value = null
         detailsOpen = false
         section = item
         val feed = item.publicFeed
@@ -558,7 +558,13 @@ private fun SeasonvarContent(
         }
     }
 
-    MainSearchNavigation(searching, searchState, pendingHistoryQueryState, focus, keyboard, ::enterContent)
+    fun submitSearch() {
+        keyboard?.hide()
+        val query = onSearchSubmit()
+        pendingSearchFocus.value = if (query.isBlank()) null else SearchFocusRequest(query)
+    }
+
+    MainSearchNavigation(searching, searchState, selected != null, pendingSearchFocus, focus, keyboard) { focusContent(Section.SEARCH) }
 
     fun returnToMenu() {
         val requestedSection = section
@@ -590,7 +596,7 @@ private fun SeasonvarContent(
             return
         }
         ru.seasonvar.tv.ui.details.DetailsPerformance.opened()
-        pendingHistoryQuery = null
+        pendingSearchFocus.value = null
         if (searching) onSearchRemember()
         backNavigation.reset()
         inputModeManager.requestInputMode(InputMode.Keyboard)
@@ -617,7 +623,7 @@ private fun SeasonvarContent(
     }
 
     fun navigateBack() {
-        pendingHistoryQuery = null
+        pendingSearchFocus.value = null
         startupPending = false
         if ((searching || section == Section.ACCOUNT) && !detailsOpen && imeVisible) {
             keyboard?.hide()
@@ -646,6 +652,7 @@ private fun SeasonvarContent(
                 if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.keyCode !in setOf(
                         android.view.KeyEvent.KEYCODE_WAKEUP, android.view.KeyEvent.KEYCODE_SLEEP, android.view.KeyEvent.KEYCODE_POWER)) {
                     startupPending = false
+                    if (pendingSearchFocus.value != null) pendingSearchFocus.value = null
                 }
                 false
             }
@@ -671,7 +678,15 @@ private fun SeasonvarContent(
             horizontalArrangement = Arrangement.spacedBy(d.contentGap)) {
             MainMenu(visibleMenuGroups, visibleMenuPages, section, accountSession, focus, browseCatalog != null,
                 onMenuFocus = { menuOwnsInput = true; ru.seasonvar.tv.diagnostics.startupMark("first_menu_focus") },
-                onSearch = { startupPending = false; pendingHistoryQuery = null; backNavigation.reset(); detailsOpen = false; section = Section.SEARCH; searchEditRequest++ },
+                onSearch = {
+                    startupPending = false
+                    pendingSearchFocus.value = null
+                    backNavigation.reset()
+                    detailsOpen = false
+                    // При новом входе модель покажет историю после активации раздела.
+                    searchEditRequest = if (!searching && searchState.recentQueries.isNotEmpty()) 0 else searchEditRequest + 1
+                    section = Section.SEARCH
+                },
                 onBrowse = {
                     startupPending = false; backNavigation.reset(); selectSection(Section.CATALOG)
                     scope.launch { repeat(2) { withFrameNanos { } }; if (section == Section.CATALOG) focus.browseFiltersFocus.requestFocus() }
@@ -741,14 +756,33 @@ private fun SeasonvarContent(
                         historyClear = if (personalFeed == PersonalFeed.HISTORY) historyClear else null,
                         onLayoutChange = { backNavigation.reset(); onCatalogLayoutChange(section, catalogLayout.other()) },
                         onEnterContent = ::enterContent,
-                        onSearchQuery = { pendingHistoryQuery = null; onSearchQuery(it) },
-                        onSearchSubmit = { keyboard?.hide(); onSearchSubmit(); if (state.entries.isNotEmpty()) enterContent() },
-                        onSearchResults = { keyboard?.hide(); if (searchState.showHistory) {
-                            if (searchState.recentQueries.isNotEmpty()) focus.searchHistoryFocus.requestFocus()
-                        } else if (state.entries.isNotEmpty()) enterContent() },
+                        onSearchQuery = { pendingSearchFocus.value = null; onSearchQuery(it) },
+                        onSearchSubmit = { submitSearch() },
+                        onSearchResults = {
+                            keyboard?.hide()
+                            when {
+                                searchState.showHistory -> if (searchState.recentQueries.isNotEmpty()) focus.searchHistoryFocus.requestFocus()
+                                state.entries.isNotEmpty() -> enterContent()
+                                state.failure != null -> focus.retryFocus.requestFocus()
+                            }
+                        },
                         onSearchRemember = onSearchRemember,
-                        onSearchRecall = { pendingHistoryQuery = it; keyboard?.hide(); onSearchRecall(it) }, onSearchClearHistory = onSearchClearHistory,
-                        onRefresh = { if (previewLocked) onCheckAccount() else if (browsing) browseCatalog?.refresh() else if (searching) onSearchSubmit() else if (smart) onSmartRefresh() else if (personalFeed != null) onPersonalRefresh(personalFeed) else onRefresh(activeFeed) },
+                        onSearchRecall = {
+                            pendingSearchFocus.value = SearchFocusRequest(it, fromHistory = true)
+                            keyboard?.hide()
+                            onSearchRecall(it)
+                        }, onSearchClearHistory = onSearchClearHistory,
+                        onRefresh = {
+                            when {
+                                previewLocked -> onCheckAccount()
+                                browsing -> browseCatalog?.refresh()
+                                searching && state.failure != null && selected == null -> submitSearch()
+                                searching -> onSearchSubmit()
+                                smart -> onSmartRefresh()
+                                personalFeed != null -> onPersonalRefresh(personalFeed)
+                                else -> onRefresh(activeFeed)
+                            }
+                        },
                         onLoadMore = { personalFeed?.let(onPersonalMore) },
                         onFocused = { if (latestCatalogKey == catalogKey) selectEntry(it.key) }, onOpen = { openDetails(it) },
                         onActions = { selectEntry(it.key); openSeriesActions(it) }, onBackdropSource = onBackdropSource,
@@ -1080,7 +1114,15 @@ internal fun CatalogPane(
                 if (!browsing) ThemeButton(
                     stringResource(if (layout == CatalogLayout.STRIP) R.string.catalog_show_grid else R.string.catalog_show_strip),
                     onLayoutChange,
-                    Modifier.focusRequester(layoutFocus).focusProperties { left = if (historyClear != null) clearFocus else if (filters != null) filterFocus else menuFocus; right = refreshFocus }
+                    Modifier.focusRequester(layoutFocus).focusProperties {
+                        left = when {
+                            searchHeader != null -> cardsUpFocus
+                            historyClear != null -> clearFocus
+                            filters != null -> filterFocus
+                            else -> menuFocus
+                        }
+                        right = refreshFocus
+                    }
                         .semantics { stateDescription = layoutLabel }.then(enterCards),
                     icon = if (layout == CatalogLayout.GRID) R.drawable.ic_catalog_grid else R.drawable.ic_catalog_strip,
                 )
@@ -1129,7 +1171,7 @@ internal fun CatalogPane(
                     ThemeButton(
                         stringResource(SharedR.string.retry), onRefresh,
                         Modifier.width(d.buttonWidth).height(d.navigationButtonHeight)
-                            .focusRequester(retryFocus),
+                            .focusRequester(retryFocus).focusProperties { if (searchHeader != null) up = cardsUpFocus },
                         loading = state.loading,
                     )
                 }

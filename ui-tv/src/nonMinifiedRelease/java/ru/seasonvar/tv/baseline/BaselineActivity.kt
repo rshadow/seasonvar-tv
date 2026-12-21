@@ -20,6 +20,7 @@ import ru.seasonvar.tv.ui.details.SeriesDetailsViewModel
 import ru.seasonvar.tv.ui.account.AccountUiState
 import ru.seasonvar.tv.ui.navigation.PersonalStartPreview
 import ru.seasonvar.tv.ui.navigation.Section
+import ru.seasonvar.tv.ui.search.SearchUiState
 import ru.seasonvar.tv.ui.settings.InterfaceTheme
 import java.time.LocalDate
 import java.util.Locale
@@ -44,6 +45,7 @@ class BaselineActivity : ComponentActivity() {
         val theme = if (intent.getBooleanExtra("glass", false)) InterfaceTheme.GLASS else InterfaceTheme.CLASSIC
         val layout = if (intent.getBooleanExtra("grid", false)) CatalogLayout.GRID else CatalogLayout.STRIP
         val cachedStart = intent.getBooleanExtra("cached_personal_start", false)
+        val startPage = if (intent.getBooleanExtra("search", false)) Section.TODAY else Section.TOP
         val rows = (1..250).map { index ->
             SeriesEntry(index.toString(), "https://seasonvar.ru/serial-$index-Fixture.html",
                 "Карточка " + String.format(Locale.ROOT, "%03d", index), 1, "",
@@ -66,6 +68,9 @@ class BaselineActivity : ComponentActivity() {
         val preview = if (cachedStart) PersonalStartPreview(Section.RESUME, "12", page.copy(cached = true)) else null
         setContent {
             var layouts by remember { mutableStateOf(Section.entries.associateWith { layout }) }
+            var search by remember {
+                mutableStateOf(SearchUiState(recentQueries = listOf("Тестовый запрос"), showHistory = true, focusHistoryOnShow = true))
+            }
             val waitingForAccount = cachedStart && !accountConfirmed
             val personalPages = when {
                 waitingForAccount -> emptyMap()
@@ -76,8 +81,9 @@ class BaselineActivity : ComponentActivity() {
                 }
                 else -> remember { PersonalFeed.entries.associateWith { page } }
             }
-            SeasonvarApp(PublicFeed.entries.associateWith { page }, {}, startPage = preview?.section ?: Section.TOP,
+            SeasonvarApp(PublicFeed.entries.associateWith { page }, {}, startPage = preview?.section ?: startPage,
                 interfaceTheme = theme, imagePrefetchEnabled = true,
+                searchState = search, onSearchRecall = { search = SearchUiState(query = it, results = page) },
                 catalogLayouts = layouts, onCatalogLayoutChange = { section, value -> layouts = layouts + (section to value) },
                 accountSession = if (waitingForAccount) AccountSession()
                     else AccountSession(AccountUser(if (cachedStart) "12" else "fixture", "Проверка", null), 1),
