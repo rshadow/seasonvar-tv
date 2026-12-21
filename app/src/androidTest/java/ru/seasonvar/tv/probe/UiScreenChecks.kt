@@ -27,7 +27,6 @@ import ru.seasonvar.tv.ui.menuGroupTitle
 import ru.seasonvar.tv.ui.navigation.MenuGroup
 import ru.seasonvar.tv.ui.navigation.MenuOrder
 import ru.seasonvar.tv.ui.navigation.Section
-import ru.seasonvar.tv.ui.search.SearchUiState
 import java.security.KeyStore
 import java.util.concurrent.atomic.AtomicReference
 
@@ -40,7 +39,6 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         SeasonvarApp(PublicFeed.entries.associateWith { state }, {}, startPage = page,
             loadDescription = { SeriesDescription(listOf("Синтетическое описание для проверки общего движка.")) },
             accountSession = account, personalStates = PersonalFeed.entries.associateWith { state }, smartState = state,
-            searchState = SearchUiState(showHistory = true, recentQueries = listOf("Комедия", "Сериал")),
             translationSettingsModel = translations, updateModel = update,
             personalFilters = PersonalFeed.entries.filter { it != PersonalFeed.HISTORY }.associateWith { filterController },
             publicFilters = mapOf(PublicFeed.BEST to filterController),
@@ -70,8 +68,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         }
         root(Section.TODAY, CatalogUiState(loading = false, failure = LoadFailure.NETWORK))
         centered(text(SharedR.string.retry)); capture("catalog-error")
-        root(Section.TODAY); click(text(R.string.search_title)); capture("search-history")
-        centered(text(R.string.search_history_clear))
+        ui.searchNavigation(fixture)
     } }
 
     fun settingsNavigation() = with(ui) { with(fixture) {

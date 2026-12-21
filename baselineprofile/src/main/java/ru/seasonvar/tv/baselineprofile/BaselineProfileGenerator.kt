@@ -64,6 +64,31 @@ class BaselineProfileGenerator {
         }
     }
 
+    @Test fun searchNavigation() {
+        check(Build.MODEL.contains("sdk", true))
+        profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {
+            pressHome()
+            startActivityAndWait(Intent().setClassName(packageName, "ru.seasonvar.tv.baseline.BaselineActivity")
+                .putExtra("search", true))
+            check(device.wait(Until.hasObject(By.focused(true).hasDescendant(By.text("Сегодня"))), 10_000))
+            device.pressDPadUp()
+            device.pressDPadCenter()
+            val recent = By.focused(true).hasDescendant(By.text("Тестовый запрос"))
+            check(device.wait(Until.hasObject(recent), 10_000))
+            device.pressBack()
+            check(device.wait(Until.gone(recent), 10_000))
+            device.pressDPadCenter()
+            check(device.wait(Until.hasObject(recent), 10_000))
+            device.pressDPadCenter()
+            val card = By.focused(true).hasDescendant(By.text("Карточка 001"))
+            check(device.wait(Until.hasObject(card), 10_000))
+            device.pressDPadUp()
+            check(device.wait(Until.hasObject(By.clazz("android.widget.EditText").focused(true)), 10_000))
+            device.pressDPadDown()
+            check(device.wait(Until.hasObject(card), 10_000))
+        }
+    }
+
     @Test fun navigation() {
         check(Build.MODEL.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {

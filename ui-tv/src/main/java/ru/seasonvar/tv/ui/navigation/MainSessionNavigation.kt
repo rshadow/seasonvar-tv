@@ -58,16 +58,25 @@ internal suspend fun syncMainAccountNavigation(account: AccountSession, hiddenSe
     }
 }
 
+internal class SearchFocusRequest(val query: String, val fromHistory: Boolean = false)
+
 @Composable
-internal fun MainSearchNavigation(searching: Boolean, searchState: SearchUiState, pending: MutableState<String?>,
-    focus: MainFocus, keyboard: SoftwareKeyboardController?, onEnterContent: () -> Unit) {
-    LaunchedEffect(pending.value, searchState.showHistory, searchState.query, searchState.results.loading, searchState.results.loaded, searchState.results.failure) {
-        if (!searchState.showHistory && pending.value == searchState.query && !searchState.results.loading &&
-            (searchState.results.loaded || searchState.results.failure != null)) {
-            pending.value = null
-            keyboard?.hide()
-            if (searchState.results.entries.isNotEmpty()) onEnterContent() else focus.refreshFocus.requestFocus()
+internal fun MainSearchNavigation(searching: Boolean, searchState: SearchUiState, hasCards: Boolean, pending: MutableState<SearchFocusRequest?>,
+    focus: MainFocus, keyboard: SoftwareKeyboardController?, focusResults: suspend () -> Unit) {
+    val request = pending.value
+    val results = searchState.results
+    LaunchedEffect(searching, request, searchState.showHistory, searchState.query, results.loading, results.loaded, results.failure, hasCards) {
+        if (!searching || request == null || request.query != searchState.query || searchState.showHistory ||
+            results.loading || (!results.loaded && results.failure == null)) return@LaunchedEffect
+        // parsedCatalogState может опубликовать карточки позже ответа сервера.
+        if (results.entries.isNotEmpty() && !hasCards) return@LaunchedEffect
+        keyboard?.hide()
+        when {
+            results.entries.isNotEmpty() -> focusResults()
+            request.fromHistory -> focus.refreshFocus.requestFocus()
+            else -> focus.searchInputFocus.requestFocus()
         }
+        if (pending.value === request) pending.value = null
     }
     LaunchedEffect(searching, searchState.showHistory, searchState.focusHistoryOnShow) {
         if (!searching) pending.value = null

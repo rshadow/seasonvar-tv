@@ -186,7 +186,8 @@ class TvRoot(private val host: ComponentActivity) {
                 cardData = container.cardData,
                 searchState = search,
                 onSearchQuery = searchModel::queryChanged,
-                onSearchSubmit = searchModel::submit,
+                // Последний символ мог попасть в модель до следующей рекомпозиции поля.
+                onSearchSubmit = { searchModel.submit(); searchModel.state.value.query },
                 onSearchRecall = searchModel::recall, onSearchClearHistory = searchModel::clearHistory,
                 onSearchRemember = searchModel::rememberCurrentQuery,
                 onSearchSelected = searchModel::setSectionSelected,

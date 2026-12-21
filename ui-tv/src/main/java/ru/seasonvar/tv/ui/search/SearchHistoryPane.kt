@@ -19,7 +19,8 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
 internal fun SearchHistoryPane(queries: List<String>, clearing: Boolean, firstFocus: FocusRequester,
-    inputFocus: FocusRequester, menuFocus: FocusRequester, focusOnShow: Boolean, onRecall: (String) -> Unit, onClear: () -> Unit) {
+    inputFocus: FocusRequester, menuFocus: FocusRequester, focusOnShow: Boolean, enterRequest: Int,
+    onRecall: (String) -> Unit, onClear: () -> Unit) {
     val d = SeasonvarTheme.dimensions
     val clear = remember { FocusRequester() }
     var lastFocused by remember { mutableStateOf(firstFocus) }
@@ -46,8 +47,11 @@ internal fun SearchHistoryPane(queries: List<String>, clearing: Boolean, firstFo
             }
         }
     }
-    LaunchedEffect(queries.isEmpty(), focusOnShow) {
+    // Стирание текста показывает историю без смены фокуса. Повторный OK на лупе возвращает в список.
+    val initialRequest = remember { enterRequest }
+    LaunchedEffect(queries.isEmpty(), focusOnShow, enterRequest) {
         repeat(2) { withFrameNanos { } }
-        if (queries.isEmpty()) inputFocus.requestFocus() else if (focusOnShow) firstFocus.requestFocus()
+        if (queries.isEmpty()) inputFocus.requestFocus()
+        else if (focusOnShow || enterRequest != initialRequest) lastFocused.requestFocus()
     }
 }

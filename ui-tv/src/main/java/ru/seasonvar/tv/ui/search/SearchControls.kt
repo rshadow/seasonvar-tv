@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -23,15 +24,18 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.*
-import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ThemeButton
@@ -40,12 +44,13 @@ import ru.seasonvar.tv.ui.showShortMessage
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun SearchControls(
     query: String,
     onQuery: (String) -> Unit,
     inputFocus: FocusRequester,
+    layoutFocus: FocusRequester,
     menuFocus: FocusRequester,
     editRequest: Int,
     onSubmit: () -> Unit,
@@ -64,6 +69,7 @@ internal fun SearchControls(
     val microphoneFocus = remember { FocusRequester() }
     var handledEditRequest by remember { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     ShortMessageEffect(if (historyFailed) stringResource(R.string.search_history_error) else null)
     val title = stringResource(R.string.search_title)
@@ -79,17 +85,29 @@ internal fun SearchControls(
         microphoneFocus.requestFocus()
     }
     fun edit() {
+        editing = true
         inputMode.requestInputMode(InputMode.Keyboard)
         inputFocus.requestFocus()
-        scope.launch { withFrameNanos { }; keyboard?.show() }
+        scope.launch {
+            withFrameNanos { }
+            if (focused && editing) keyboard?.show()
+        }
     }
-    LaunchedEffect(editRequest, historyLoading) {
+    // У BasicTextField с параметром value фокус сам запускает IME. Ждём OK или касания
+    // до начала сеанса, иначе запоздалый показ клавиатуры может перекрыть выдачу.
+    val searchInput = remember(inputMode) {
+        PlatformTextInputInterceptor { request, next ->
+            snapshotFlow { editing || inputMode.inputMode == InputMode.Touch }.first { it }
+            next.startInputMethod(request)
+        }
+    }
+    LaunchedEffect(editRequest, historyLoading, showHistory) {
         if (editRequest > 0 && editRequest != handledEditRequest && !historyLoading) {
             handledEditRequest = editRequest
             if (!showHistory) { withFrameNanos { }; edit() }
         }
     }
-    Column(Modifier.fillMaxWidth()) {
+    InterceptPlatformTextInput(searchInput) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
             ThemeButton(
@@ -124,11 +142,17 @@ internal fun SearchControls(
                 modifier = Modifier.weight(1f).height(d.navigationButtonHeight)
                     .focusRequester(inputFocus)
                     .focusProperties { left = microphoneFocus }
-                    .onFocusChanged { focused = it.isFocused }
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (!focused) editing = false
+                    }
                     .onPreviewKeyEvent {
                         when {
                             it.key == Key.DirectionLeft && !imeVisible && it.type == KeyEventType.KeyDown -> {
                                 microphoneFocus.requestFocus(); true
+                            }
+                            it.key == Key.DirectionRight && !imeVisible && !showHistory && it.type == KeyEventType.KeyDown -> {
+                                layoutFocus.requestFocus(); true
                             }
                             it.key == Key.DirectionCenter -> {
                                 if (it.type == KeyEventType.KeyDown) edit()
