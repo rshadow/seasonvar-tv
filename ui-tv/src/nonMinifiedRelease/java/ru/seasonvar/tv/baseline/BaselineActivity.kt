@@ -83,7 +83,9 @@ class BaselineActivity : ComponentActivity() {
             }
             SeasonvarApp(PublicFeed.entries.associateWith { page }, {}, startPage = preview?.section ?: startPage,
                 interfaceTheme = theme, imagePrefetchEnabled = true,
-                searchState = search, onSearchRecall = { search = SearchUiState(query = it, results = page) },
+                searchState = search,
+                onSearchRecall = { search = search.copy(query = it, results = page, showHistory = false, focusHistoryOnShow = false) },
+                onSearchQuery = { search = search.copy(query = it, results = CatalogUiState(loading = false), showHistory = it.isBlank()) },
                 catalogLayouts = layouts, onCatalogLayoutChange = { section, value -> layouts = layouts + (section to value) },
                 accountSession = if (waitingForAccount) AccountSession()
                     else AccountSession(AccountUser(if (cachedStart) "12" else "fixture", "Проверка", null), 1),

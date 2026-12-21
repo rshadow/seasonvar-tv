@@ -75,6 +75,8 @@ class BaselineProfileGenerator {
             device.pressDPadCenter()
             val recent = By.focused(true).hasDescendant(By.text("Тестовый запрос"))
             check(device.wait(Until.hasObject(recent), 10_000))
+            val clear = By.desc("Очистить строку поиска")
+            check(device.hasObject(clear) && device.hasObject(By.desc("Обновить")))
             device.pressBack()
             check(device.wait(Until.gone(recent), 10_000))
             device.pressDPadCenter()
@@ -83,9 +85,18 @@ class BaselineProfileGenerator {
             val card = By.focused(true).hasDescendant(By.text("Карточка 001"))
             check(device.wait(Until.hasObject(card), 10_000))
             device.pressDPadUp()
-            check(device.wait(Until.hasObject(By.clazz("android.widget.EditText").focused(true)), 10_000))
+            val field = By.clazz("android.widget.EditText").focused(true)
+            check(device.wait(Until.hasObject(field), 10_000))
             device.pressDPadDown()
             check(device.wait(Until.hasObject(card), 10_000))
+            device.pressDPadUp()
+            device.pressDPadRight()
+            check(device.wait(Until.hasObject(By.focused(true).hasDescendant(clear)), 10_000))
+            device.pressDPadCenter()
+            check(device.wait(Until.hasObject(field), 10_000))
+            check(device.wait(Until.gone(By.clazz("android.widget.EditText").text("Тестовый запрос")), 10_000))
+            check(device.hasObject(clear) && device.hasObject(By.desc("Обновить")))
+            check(device.wait(Until.hasObject(By.text("Тестовый запрос")), 10_000))
         }
     }
 

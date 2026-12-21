@@ -16,12 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.seasonvar.core.R
@@ -234,6 +237,7 @@ internal class SearchResultsScroll {
 internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
     val scroll = model.searchScroll
     val keyboard = LocalSoftwareKeyboardController.current
+    val inputFocus = remember { FocusRequester() }
     val search = model.search
     val state by search.state.collectAsStateWithLifecycle()
     fun submit() { keyboard?.hide(); search.submit() }
@@ -242,7 +246,17 @@ internal fun MobileSearch(model: MobileBrowseModel, prefetchImages: Boolean, onM
             verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = state.query, onValueChange = search::queryChanged,
                 label = { Text("Название сериала") }, singleLine = true,
-                modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier.weight(1f).focusRequester(inputFocus),
+                trailingIcon = {
+                    IconButton(enabled = state.query.isNotEmpty(), onClick = {
+                        search.queryChanged("")
+                        inputFocus.requestFocus()
+                        keyboard?.show()
+                    }) {
+                        Icon(painterResource(R.drawable.ic_search_clear), stringResource(R.string.search_clear_query))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit() }))
             Button(onClick = ::submit, enabled = state.query.isNotBlank()) { Text("Найти") }
         }
