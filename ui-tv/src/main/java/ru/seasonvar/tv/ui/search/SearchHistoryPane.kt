@@ -48,10 +48,12 @@ internal fun SearchHistoryPane(queries: List<String>, clearing: Boolean, firstFo
         }
     }
     // Стирание текста показывает историю без смены фокуса. Повторный OK на лупе возвращает в список.
-    val initialRequest = remember { enterRequest }
+    var handledRequest by remember { mutableIntStateOf(enterRequest) }
     LaunchedEffect(queries.isEmpty(), focusOnShow, enterRequest) {
+        val reenter = enterRequest != handledRequest
+        handledRequest = enterRequest
         repeat(2) { withFrameNanos { } }
         if (queries.isEmpty()) inputFocus.requestFocus()
-        else if (focusOnShow || enterRequest != initialRequest) lastFocused.requestFocus()
+        else if (focusOnShow || reenter) lastFocused.requestFocus()
     }
 }

@@ -32,11 +32,14 @@ import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import ru.seasonvar.core.R as SharedR
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ThemeButton
 import ru.seasonvar.tv.ui.ShortMessageEffect
@@ -50,6 +53,7 @@ internal fun SearchControls(
     query: String,
     onQuery: (String) -> Unit,
     inputFocus: FocusRequester,
+    clearFocus: FocusRequester,
     layoutFocus: FocusRequester,
     menuFocus: FocusRequester,
     editRequest: Int,
@@ -70,6 +74,9 @@ internal fun SearchControls(
     var handledEditRequest by remember { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    // Сохраняем выделение и незавершённый ввод IME между обновлениями выдачи.
+    var editor by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    val value = if (editor.text == query) editor else TextFieldValue(query, TextRange(query.length))
     val context = LocalContext.current
     ShortMessageEffect(if (historyFailed) stringResource(R.string.search_history_error) else null)
     val title = stringResource(R.string.search_title)
@@ -84,7 +91,8 @@ internal fun SearchControls(
         inputMode.requestInputMode(InputMode.Keyboard)
         microphoneFocus.requestFocus()
     }
-    fun edit() {
+    fun edit(text: String = query) {
+        editor = TextFieldValue(text, TextRange(text.length))
         editing = true
         inputMode.requestInputMode(InputMode.Keyboard)
         inputFocus.requestFocus()
@@ -137,8 +145,11 @@ internal fun SearchControls(
                 icon = R.drawable.ic_mic,
             )
             BasicTextField(
-                value = query,
-                onValueChange = onQuery,
+                value = value,
+                onValueChange = {
+                    editor = it
+                    if (it.text != value.text) onQuery(it.text)
+                },
                 modifier = Modifier.weight(1f).height(d.navigationButtonHeight)
                     .focusRequester(inputFocus)
                     .focusProperties { left = microphoneFocus }
@@ -151,8 +162,9 @@ internal fun SearchControls(
                             it.key == Key.DirectionLeft && !imeVisible && it.type == KeyEventType.KeyDown -> {
                                 microphoneFocus.requestFocus(); true
                             }
-                            it.key == Key.DirectionRight && !imeVisible && !showHistory && it.type == KeyEventType.KeyDown -> {
-                                layoutFocus.requestFocus(); true
+                            it.key == Key.DirectionRight && !imeVisible && it.type == KeyEventType.KeyDown -> {
+                                if (query.isNotEmpty()) clearFocus.requestFocus() else layoutFocus.requestFocus()
+                                true
                             }
                             it.key == Key.DirectionCenter -> {
                                 if (it.type == KeyEventType.KeyDown) edit()
@@ -181,6 +193,25 @@ internal fun SearchControls(
                         inner()
                     }
                 },
+            )
+            ThemeButton(
+                stringResource(SharedR.string.search_clear_query),
+                enabled = query.isNotEmpty(),
+                onClick = {
+                    onQuery("")
+                    edit("")
+                },
+                modifier = Modifier.focusRequester(clearFocus)
+                    .focusProperties {
+                        left = inputFocus
+                        right = layoutFocus
+                    }
+                    .onPreviewKeyEvent {
+                        if (it.key == Key.DirectionDown && it.type == KeyEventType.KeyDown) {
+                            onResults(); true
+                        } else false
+                    },
+                icon = SharedR.drawable.ic_search_clear,
             )
         }
     }

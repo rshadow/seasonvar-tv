@@ -761,8 +761,18 @@ private fun SeasonvarContent(
                         onSearchResults = {
                             keyboard?.hide()
                             when {
-                                searchState.showHistory -> if (searchState.recentQueries.isNotEmpty()) focus.searchHistoryFocus.requestFocus()
-                                state.entries.isNotEmpty() -> enterContent()
+                                searchState.showHistory -> if (!searchState.historyLoading && searchState.recentQueries.isNotEmpty()) {
+                                    focus.searchHistoryFocus.requestFocus()
+                                }
+                                selected != null -> {
+                                    // Не откладываем фокус на уже видимой карточке за следующим нажатием пульта.
+                                    inputModeManager.requestInputMode(InputMode.Keyboard)
+                                    val key = catalogKey + "|" + selected.key
+                                    val visible = if (catalogLayout == CatalogLayout.GRID) {
+                                        gridState.layoutInfo.visibleItemsInfo.any { it.key == key }
+                                    } else listState.layoutInfo.visibleItemsInfo.any { it.key == key }
+                                    if (!visible || focus.cards[key]?.requestFocus() != true) enterContent()
+                                }
                                 state.failure != null -> focus.retryFocus.requestFocus()
                             }
                         },
@@ -973,6 +983,7 @@ internal fun CatalogPane(
     browsing: Boolean = false,
     inlineFilters: (@Composable () -> Unit)? = null,
     searchHeader: (@Composable () -> Unit)? = null,
+    searchClearFocus: FocusRequester? = null,
     historyContent: (@Composable () -> Unit)? = null,
     smart: Boolean = false,
     personalFeed: PersonalFeed? = null,
@@ -1088,15 +1099,17 @@ internal fun CatalogPane(
             Row(Modifier.weight(1f).padding(end = d.spacingSmall), verticalAlignment = Alignment.CenterVertically) {
                 if (searchHeader != null) {
                     Box(Modifier.weight(1f)) { searchHeader() }
-                    if (metadata.isNotEmpty()) Text(metadata, style = MaterialTheme.typography.bodySmall,
+                    // Счётчик получает место до загрузки, чтобы поле и крестик не двигались.
+                    Text(metadata, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                         color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = d.menuWidth))
+                        modifier = Modifier.width(d.headerButtonSize))
                 } else CatalogHeading(if (actorName != null) stringResource(R.string.actor_series_heading, actorName)
                     else stringResource(strings.title), metadata, Modifier.fillMaxWidth())
             }
-            if (historyContent == null) Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
+                val canRefresh = searchHeader == null || !query.isNullOrBlank()
                 val enterCards = Modifier.onPreviewKeyEvent {
-                    if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && selected != null) {
+                    if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && (selected != null || searchHeader != null)) {
                         onEnterContent(); true
                     } else false
                 }
@@ -1116,12 +1129,12 @@ internal fun CatalogPane(
                     onLayoutChange,
                     Modifier.focusRequester(layoutFocus).focusProperties {
                         left = when {
-                            searchHeader != null -> cardsUpFocus
+                            searchHeader != null -> searchClearFocus ?: cardsUpFocus
                             historyClear != null -> clearFocus
                             filters != null -> filterFocus
                             else -> menuFocus
                         }
-                        right = refreshFocus
+                        right = if (canRefresh) refreshFocus else FocusRequester.Cancel
                     }
                         .semantics { stateDescription = layoutLabel }.then(enterCards),
                     icon = if (layout == CatalogLayout.GRID) R.drawable.ic_catalog_grid else R.drawable.ic_catalog_strip,
@@ -1130,6 +1143,7 @@ internal fun CatalogPane(
                     stringResource(if (state.moreFailure != null) SharedR.string.retry else R.string.refresh), onRefresh,
                     Modifier.focusRequester(refreshFocus).focusProperties { left = layoutFocus; right = FocusRequester.Cancel }.then(enterCards),
                     icon = R.drawable.ic_reload,
+                    enabled = canRefresh,
                     loading = state.loading || state.loadingMore,
                 )
             }

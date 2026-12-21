@@ -45,8 +45,9 @@ internal fun MainCatalogContent(state: CatalogUiState, selected: SeriesEntry?, s
         resourceContext = resourceContext,
         cardMetrics = cardMetrics, layout = layout, gridState = position.grid, layoutFocus = focus.layoutFocus,
         cardsUpFocus = if (searching) focus.searchInputFocus else cardsUpFocus.value,
+        searchClearFocus = focus.searchClearFocus.takeIf { searching && searchState.query.isNotEmpty() },
         onLayoutChange = onLayoutChange,
-        onEnterContent = onEnterContent,
+        onEnterContent = if (searching) onSearchResults else onEnterContent,
         inlineFilters = if (browsing && browseCatalog != null) ({
             ru.seasonvar.tv.ui.catalog.BrowseCatalogFilters(browseState, browseCatalog, signedIn,
                 focus.layoutFocus, focus.browseFiltersFocus, focus.refreshFocus, focus.browseFocus) { button ->
@@ -65,6 +66,7 @@ internal fun MainCatalogContent(state: CatalogUiState, selected: SeriesEntry?, s
                 historyFailed = searchState.historyFailed,
                 onCommit = onSearchRemember,
                 inputFocus = focus.searchInputFocus,
+                clearFocus = focus.searchClearFocus,
                 layoutFocus = focus.layoutFocus,
                 menuFocus = focus.searchFocus,
                 editRequest = searchEditRequest,

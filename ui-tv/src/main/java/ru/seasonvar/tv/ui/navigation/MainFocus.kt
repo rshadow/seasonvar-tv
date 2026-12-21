@@ -17,6 +17,7 @@ internal class MainFocus {
     val personalFocus = PersonalFeed.entries.associateWith { FocusRequester() }
     val menuBringIntoView = Section.entries.associateWith { BringIntoViewRequester() }
     val searchInputFocus = FocusRequester()
+    val searchClearFocus = FocusRequester()
     val searchHistoryFocus = FocusRequester()
     val todayFocus = FocusRequester()
     val updatesFocus = FocusRequester()
