@@ -24,6 +24,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -43,6 +45,7 @@ import ru.seasonvar.tv.ui.ShortMessageEffect
 import ru.seasonvar.tv.SeasonvarApplication
 import ru.seasonvar.tv.data.playback.MarkEvent
 import ru.seasonvar.tv.data.playback.PlaybackRequest
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSession
 import ru.seasonvar.tv.data.playback.navigationResult
 import ru.seasonvar.tv.data.playback.playbackRequestFrom
@@ -54,10 +57,13 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
+    private enum class PlayerMenu { SPEED, SCALE }
+
     private val speedFocus = FocusRequester()
-    private var speedFocused = false
-    private var restoreSpeedFocus by mutableStateOf(false)
-    private var speedMenuOpen by mutableStateOf(false)
+    private val scaleFocus = FocusRequester()
+    private var focusedButton: PlayerMenu? = null
+    private var restoreMenuFocus by mutableStateOf<PlayerMenu?>(null)
+    private var openMenu by mutableStateOf<PlayerMenu?>(null)
     private var navigatingControls = false
     private val seekKeys by lazy {
         SeekKeySequence(resources.getInteger(R.integer.seasonvar_player_seek_pulse_gap_ms).toLong(),
@@ -90,7 +96,7 @@ class PlayerActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (speedMenuOpen) closeSpeedMenu() else finish() }
+            override fun handleOnBackPressed() { if (openMenu != null) closeMenu() else finish() }
         })
         setContent {
             val playbackState by session.state.collectAsStateWithLifecycle()
@@ -147,6 +153,7 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }, update = { native ->
                         applyPlayerAppearance(native, appearance)
+                        native.applyPlaybackScale(playbackState.scale)
                         native.setShowRewindButton(showPlayerControls)
                         native.setShowFastForwardButton(showPlayerControls)
                         native.setShowNextButton(showPlayerControls)
@@ -185,22 +192,17 @@ class PlayerActivity : ComponentActivity() {
                         }
                     }
                     if (controlsVisible && playbackState.controlsAvailable) {
-                        ThemeButton(stringResource(playbackSpeedLabel(currentSpeed)), {
-                            view?.controllerShowTimeoutMs = 0
-                            speedMenuOpen = true
-                        }, Modifier.align(Alignment.BottomEnd).padding(d.spacingSmall)
-                            .height(d.headerButtonSize).focusRequester(speedFocus)
-                            .onFocusChanged {
-                                speedFocused = it.isFocused
-                                if (it.isFocused) {
-                                    navigatingControls = true
-                                    view?.showController()
-                                }
-                            }.focusProperties {
-                                left = FocusRequester.Cancel; right = FocusRequester.Cancel
-                                down = FocusRequester.Cancel
-                            }, enabled = playbackState.canChooseSpeed,
-                            showOutline = false)
+                        Row(Modifier.align(Alignment.BottomEnd).padding(d.spacingSmall),
+                            horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
+                            val scaleLabel = stringResource(playbackScaleLabel(playbackState.scale))
+                            ThemeButton(stringResource(SharedR.string.playback_scale_button), { showMenu(PlayerMenu.SCALE) },
+                                Modifier.height(d.headerButtonSize).menuButton(PlayerMenu.SCALE)
+                                    .semantics { stateDescription = scaleLabel },
+                                enabled = playbackState.canChooseScale, showOutline = false)
+                            ThemeButton(stringResource(playbackSpeedLabel(currentSpeed)), { showMenu(PlayerMenu.SPEED) },
+                                Modifier.height(d.headerButtonSize).menuButton(PlayerMenu.SPEED),
+                                enabled = playbackState.canChooseSpeed, showOutline = false)
+                        }
                     }
                     if (completionVisible) {
                         Column(Modifier.align(Alignment.BottomEnd).padding(d.spacingLarge).width(d.playerAutoNextWidth)
@@ -240,16 +242,15 @@ class PlayerActivity : ComponentActivity() {
                     }
                     else if (failure == null) { withFrameNanos { }; surface.requestFocus() }
                 }
-                LaunchedEffect(restoreSpeedFocus) {
-                    if (restoreSpeedFocus) {
-                        repeat(2) { withFrameNanos { } }
-                        if (controlsVisible && playbackState.controlsAvailable) {
-                            speedFocus.requestFocus()
-                        }
-                        restoreSpeedFocus = false
+                LaunchedEffect(restoreMenuFocus) {
+                    val target = restoreMenuFocus ?: return@LaunchedEffect
+                    repeat(2) { withFrameNanos { } }
+                    if (controlsVisible && playbackState.controlsAvailable) {
+                        buttonFocus(target).requestFocus()
                     }
+                    restoreMenuFocus = null
                 }
-                if (speedMenuOpen) {
+                if (openMenu == PlayerMenu.SPEED) {
                     val speeds = container.appSettings.playbackSpeeds
                     val defaultSpeed by speeds.defaultSpeed.collectAsStateWithLifecycle()
                     SettingsChoiceDialog<PlaybackSpeed?>(SharedR.string.playback_speed_title,
@@ -258,8 +259,19 @@ class PlayerActivity : ComponentActivity() {
                         textLabel = { playbackSpeedOptionText(this@PlayerActivity, it, defaultSpeed) },
                         onSelect = { speed ->
                             session.chooseSpeed(speed)
-                            closeSpeedMenu()
-                        }, onClose = ::closeSpeedMenu, onBack = ::closeSpeedMenu, onInteraction = {})
+                            closeMenu()
+                        }, onClose = ::closeMenu, onBack = ::closeMenu, onInteraction = {})
+                } else if (openMenu == PlayerMenu.SCALE) {
+                    val defaultScale = playbackState.defaultScale
+                    SettingsChoiceDialog<PlaybackScale?>(SharedR.string.playback_scale_title,
+                        playbackScaleOptions, playbackState.scaleOverride,
+                        label = { playbackScaleLabel(it ?: defaultScale) },
+                        textLabel = { playbackScaleOptionText(this@PlayerActivity, it, defaultScale) },
+                        optionDescription = ::playbackScaleDescription,
+                        onSelect = { scale ->
+                            session.chooseScale(scale)
+                            closeMenu()
+                        }, onClose = ::closeMenu, onBack = ::closeMenu, onInteraction = {})
                 }
                 LaunchedEffect(failure) {
                     if (failure != null) { repeat(2) { withFrameNanos { } }; retry.requestFocus() }
@@ -268,9 +280,29 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun closeSpeedMenu() {
-        speedMenuOpen = false
-        restoreSpeedFocus = true
+    private fun buttonFocus(menu: PlayerMenu) = if (menu == PlayerMenu.SPEED) speedFocus else scaleFocus
+
+    private fun Modifier.menuButton(menu: PlayerMenu) = focusRequester(buttonFocus(menu))
+        .onFocusChanged {
+            if (it.isFocused) {
+                focusedButton = menu
+                navigatingControls = true
+                view?.showController()
+            } else if (focusedButton == menu) focusedButton = null
+        }.focusProperties {
+            left = if (menu == PlayerMenu.SPEED) scaleFocus else FocusRequester.Cancel
+            right = if (menu == PlayerMenu.SCALE) speedFocus else FocusRequester.Cancel
+            down = FocusRequester.Cancel
+        }
+
+    private fun showMenu(menu: PlayerMenu) {
+        view?.controllerShowTimeoutMs = 0
+        openMenu = menu
+    }
+
+    private fun closeMenu() {
+        restoreMenuFocus = openMenu
+        openMenu = null
         view?.controllerShowTimeoutMs = resources.getInteger(R.integer.seasonvar_player_controls_timeout_ms)
         view?.showController()
     }
@@ -285,8 +317,9 @@ class PlayerActivity : ComponentActivity() {
     private fun retryPlayback() = session.retry()
 
     private fun detachPlayerView() {
-        speedMenuOpen = false
-        restoreSpeedFocus = false
+        openMenu = null
+        restoreMenuFocus = null
+        focusedButton = null
         view?.controllerShowTimeoutMs = resources.getInteger(R.integer.seasonvar_player_controls_timeout_ms)
         seekKeys.reset()
         navigatingControls = false
@@ -321,7 +354,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun handlePlaybackKey(event: KeyEvent): Boolean {
-        if (speedMenuOpen) return false
+        if (openMenu != null) return false
         val seekKey = event.keyCode in setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
         if (seekKey && event.action == KeyEvent.ACTION_UP) {
@@ -361,14 +394,14 @@ class PlayerActivity : ComponentActivity() {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     val timelineFocused = view?.findFocus()?.id == androidx.media3.ui.R.id.exo_progress
                     view?.showController()
-                    if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && (timelineFocused || speedFocused)) {
-                        if (!request?.serialId.isNullOrBlank()) speedFocus.requestFocus()
+                    if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && (timelineFocused || focusedButton != null)) {
+                        if (focusedButton == null && session.state.value.canChooseSpeed) speedFocus.requestFocus()
                     } else if (!showPlayerControls && timelineFocused) {
                         navigatingControls = false
                         view?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         view?.requestFocus()
                     } else {
-                        val target = if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || speedFocused || !showPlayerControls)
+                        val target = if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || focusedButton != null || !showPlayerControls)
                             androidx.media3.ui.R.id.exo_progress else androidx.media3.ui.R.id.exo_play_pause
                         view?.findViewById<View>(target)?.requestFocus()
                     }
@@ -377,7 +410,7 @@ class PlayerActivity : ComponentActivity() {
             }
             val controlsHandleKey = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> showPlayerControls || speedFocused
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> showPlayerControls || focusedButton != null
                 else -> false
             }
             if (navigatingControls && controlsHandleKey) {
@@ -436,7 +469,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun traceControls() {
         if (!BuildConfig.DEBUG) return
-        val focus = if (speedFocused) "speed" else when (view?.findFocus()?.id) {
+        val focus = focusedButton?.name?.lowercase() ?: when (view?.findFocus()?.id) {
             androidx.media3.ui.R.id.exo_progress -> "timeline"
             androidx.media3.ui.R.id.exo_prev -> "previous"
             androidx.media3.ui.R.id.exo_next -> "next"

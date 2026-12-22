@@ -14,6 +14,7 @@ import ru.seasonvar.tv.data.network.DnsProvider
 import ru.seasonvar.tv.data.network.ProxyConfiguration
 import ru.seasonvar.tv.ui.navigation.MenuOrder
 import ru.seasonvar.tv.ui.navigation.Section
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
@@ -41,6 +42,8 @@ internal fun SettingsPane(
     onAutoNextChange: (Boolean) -> Unit,
     playbackSpeed: PlaybackSpeed,
     onPlaybackSpeedChange: (PlaybackSpeed) -> Unit,
+    playbackScale: PlaybackScale,
+    onPlaybackScaleChange: (PlaybackScale) -> Unit,
     showPlayerControls: Boolean,
     onShowPlayerControlsChange: (Boolean) -> Unit,
     playerClockPosition: PlayerClockPosition,
@@ -82,6 +85,7 @@ internal fun SettingsPane(
         Spacer(Modifier.height(d.spacingLarge))
         PlayerSettingsSection(autoNextEnabled, onAutoNextChange, autoNextSeasonEnabled, onAutoNextSeasonChange,
             playerClockPosition, onPlayerClockPositionChange, playbackSpeed, onPlaybackSpeedChange,
+            playbackScale, onPlaybackScaleChange,
             showPlayerControls, onShowPlayerControlsChange, focus, onBack, onCloseDialog, onInteraction)
         Spacer(Modifier.height(d.spacingLarge))
         if (supportsChannels) {
@@ -114,6 +118,7 @@ internal class SettingsFocus(val start: FocusRequester, val menu: FocusRequester
     val autoSeason = FocusRequester()
     val clock = FocusRequester()
     val speed = FocusRequester()
+    val scale = FocusRequester()
     val episodeLimit = FocusRequester()
     val showPlayerControls = FocusRequester()
     val prefetch = FocusRequester()

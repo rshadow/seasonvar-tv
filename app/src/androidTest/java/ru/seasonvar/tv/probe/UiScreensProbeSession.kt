@@ -154,7 +154,8 @@ internal class UiScreensProbeSession(private val probe: Instrumentation, private
     private fun recordFailure(error: Throwable) {
         runCatching { capture("failure") }
         result.putString("failure_type", error.javaClass.simpleName); result.putString("failure_phase", phase)
-        val frame = error.stackTrace.firstOrNull { it.className.startsWith("ru.seasonvar.tv.probe.UiScreen") }
+        val frame = error.stackTrace.firstOrNull { it.className.startsWith("ru.seasonvar.tv.probe.UiScreen") ||
+            it.className == ButtonAlignmentChecks::class.java.name }
         result.putString("failure_line", frame?.lineNumber?.toString() ?: "unknown")
         frame?.let { result.putString("failure_detail", "${it.fileName}:${it.lineNumber}") }
         result.putBoolean("script_success", false)

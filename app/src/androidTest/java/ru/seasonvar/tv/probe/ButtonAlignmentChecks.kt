@@ -27,21 +27,34 @@ internal object ButtonAlignmentChecks {
         return null
     }
 
+    // У нового окна узел текста иногда доступен раньше координат отдельных символов.
+    // Ждём только данные для измерения. Само выравнивание проверяем один раз.
     private fun geometry(probe: Instrumentation, label: String): Pair<Rect, RectF> {
-        val text = checkNotNull(find(probe.uiAutomation.rootInActiveWindow, label)) { "Missing text" }
+        val deadline = SystemClock.elapsedRealtime() + 2000
+        do {
+            if (android.os.Build.VERSION.SDK_INT >= 34) probe.uiAutomation.clearCache()
+            readGeometry(probe, label)?.let { return it }
+            Thread.sleep(50)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        error("Missing button or character bounds for $label")
+    }
+
+    private fun readGeometry(probe: Instrumentation, label: String): Pair<Rect, RectF>? {
+        val text = find(probe.uiAutomation.rootInActiveWindow, label) ?: return null
         var control = text
-        while (!control.isClickable && control.parent != null) control = control.parent
+        while (!control.isClickable) control = control.parent ?: return null
         val bounds = Rect().also(control::getBoundsInScreen)
+        if (bounds.isEmpty) return null
         val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
-        check(text.refreshWithExtraData(key, Bundle().apply {
+        if (!text.refreshWithExtraData(key, Bundle().apply {
             putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0)
             putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, label.length)
-        }))
+        })) return null
         @Suppress("DEPRECATION")
-        val characters = checkNotNull(text.extras.getParcelableArray(key))
+        val characters = text.extras.getParcelableArray(key) ?: return null
         val textBounds = RectF()
         characters.forEach { character -> (character as? RectF)?.let(textBounds::union) }
-        check(!textBounds.isEmpty) { "Missing character bounds" }
+        if (textBounds.isEmpty) return null
         return bounds to textBounds
     }
 

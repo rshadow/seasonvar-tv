@@ -21,9 +21,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.seasonvar.tv.app.InterfaceMode
 import ru.seasonvar.tv.app.InterfaceModeSettings
 import ru.seasonvar.tv.app.SeasonvarServices
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
+import ru.seasonvar.tv.ui.player.playbackScaleDescription
+import ru.seasonvar.tv.ui.player.playbackScaleLabel
 import ru.seasonvar.tv.ui.player.playbackSpeedLabel
 import ru.seasonvar.tv.ui.settings.ConnectionCheckViewModel
 import ru.seasonvar.tv.ui.settings.InterfaceFontSize
@@ -150,6 +153,7 @@ private fun PlaybackSettings(services: SeasonvarServices) {
     val autoSeason by settings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
     val clock by settings.playerClockPosition.collectAsStateWithLifecycle()
     val speed by settings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
+    val scale by settings.playbackScales.defaultScale.collectAsStateWithLifecycle()
     val controls by settings.showPlayerControls.collectAsStateWithLifecycle()
     SettingToggle(stringResource(R.string.auto_next_setting_title), stringResource(R.string.auto_next_setting_description), autoEpisode, settings::setAutoNextEnabled)
     SettingToggle(stringResource(R.string.auto_next_season_setting_title), stringResource(R.string.auto_next_season_setting_description), autoSeason, settings::setAutoNextSeasonEnabled)
@@ -164,13 +168,17 @@ private fun PlaybackSettings(services: SeasonvarServices) {
     SettingChoice(stringResource(R.string.playback_speed_default_title), speed, PlaybackSpeed.entries,
         label = { stringResource(playbackSpeedLabel(it)) }, change = settings.playbackSpeeds::setDefault,
         description = stringResource(R.string.playback_speed_default_description))
+    SettingChoice(stringResource(R.string.playback_scale_default_title), scale, PlaybackScale.entries,
+        label = { stringResource(playbackScaleLabel(it)) }, change = settings.playbackScales::setDefault,
+        description = stringResource(R.string.playback_scale_default_description),
+        optionDescription = ::playbackScaleDescription)
     val limit by settings.episodeLimit.collectAsStateWithLifecycle()
     val options = settings.episodeLimits
     SettingChoice(stringResource(R.string.episode_ram_limit), limit, options,
         label = { settings.episodeLimitLabel(it) }, change = settings::setEpisodeLimit,
         description = stringResource(R.string.episode_ram_limit_detail),
         optionDescription = { if (it == 0L) R.string.episode_ram_auto_detail else null })
-    SettingToggle(stringResource(R.string.show_player_controls_title), "При отключении останутся пауза, перемотка и скорость", controls, settings::setShowPlayerControls)
+    SettingToggle(stringResource(R.string.show_player_controls_title), "При отключении останутся пауза, перемотка, масштаб и скорость", controls, settings::setShowPlayerControls)
 }
 
 @Composable

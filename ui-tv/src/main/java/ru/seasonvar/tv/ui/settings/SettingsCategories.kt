@@ -21,7 +21,10 @@ import ru.seasonvar.tv.data.network.DnsProvider
 import ru.seasonvar.tv.data.network.ProxyConfiguration
 import ru.seasonvar.tv.ui.navigation.MenuOrder
 import ru.seasonvar.tv.ui.navigation.Section
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
+import ru.seasonvar.tv.ui.player.playbackScaleDescription
+import ru.seasonvar.tv.ui.player.playbackScaleLabel
 import ru.seasonvar.tv.ui.player.playbackSpeedLabel
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
 import ru.seasonvar.tv.ui.sectionTitle
@@ -80,6 +83,7 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
     autoNextSeasonEnabled: Boolean, onAutoNextSeasonChange: (Boolean) -> Unit,
     playerClockPosition: PlayerClockPosition, onPlayerClockPositionChange: (PlayerClockPosition) -> Unit,
     playbackSpeed: PlaybackSpeed, onPlaybackSpeedChange: (PlaybackSpeed) -> Unit,
+    playbackScale: PlaybackScale, onPlaybackScaleChange: (PlaybackScale) -> Unit,
     showPlayerControls: Boolean, onShowPlayerControlsChange: (Boolean) -> Unit,
     focus: SettingsFocus, onBack: () -> Unit, onCloseDialog: () -> Unit, onInteraction: () -> Unit) {
     val d = SeasonvarTheme.dimensions
@@ -97,11 +101,17 @@ internal fun PlayerSettingsSection(autoNextEnabled: Boolean, onAutoNextChange: (
     Spacer(Modifier.height(d.spacingMedium))
     SettingsChoice(SharedR.string.playback_speed_default_title, SharedR.string.playback_speed_default_description,
         options = PlaybackSpeed.entries, selected = playbackSpeed, label = ::playbackSpeedLabel, onChange = onPlaybackSpeedChange,
-        focus = focus.speed, menu = focus.menu, previous = focus.clock, next = focus.showPlayerControls,
+        focus = focus.speed, menu = focus.menu, previous = focus.clock, next = focus.scale,
+        onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
+    Spacer(Modifier.height(d.spacingMedium))
+    SettingsChoice(SharedR.string.playback_scale_default_title, SharedR.string.playback_scale_default_description,
+        options = PlaybackScale.entries, selected = playbackScale, label = ::playbackScaleLabel, onChange = onPlaybackScaleChange,
+        optionDescription = ::playbackScaleDescription,
+        focus = focus.scale, menu = focus.menu, previous = focus.speed, next = focus.showPlayerControls,
         onBack = onBack, onClose = onCloseDialog, onInteraction = onInteraction)
     Spacer(Modifier.height(d.spacingMedium))
     SettingsToggle(SharedR.string.show_player_controls_title, R.string.show_player_controls_description, showPlayerControls,
-        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.speed, focus.episodeLimit)
+        { onInteraction(); onShowPlayerControlsChange(it) }, focus.showPlayerControls, focus.menu, focus.scale, focus.episodeLimit)
     val context = LocalContext.current
     val settings = (context.applicationContext as ru.seasonvar.tv.app.SeasonvarServices).appSettings
     val limit by settings.episodeLimit.collectAsStateWithLifecycle()
