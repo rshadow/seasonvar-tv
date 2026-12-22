@@ -17,6 +17,7 @@ import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.*
 import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.data.network.DnsProvider
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.SeasonvarApp
 import ru.seasonvar.tv.ui.ThemeButton
@@ -51,6 +52,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             listPrefetchEnabled = toggles.getValue(SharedR.string.list_prefetch_title), onListPrefetchChange = { toggles[SharedR.string.list_prefetch_title] = it },
             bypassEnabled = toggles.getValue(SharedR.string.bypass_title), onBypassChange = { toggles[SharedR.string.bypass_title] = it },
             playbackSpeed = playbackSpeed.value, onPlaybackSpeedChange = { playbackSpeed.value = it },
+            playbackScale = playbackScale.value, onPlaybackScaleChange = { playbackScale.value = it },
             fontSize = fontSize.value, onFontSizeChange = { fontSize.value = it },
             menuOrder = menuOrder.value, onMenuOrderChange = { menuOrder.value = it },
             hiddenSections = hiddenSections.value, onSectionVisibilityChange = { item, visible ->
@@ -78,7 +80,9 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
             SharedR.string.preferred_translation_title, SharedR.string.show_actors_title, SharedR.string.comments_setting_title,
             SharedR.string.interface_theme_title, SharedR.string.font_size_title, SharedR.string.interface_mode_title,
             SharedR.string.auto_next_setting_title, SharedR.string.auto_next_season_setting_title, SharedR.string.player_clock_title,
-            SharedR.string.playback_speed_default_title, SharedR.string.show_player_controls_title, SharedR.string.episode_ram_limit, R.string.home_publication_title, R.string.home_list_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
+            SharedR.string.playback_speed_default_title, SharedR.string.playback_scale_default_title,
+            SharedR.string.show_player_controls_title, SharedR.string.episode_ram_limit, R.string.home_publication_title,
+            R.string.home_list_title, SharedR.string.image_prefetch_title, SharedR.string.list_prefetch_title,
             SharedR.string.connection_refresh, SharedR.string.bypass_title, SharedR.string.dns_setting_title, SharedR.string.proxy_title)
         for ((index, id) in rows.withIndex()) {
             if (index > 0) { sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle() }
@@ -311,7 +315,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
         for ((name, id) in listOf("start" to SharedR.string.start_page_title, "menu" to SharedR.string.menu_visibility_title,
             "channels" to R.string.home_list_title, "font_size" to SharedR.string.font_size_title, "clock" to SharedR.string.player_clock_title,
             "interface_mode" to SharedR.string.interface_mode_title, "speed" to SharedR.string.playback_speed_default_title,
-            "dns" to SharedR.string.dns_setting_title)) {
+            "scale" to SharedR.string.playback_scale_default_title, "dns" to SharedR.string.dns_setting_title)) {
             stage("settings_" + name)
             click(text(id))
             if (name in listOf("menu", "channels")) centered(text(SharedR.string.menu_visibility_done))
@@ -375,6 +379,20 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
                 check(playbackSpeed.value == PlaybackSpeed.ONE_QUARTER)
             }
+            if (name == "scale") {
+                check(optionFocused(text(SharedR.string.playback_scale_original)))
+                sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
+                check(optionFocused(text(SharedR.string.playback_scale_zoom)))
+                check(playbackScale.value == PlaybackScale.ORIGINAL)
+                sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
+                check(playbackScale.value == PlaybackScale.ZOOM)
+                check(control(text(id))?.isFocused == true)
+                capture("settings-scale-selected")
+                sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER); settle()
+                check(optionFocused(text(SharedR.string.playback_scale_zoom)))
+                sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); settle()
+                check(optionFocused(text(SharedR.string.playback_scale_stretch)))
+            }
             if (name == "dns") {
                 check(control(text(SharedR.string.dns_system)) != null)
                 check(find(uiAutomation.rootInActiveWindow, text(SharedR.string.dns_quad9)) != null)
@@ -390,6 +408,7 @@ internal class UiScreenChecks(private val ui: UiScreensProbeSession, private val
                 check(control(text(SharedR.string.dns_system)) != null)
             }
             capture("settings-$name-dialog"); back()
+            if (name == "scale") check(playbackScale.value == PlaybackScale.ZOOM)
         }
         click(text(SharedR.string.preferred_translation_title))
         centered(text(SharedR.string.preferred_translations_add)); capture("settings-translation-priorities")

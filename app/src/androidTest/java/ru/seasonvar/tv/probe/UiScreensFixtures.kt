@@ -29,6 +29,7 @@ internal class UiScreensFixtures : AutoCloseable {
     val catalog = CatalogUiState(loading = false, loaded = true, entries = listOf(entry))
     private val preferred = MutableStateFlow(listOf("AniDub", "LostFilm"))
     val playbackSpeed = mutableStateOf(ru.seasonvar.tv.data.playback.PlaybackSpeed.NORMAL)
+    val playbackScale = mutableStateOf(ru.seasonvar.tv.data.playback.PlaybackScale.ORIGINAL)
     val fontSize = mutableStateOf(ru.seasonvar.tv.ui.settings.InterfaceFontSize.NORMAL)
     val dns = mutableStateOf(DnsProvider.QUAD9_DOH)
     val toggles = mutableStateMapOf(SharedR.string.show_actors_title to true, SharedR.string.comments_setting_title to true,

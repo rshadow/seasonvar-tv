@@ -37,13 +37,18 @@ data class PlaybackSessionState(
     val request: PlaybackRequest? = null,
     val player: ExoPlayer? = null,
     val speed: PlaybackSpeed = PlaybackSpeed.NORMAL,
+    val defaultScale: PlaybackScale = PlaybackScale.ORIGINAL,
+    val scaleOverride: PlaybackScale? = null,
     val loading: Boolean = true,
     val failure: Int? = null,
     val seasonTransitionPending: Boolean = false,
     val completionVisible: Boolean = false,
 ) {
     val controlsAvailable get() = failure == null && !completionVisible && !seasonTransitionPending
-    val canChooseSpeed get() = controlsAvailable && player != null && !request?.serialId.isNullOrBlank()
+    val scale get() = scaleOverride ?: defaultScale
+    private val canChooseForSeries get() = controlsAvailable && player != null && !request?.serialId.isNullOrBlank()
+    val canChooseSpeed get() = canChooseForSeries
+    val canChooseScale get() = canChooseForSeries
     val canSwitchPrevious get() = request?.adjacent(-1) != null
     val canSwitchNext get() = request?.adjacent(1) != null
 }
@@ -89,14 +94,31 @@ class PlaybackSession(
             }
         }
         scope.launch { settings.playbackSpeeds.defaultSpeed.collect { applySpeed() } }
+        scope.launch {
+            settings.playbackScales.defaultScale.collect { scale ->
+                mutableState.update { it.copy(defaultScale = scale) }
+            }
+        }
     }
 
     fun restore(request: PlaybackRequest, historySubmitted: Boolean) {
         historyStart.submitted = historySubmitted
-        mutableState.update { it.copy(request = request) }
+        mutableState.update { it.withRequest(request) }
     }
 
     val historySubmitted get() = historyStart.submitted
+
+    private fun PlaybackSessionState.withRequest(request: PlaybackRequest) = copy(
+        request = request,
+        defaultScale = settings.playbackScales.defaultScale.value,
+        scaleOverride = settings.playbackScales.overrideFor(request.serialId),
+    )
+
+    fun chooseScale(scale: PlaybackScale?) {
+        val serialId = state.value.request?.serialId?.takeIf { it.isNotBlank() } ?: return
+        settings.playbackScales.setOverride(serialId, scale)
+        mutableState.update { it.copy(scaleOverride = scale) }
+    }
 
     fun chooseSpeed(speed: PlaybackSpeed?) {
         val serialId = state.value.request?.serialId?.takeIf { it.isNotBlank() } ?: return
@@ -125,7 +147,7 @@ class PlaybackSession(
         val historyGate = historyStart
         val historyAccount = services.account.session.value
         trace("open season=" + selected.seasonId + " translation=" + selected.translationId + " episode=" + selected.episodeId)
-        mutableState.update { it.copy(request = selected, loading = true, failure = null) }
+        mutableState.update { it.withRequest(selected).copy(loading = true, failure = null) }
         onRequestChanged(selected)
         resolveJob = scope.launch {
             try {

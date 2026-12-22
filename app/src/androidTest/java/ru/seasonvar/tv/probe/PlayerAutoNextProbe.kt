@@ -26,6 +26,7 @@ import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.ui.player.PlayerActivity
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
 import ru.seasonvar.tv.ui.player.formatPlayerClock
+import ru.seasonvar.tv.ui.player.playbackSpeedLabel
 import ru.seasonvar.tv.ui.settings.InterfaceTheme
 import java.io.File
 import java.time.ZoneId
@@ -87,13 +88,14 @@ object PlayerAutoNextProbe {
                 playerView(checkNotNull(activity).window.decorView)?.player?.let { it.playbackState == Player.STATE_READY && it.isPlaying } == true }
         }
         fun key(code: Int) { sendKeyDownUpSync(code); Thread.sleep(300) }
-        fun visibleText(label: String): Boolean {
-            fun contains(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+        fun visibleText(label: String, focusedOnly: Boolean = false): Boolean {
+            fun contains(node: android.view.accessibility.AccessibilityNodeInfo?, includeText: Boolean): Boolean {
                 node ?: return false
-                if (node.text?.contains(label) == true || node.contentDescription?.contains(label) == true) return true
-                return (0 until node.childCount).any { contains(node.getChild(it)) }
+                val matchText = includeText || node.isFocused
+                if (matchText && (node.text?.contains(label) == true || node.contentDescription?.contains(label) == true)) return true
+                return (0 until node.childCount).any { contains(node.getChild(it), matchText) }
             }
-            return contains(uiAutomation.rootInActiveWindow)
+            return contains(uiAutomation.rootInActiveWindow, !focusedOnly)
         }
         fun offer(): Boolean = visibleText(targetContext.getString(SharedR.string.player_auto_next_none))
         fun endEpisode(next: String? = null) {
@@ -232,11 +234,27 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_ENTER); playing(episodes[0].id)
             key(KeyEvent.KEYCODE_DPAD_DOWN)
             capture("speed-focused")
+            val speedTitle = targetContext.getString(SharedR.string.playback_speed_title)
+            val speedButton = targetContext.getString(playbackSpeedLabel(app.appSettings.playbackSpeeds.effective(request.serialId)))
             key(KeyEvent.KEYCODE_DPAD_CENTER)
-            waitFor(5000) { visibleText(targetContext.getString(SharedR.string.playback_speed_title)) }
+            waitFor(5000) { visibleText(speedTitle) }
             key(KeyEvent.KEYCODE_BACK)
-            waitFor(5000) { !visibleText(targetContext.getString(SharedR.string.playback_speed_title)) }
+            waitFor(5000) { !visibleText(speedTitle) && visibleText(speedButton, focusedOnly = true) }
+            stage("playback_scale_focus")
+            val scaleButton = targetContext.getString(SharedR.string.playback_scale_button)
+            val scaleTitle = targetContext.getString(SharedR.string.playback_scale_title)
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            waitFor(5000) { visibleText(scaleButton, focusedOnly = true) }
+            capture("scale-focused")
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor(5000) { visibleText(scaleTitle) }
+            capture("scale-menu")
+            key(KeyEvent.KEYCODE_BACK)
+            waitFor(5000) { !visibleText(scaleTitle) && visibleText(scaleButton, focusedOnly = true) }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            waitFor(5000) { visibleText(speedButton, focusedOnly = true) }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { control(timelineId).hasFocus() } }
+            result.putBoolean("playback_scale_navigation_verified", true)
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor(5000) { main { !control(timelineId).hasFocus() } }
             main {
                 app.interfaceThemes.select(originalTheme)

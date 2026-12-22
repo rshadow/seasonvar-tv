@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
@@ -32,7 +34,9 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import ru.seasonvar.tv.ui.player.*
 import ru.seasonvar.core.R
 import ru.seasonvar.tv.app.SeasonvarServices
@@ -43,6 +47,7 @@ import ru.seasonvar.tv.data.playback.playbackRequestFrom
 import ru.seasonvar.tv.data.playback.toBundle
 import ru.seasonvar.tv.data.playback.MarkEvent
 import ru.seasonvar.tv.data.playback.PlaybackRequest
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -81,7 +86,7 @@ class MobilePlayerActivity : ComponentActivity() {
                     val accountSession by services.account.session.collectAsStateWithLifecycle()
                     val syncMessage = playerSyncMessage(accountSession, markSync)
                     PlayerScreen(state.request ?: initial, state, defaultSpeed, controls, clock, playerViewId, syncMessage,
-                        ::finish, session::retry, session::chooseSpeed, session::switchEpisode)
+                        ::finish, session::retry, session::chooseSpeed, session::chooseScale, session::switchEpisode)
                 }
             }
         }
@@ -129,15 +134,18 @@ class MobilePlayerActivity : ComponentActivity() {
     }
 }
 
+private enum class PlayerMenu { SCALE, SPEED }
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, defaultSpeed: PlaybackSpeed,
     allControls: Boolean, clock: PlayerClockPosition, playerViewId: Int, syncMessage: Int?, back: () -> Unit,
-    retry: () -> Unit, chooseSpeed: (PlaybackSpeed?) -> Unit, changeEpisode: (Int) -> Unit) {
+    retry: () -> Unit, chooseSpeed: (PlaybackSpeed?) -> Unit, chooseScale: (PlaybackScale?) -> Unit,
+    changeEpisode: (Int) -> Unit) {
     val context = LocalContext.current
     val player = state.player
     val failure = state.failure
-    var speedOpen by remember { mutableStateOf(false) }
+    var menu by remember(player, state.controlsAvailable) { mutableStateOf<PlayerMenu?>(null) }
     var controlsVisible by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
@@ -158,6 +166,7 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                     it.setShowFastForwardButton(allControls)
                     it.useController = state.controlsAvailable
                     it.player = player
+                    it.applyPlaybackScale(state.scale)
                 },
                 onRelease = {
                     it.setControllerVisibilityListener(null as PlayerView.ControllerVisibilityListener?)
@@ -166,7 +175,6 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        LaunchedEffect(player) { speedOpen = false }
         if (state.loading || failure != null) Column(Modifier.align(Alignment.Center).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(failure ?: R.string.player_loading))
@@ -186,44 +194,93 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
                 TextButton(onClick = back) { Text(stringResource(R.string.player_auto_next_close)) }
             }
         }
-        syncMessage?.let { Text(stringResource(it), Modifier.align(Alignment.TopCenter).padding(top = 72.dp)) }
-        if (controlsVisible || speedOpen || state.loading || failure != null) {
-            Row(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.65f))
-                    .displayCutoutPadding().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().displayCutoutPadding()) {
+            if (controlsVisible || menu != null || state.loading || failure != null) {
+                PlayerToolbar(request.playerTitle(context), state, allControls, defaultSpeed, menu,
+                    { menu = it }, back, chooseScale, chooseSpeed, changeEpisode)
+            }
+            if (clock != PlayerClockPosition.OFF && failure == null) {
+                val clockSource = remember(context) { observePlayerClock(context) }
+                val time by clockSource.collectAsStateWithLifecycle(initialValue = currentPlayerClock())
+                val clockDescription = stringResource(R.string.player_clock_accessibility, time)
+                val alignment = when (clock) {
+                    PlayerClockPosition.LEFT -> Alignment.Start
+                    PlayerClockPosition.CENTER -> Alignment.CenterHorizontally
+                    else -> Alignment.End
+                }
+                Text(time, Modifier.align(alignment).padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(4.dp)
+                    .semantics { contentDescription = clockDescription })
+            }
+            syncMessage?.let { Text(stringResource(it), Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun PlayerToolbar(title: String, state: PlaybackSessionState, allControls: Boolean, defaultSpeed: PlaybackSpeed,
+    menu: PlayerMenu?, showMenu: (PlayerMenu?) -> Unit, back: () -> Unit, chooseScale: (PlaybackScale?) -> Unit,
+    chooseSpeed: (PlaybackSpeed?) -> Unit, changeEpisode: (Int) -> Unit) {
+    val context = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp)) {
+        val compact = maxWidth < 560.dp * LocalDensity.current.fontScale
+        FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (compact) 1 else 2,
+            horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = back) { Text("‹ Назад") }
-                val title = request.playerTitle(context)
                 Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (allControls) TextButton(onClick = { changeEpisode(-1) }, enabled = state.canSwitchPrevious) { Text("Предыдущая") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (allControls) {
+                    if (compact) IconButton(onClick = { changeEpisode(-1) }, enabled = state.canSwitchPrevious) {
+                        Icon(painterResource(ru.seasonvar.mobile.R.drawable.ic_episode_previous),
+                            stringResource(R.string.player_previous_episode))
+                    } else TextButton(onClick = { changeEpisode(-1) }, enabled = state.canSwitchPrevious) { Text("Предыдущая") }
+                }
                 Box {
-                    TextButton(onClick = { speedOpen = true }, enabled = state.canChooseSpeed) {
-                        Text(stringResource(playbackSpeedLabel(state.speed)))
+                    val currentScale = stringResource(playbackScaleLabel(state.scale))
+                    TextButton(onClick = { showMenu(PlayerMenu.SCALE) }, enabled = state.canChooseScale,
+                        modifier = Modifier.semantics { stateDescription = currentScale }) {
+                        Text(stringResource(R.string.playback_scale_button))
                     }
-                    DropdownMenu(expanded = speedOpen, onDismissRequest = { speedOpen = false }) {
-                        playbackSpeedOptions.forEach { option ->
-                            DropdownMenuItem(text = { Text(playbackSpeedOptionText(context, option, defaultSpeed)) },
-                                onClick = { chooseSpeed(option); speedOpen = false })
+                    DropdownMenu(expanded = menu == PlayerMenu.SCALE, onDismissRequest = { showMenu(null) }) {
+                        playbackScaleOptions.forEach { option ->
+                            val checked = option == state.scaleOverride
+                            DropdownMenuItem(
+                                text = {
+                                    Column(Modifier.padding(vertical = 6.dp)) {
+                                        Text(playbackScaleOptionText(context, option, state.defaultScale))
+                                        playbackScaleDescription(option)?.let {
+                                            Text(stringResource(it), style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                },
+                                leadingIcon = { RadioButton(selected = checked, onClick = null) },
+                                modifier = Modifier.semantics { selected = checked },
+                                onClick = { chooseScale(option); showMenu(null) },
+                            )
                         }
                     }
                 }
-                if (allControls) TextButton(onClick = { changeEpisode(1) }, enabled = state.canSwitchNext) { Text("Следующая") }
+                Box {
+                    TextButton(onClick = { showMenu(PlayerMenu.SPEED) }, enabled = state.canChooseSpeed) {
+                        Text(stringResource(playbackSpeedLabel(state.speed)))
+                    }
+                    DropdownMenu(expanded = menu == PlayerMenu.SPEED, onDismissRequest = { showMenu(null) }) {
+                        playbackSpeedOptions.forEach { option ->
+                            DropdownMenuItem(text = { Text(playbackSpeedOptionText(context, option, defaultSpeed)) },
+                                onClick = { chooseSpeed(option); showMenu(null) })
+                        }
+                    }
+                }
+                if (allControls) {
+                    if (compact) IconButton(onClick = { changeEpisode(1) }, enabled = state.canSwitchNext) {
+                        Icon(painterResource(ru.seasonvar.mobile.R.drawable.ic_episode_next),
+                            stringResource(R.string.player_next_episode))
+                    } else TextButton(onClick = { changeEpisode(1) }, enabled = state.canSwitchNext) { Text("Следующая") }
+                }
             }
-        }
-        if (clock != PlayerClockPosition.OFF && failure == null) {
-            val clockSource = remember(context) { observePlayerClock(context) }
-            val time by clockSource.collectAsStateWithLifecycle(initialValue = currentPlayerClock())
-            val clockDescription = stringResource(R.string.player_clock_accessibility, time)
-            val alignment = when (clock) {
-                PlayerClockPosition.LEFT -> Alignment.TopStart
-                PlayerClockPosition.CENTER -> Alignment.TopCenter
-                else -> Alignment.TopEnd
-            }
-            Text(time, Modifier.align(alignment).displayCutoutPadding()
-                .padding(top = if (controlsVisible) 54.dp else 8.dp, start = 12.dp, end = 12.dp)
-                .background(Color.Black.copy(alpha = 0.55f)).padding(4.dp)
-                .semantics { contentDescription = clockDescription })
         }
     }
 }

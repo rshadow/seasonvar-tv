@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.IntSize
 import ru.seasonvar.tv.ui.settings.InterfaceFontSize
 import ru.seasonvar.tv.ui.settings.InterfaceTheme
 import ru.seasonvar.tv.ui.settings.SettingsPane
+import ru.seasonvar.tv.data.playback.PlaybackScale
 import ru.seasonvar.tv.data.playback.PlaybackSpeed
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
 import ru.seasonvar.tv.data.SeriesEntry
@@ -207,6 +208,8 @@ internal fun SeasonvarApp(
     onAutoNextChange: (Boolean) -> Unit = {},
     playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
     onPlaybackSpeedChange: (PlaybackSpeed) -> Unit = {},
+    playbackScale: PlaybackScale = PlaybackScale.ORIGINAL,
+    onPlaybackScaleChange: (PlaybackScale) -> Unit = {},
     showPlayerControls: Boolean = true,
     onShowPlayerControlsChange: (Boolean) -> Unit = {},
     playerClockPosition: PlayerClockPosition = PlayerClockPosition.OFF,
@@ -284,6 +287,7 @@ internal fun SeasonvarApp(
             autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = onAutoNextSeasonChange,
             playerClockPosition = playerClockPosition, onPlayerClockPositionChange = onPlayerClockPositionChange,
             playbackSpeed = playbackSpeed, onPlaybackSpeedChange = onPlaybackSpeedChange,
+            playbackScale = playbackScale, onPlaybackScaleChange = onPlaybackScaleChange,
             showPlayerControls = showPlayerControls, onShowPlayerControlsChange = onShowPlayerControlsChange,
             onExit = onExit,
             updateModel = updateModel, translationSettingsModel = translationSettingsModel,
@@ -350,6 +354,8 @@ private fun SeasonvarContent(
     onAutoNextChange: (Boolean) -> Unit = {},
     playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
     onPlaybackSpeedChange: (PlaybackSpeed) -> Unit = {},
+    playbackScale: PlaybackScale = PlaybackScale.ORIGINAL,
+    onPlaybackScaleChange: (PlaybackScale) -> Unit = {},
     showPlayerControls: Boolean = true,
     onShowPlayerControlsChange: (Boolean) -> Unit = {},
     playerClockPosition: PlayerClockPosition = PlayerClockPosition.OFF,
@@ -727,6 +733,7 @@ private fun SeasonvarContent(
                         autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = onAutoNextSeasonChange,
                         playerClockPosition = playerClockPosition, onPlayerClockPositionChange = onPlayerClockPositionChange,
                         playbackSpeed = playbackSpeed, onPlaybackSpeedChange = onPlaybackSpeedChange,
+                        playbackScale = playbackScale, onPlaybackScaleChange = onPlaybackScaleChange,
                         showPlayerControls = showPlayerControls, onShowPlayerControlsChange = onShowPlayerControlsChange,
                         signedIn = accountSession.user != null,
                         onBack = ::navigateBack,

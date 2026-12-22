@@ -124,6 +124,7 @@ class TvRoot(private val host: ComponentActivity) {
             val autoNextEnabled by container.appSettings.autoNextEnabled.collectAsStateWithLifecycle()
             val autoNextSeasonEnabled by container.appSettings.autoNextSeasonEnabled.collectAsStateWithLifecycle()
             val playbackSpeed by container.appSettings.playbackSpeeds.defaultSpeed.collectAsStateWithLifecycle()
+            val playbackScale by container.appSettings.playbackScales.defaultScale.collectAsStateWithLifecycle()
             val showPlayerControls by container.appSettings.showPlayerControls.collectAsStateWithLifecycle()
             val playerClockPosition by container.appSettings.playerClockPosition.collectAsStateWithLifecycle()
             var previewEnabled by remember { mutableStateOf(true) }
@@ -159,6 +160,7 @@ class TvRoot(private val host: ComponentActivity) {
                 autoNextEnabled = autoNextEnabled, onAutoNextChange = container.appSettings::setAutoNextEnabled,
                 autoNextSeasonEnabled = autoNextSeasonEnabled, onAutoNextSeasonChange = container.appSettings::setAutoNextSeasonEnabled,
                 playbackSpeed = playbackSpeed, onPlaybackSpeedChange = container.appSettings.playbackSpeeds::setDefault,
+                playbackScale = playbackScale, onPlaybackScaleChange = container.appSettings.playbackScales::setDefault,
                 showPlayerControls = showPlayerControls, onShowPlayerControlsChange = container.appSettings::setShowPlayerControls,
                 playerClockPosition = playerClockPosition, onPlayerClockPositionChange = container.appSettings::setPlayerClockPosition,
                 detailsModel = detailsModel,

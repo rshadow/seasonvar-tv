@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import ru.seasonvar.tv.data.TranslationPriorities
+import ru.seasonvar.tv.data.playback.PlaybackScalePreferences
 import ru.seasonvar.tv.data.playback.PlaybackSpeedPreferences
 import ru.seasonvar.tv.ui.navigation.MenuOrder
 import ru.seasonvar.tv.ui.navigation.Section
@@ -58,6 +59,11 @@ class AppSettings(private val context: Context) {
     }
 
     val playbackSpeeds = PlaybackSpeedPreferences(
+        read = { preferences.getString(it, null) },
+        write = { key, value -> preferences.edit().putString(key, value).apply() },
+    )
+
+    val playbackScales = PlaybackScalePreferences(
         read = { preferences.getString(it, null) },
         write = { key, value -> preferences.edit().putString(key, value).apply() },
     )

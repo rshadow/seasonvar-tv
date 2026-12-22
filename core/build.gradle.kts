@@ -48,6 +48,7 @@ dependencies {
     implementation("androidx.core:core:1.18.0")
     api("io.coil-kt:coil:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
     constraints {
         api("com.google.guava:guava:$guavaVersion-android") {
