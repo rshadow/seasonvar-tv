@@ -2,19 +2,34 @@ package ru.seasonvar.tv.data.playback
 
 import android.content.Intent
 import android.os.Bundle
+import ru.seasonvar.tv.data.Episode
 
-data class PlaybackResult(val seasonId: String, val translationId: String, val episodeId: String) {
+data class PlaybackResult(
+    val seasonId: String,
+    val translationId: String,
+    val episodeId: String,
+    val episodes: List<Episode> = emptyList(),
+) {
     fun toIntent() = Intent().putExtra("season", seasonId).putExtra("translation", translationId).putExtra("episode", episodeId)
+        .putExtras(Bundle().apply { putEpisodes(episodes) })
 
     companion object {
-        fun read(intent: Intent?): PlaybackResult? = intent?.let {
-            PlaybackResult(it.getStringExtra("season") ?: return null, it.getStringExtra("translation") ?: return null,
-                it.getStringExtra("episode") ?: return null)
+        fun read(intent: Intent?): PlaybackResult? = intent?.extras?.let {
+            PlaybackResult(it.getString("season") ?: return null, it.getString("translation") ?: return null,
+                it.getString("episode") ?: return null, it.readEpisodes())
         }
     }
 }
 
-fun PlaybackRequest.navigationResult() = PlaybackResult(seasonId, translationId, episodeId)
+fun PlaybackRequest.navigationResult() = PlaybackResult(seasonId, translationId, episodeId, episodes)
+
+private fun Bundle.putEpisodes(episodes: List<Episode>) {
+    putStringArrayList("episode_ids", ArrayList(episodes.map { it.id }))
+    putStringArrayList("episode_labels", ArrayList(episodes.map { it.label }))
+}
+
+private fun Bundle.readEpisodes() =
+    playbackEpisodes(getStringArrayList("episode_ids"), getStringArrayList("episode_labels"))
 
 fun PlaybackRequest.toBundle() = Bundle().apply {
     putString("serial", serialId)
@@ -26,8 +41,7 @@ fun PlaybackRequest.toBundle() = Bundle().apply {
     putString("title", title)
     putLong("resume_position", resumePositionMillis ?: -1L)
     putInt("season_number", seasonNumber ?: -1)
-    putStringArrayList("episode_ids", ArrayList(episodes.map { it.id }))
-    putStringArrayList("episode_labels", ArrayList(episodes.map { it.label }))
+    putEpisodes(episodes)
 }
 
 fun playbackRequestFrom(bundle: Bundle?): PlaybackRequest? {
@@ -36,7 +50,7 @@ fun playbackRequestFrom(bundle: Bundle?): PlaybackRequest? {
         bundle.getString("season") ?: return null, bundle.getString("page") ?: return null,
         bundle.getString("translation") ?: return null, bundle.getString("episode") ?: return null,
         bundle.getString("label") ?: return null, bundle.getString("title").orEmpty(),
-        playbackEpisodes(bundle.getStringArrayList("episode_ids"), bundle.getStringArrayList("episode_labels")),
+        bundle.readEpisodes(),
         bundle.getLong("resume_position", -1L).takeIf { it >= 0 }, bundle.getInt("season_number", -1).takeIf { it >= 0 },
         bundle.getString("serial")?.takeIf { it.isNotBlank() },
     )

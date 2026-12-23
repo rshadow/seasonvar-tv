@@ -23,6 +23,7 @@ import ru.seasonvar.tv.SeasonvarApplication
 import ru.seasonvar.tv.data.SeriesDetailsParser
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.playback.PlaybackRequest
+import ru.seasonvar.tv.data.playback.playbackRequestFrom
 import ru.seasonvar.tv.ui.player.PlayerActivity
 import ru.seasonvar.tv.ui.player.PlayerClockPosition
 import ru.seasonvar.tv.ui.player.formatPlayerClock
@@ -174,8 +175,10 @@ object PlayerAutoNextProbe {
             val details = runBlocking { SeriesDetailsParser.parse(app.siteClient.get(page), SeriesEntry(id, page, "Проверка плеера", null, "", "")) }
             val translation = details.translations.firstOrNull { it.id == "0" && (it.episodes?.size ?: 0) >= 2 }
                 ?: details.translations.first { (it.episodes?.size ?: 0) >= 2 }
-            val episodes = checkNotNull(translation.episodes).take(2)
-            val request = PlaybackRequest(id, page, translation.id, episodes[0].id, episodes[0].label, details.entry.title, episodes,
+            val queue = checkNotNull(translation.episodes)
+            val episodes = queue.takeLast(2)
+            // Simulate a card saved before the final episode was published.
+            val request = PlaybackRequest(id, page, translation.id, episodes[0].id, episodes[0].label, details.entry.title, queue.dropLast(1),
                 resumePositionMillis = 10_000, seasonNumber = details.entry.season, serialId = details.serialId)
             rememberProgress(id)
             preferences.edit().remove("season-$id").commit()
@@ -183,7 +186,9 @@ object PlayerAutoNextProbe {
             result.putBoolean("default_season_enabled", originalSeasonEnabled)
             main { app.appSettings.setAutoNextEnabled(true); app.appSettings.setAutoNextSeasonEnabled(false) }
             activity = startActivitySync(PlayerActivity.intent(targetContext, request).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
-            stage("first_video"); playing(episodes[0].id);
+            stage("first_video"); playing(episodes[0].id)
+            check(main { playbackRequestFrom(activity?.intent?.extras)?.episodes == queue })
+            result.putBoolean("episode_queue_refreshed", true)
             waitFor { main { player().currentPosition in 10_000..25_000 } }
             result.putBoolean("explicit_resume_verified", true)
             stage("hidden_controls")

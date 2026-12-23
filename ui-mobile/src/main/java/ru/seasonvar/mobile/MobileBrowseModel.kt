@@ -217,7 +217,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
     }
 
     fun onPlaybackFinished(result: PlaybackResult?) {
-        if (result != null) details.onPlaybackFinished(result.seasonId, result.translationId, result.episodeId)
+        if (result != null) details.onPlaybackFinished(result.seasonId, result.translationId, result.episodeId, result.episodes)
         details.refreshResume()
     }
 

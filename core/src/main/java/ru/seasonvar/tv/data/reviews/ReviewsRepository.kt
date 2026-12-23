@@ -15,13 +15,13 @@ class ReviewsRepository(private val cache: HtmlResponseCache, private val source
         val name = "series-${entry.id}.html"
         if (!force) cache.read(name, lease)?.let { saved ->
             runCatching { ReviewsParser.first(saved.html, entry) }.getOrNull()?.let {
-                requireCurrent(lease)
+                requireCurrent(entry.id, lease)
                 return@withContext it
             }
         }
         val html = source.get(url)
         val page = ReviewsParser.first(html, entry)
-        requireCurrent(lease)
+        requireCurrent(entry.id, lease)
         cache.save(name, html, lease)
         page
     }
@@ -33,18 +33,18 @@ class ReviewsRepository(private val cache: HtmlResponseCache, private val source
         val name = "reviews-more-${entry.id}-$cursor.html"
         if (!force) cache.read(name, lease)?.let { saved ->
             runCatching { ReviewsParser.more(saved.html) }.getOrNull()?.let {
-                requireCurrent(lease)
+                requireCurrent(entry.id, lease)
                 return@withContext it
             }
         }
         val html = source.moreReviews(entry, cursor)
         val entries = ReviewsParser.more(html)
-        requireCurrent(lease)
+        requireCurrent(entry.id, lease)
         cache.save(name, html, lease)
         entries
     }
 
-    private fun requireCurrent(lease: CacheLease) {
-        if (!cache.isCurrent(lease)) throw CancellationException("Review cache scope changed")
+    private fun requireCurrent(id: String, lease: CacheLease) {
+        if (!cache.isSeasonCurrent(id, lease)) throw CancellationException("Review cache scope changed")
     }
 }

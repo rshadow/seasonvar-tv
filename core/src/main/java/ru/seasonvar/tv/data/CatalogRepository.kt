@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -20,6 +21,9 @@ class CatalogRepository(
     private val cacheToken: () -> Long? = { 0L },
     responseCache: HtmlResponseCache? = null,
     cardCache: CardDataCache? = null,
+    private val refreshImages: suspend (Set<String>, Set<String>) -> Unit = { _, _ -> },
+    private val warmImages: (SeriesDetails) -> Unit = {},
+    private val background: kotlinx.coroutines.CoroutineScope? = null,
     private val onLoad: ((PublicFeed) -> Unit)? = null,
 ) {
     val htmlCache = responseCache ?: HtmlResponseCache(directory,
@@ -207,7 +211,7 @@ class CatalogRepository(
         val lease = htmlCache.capture()
         val data = loadCard(entry, force = true, lease = lease, needDetails = true)
         val private = data.privateData ?: throw kotlinx.coroutines.CancellationException()
-        if (!htmlCache.isCurrent(lease) || private.scope != lease.scope) throw kotlinx.coroutines.CancellationException()
+        if (!htmlCache.isSeasonCurrent(entry.id, lease) || private.scope != lease.scope) throw kotlinx.coroutines.CancellationException()
         if (private.pageOwner != owner) throw ru.seasonvar.tv.data.account.SessionExpiredException()
         val snapshot = private.snapshot ?: throw MarkupChangedException()
         ru.seasonvar.tv.data.smart.MarkedSeason(cardData.contextual(data, entry) ?: throw MarkupChangedException(),
@@ -221,9 +225,62 @@ class CatalogRepository(
     suspend fun details(entry: SeriesEntry, force: Boolean = false): SeriesDetails = withContext(Dispatchers.IO) {
         val lease = htmlCache.capture()
         if (!force) cardData.details(entry, lease)?.let { return@withContext it }
-        val data = loadCard(entry, force, lease, needDetails = true)
-        if (!htmlCache.isCurrent(lease)) throw kotlinx.coroutines.CancellationException("Card cache scope changed")
+        val loaded = loadCard(entry, force, lease, needDetails = true)
+        // A description-only prefetch can succeed even on an incomplete page.
+        val data = if (!force && loaded.details == null) loadCard(entry, true, lease, needDetails = true) else loaded
+        if (!htmlCache.isSeasonCurrent(entry.id, lease)) throw kotlinx.coroutines.CancellationException("Card cache scope changed")
         cardData.contextual(data, entry) ?: throw MarkupChangedException()
+    }
+
+    suspend fun clearSeries(entry: SeriesEntry, previous: SeriesDetails?, refreshed: SeriesDetails?) =
+        withContext(Dispatchers.IO) {
+            val lease = htmlCache.capture()
+            val known = previous ?: refreshed ?: cardData.knownDetails(entry.id)
+            val cards = listOfNotNull(previous, refreshed) +
+                known?.let { cardData.seriesDetails(it.serialId) }.orEmpty()
+            val ids = linkedSetOf(entry.id)
+            val urls = linkedSetOf(entry.posterUrl)
+            for (card in cards) {
+                ids += card.entry.id
+                card.seasons.mapTo(ids) { it.id }
+                urls += card.entry.posterUrl
+                card.actors.mapTo(urls) { it.photoUrl }
+            }
+            require(ids.all { it.matches(Regex("[0-9]+")) })
+            // A season can have been evicted from memory while its images are still on disk.
+            for (id in ids) {
+                for (page in htmlCache.seasonPages(id, lease)) BackgroundCpu.run {
+                    val doc = org.jsoup.Jsoup.parse(page, entry.url)
+                    doc.select(".pgs-sinfo-img img[src]").mapTo(urls) { it.absUrl("src") }
+                    doc.select(".pgs-sinfo-actor img[src]").mapTo(urls) { ActorImages.photoUrl(it.absUrl("src")) }
+                }
+            }
+            // Drop old pages, including a stale disk copy if writing the fresh response failed.
+            val keep = refreshed?.entry?.id
+            htmlCache.clearSeries(ids, lease, keep, keep?.let(cardData::savedAt))
+            cardData.clearSeasons(ids, keep, lease)
+            urls.remove("")
+            urls.remove(ActorImages.PLACEHOLDER_URL)
+            refreshImages(ids, urls)
+        }
+
+    fun reloadOtherSeasons(details: SeriesDetails) {
+        warmImages(details)
+        val lease = htmlCache.capture()
+        background?.launch {
+            for (season in details.seasons) {
+                if (season.id == details.entry.id) continue
+                ensureActive()
+                if (!htmlCache.isSeasonCurrent(season.id, lease)) break
+                val entry = SeriesEntry(season.id, season.url, details.entry.title, season.number, "", "")
+                try {
+                    // The disk entries were removed. Share the request with a user opening this season.
+                    val card = loadCard(entry, force = false, lease = lease, needDetails = true)
+                    if (htmlCache.isSeasonCurrent(entry.id, lease)) card.details?.let(warmImages)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { /* Opening an unavailable season will retry it. */ }
+            }
+        }
     }
 
     private suspend fun loadCard(entry: SeriesEntry, force: Boolean, lease: CacheLease = htmlCache.capture(), needDetails: Boolean = false): CardData =
@@ -232,6 +289,6 @@ class CatalogRepository(
             val cached = if (!force && !bypassCache) htmlCache.read(name, lease) else null
             cached ?: CachedHtml(source.get(entry.url), nowMillis())
         }, persist = { response ->
-            if (!response.fromDisk) htmlCache.save("series-" + entry.id + ".html", response.html, lease)
+            if (!response.fromDisk) htmlCache.save("series-" + entry.id + ".html", response.html, lease, response.savedAt)
         }, needDetails = needDetails)
 }

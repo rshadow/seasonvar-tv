@@ -75,10 +75,12 @@ private fun ActorTile(actor: SeriesActor, modifier: Modifier, onFocused: () -> U
             ActorSeriesActivity.open(context, actor)
         }),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-        AsyncImage(request, null, Modifier.size(d.actorPhotoSize).clip(RoundedCornerShape(d.buttonCornerRadius))
-            .border(d.focusBorderWidth, if (focused) c.primary else Color.Transparent, RoundedCornerShape(d.buttonCornerRadius)),
-            contentScale = ContentScale.Crop, placeholder = painterResource(R.drawable.actor_placeholder),
-            error = painterResource(R.drawable.actor_placeholder))
+        key(imageRevision(actor.photoUrl)) {
+            AsyncImage(request, null, Modifier.size(d.actorPhotoSize).clip(RoundedCornerShape(d.buttonCornerRadius))
+                .border(d.focusBorderWidth, if (focused) c.primary else Color.Transparent, RoundedCornerShape(d.buttonCornerRadius)),
+                contentScale = ContentScale.Crop, placeholder = painterResource(R.drawable.actor_placeholder),
+                error = painterResource(R.drawable.actor_placeholder))
+        }
         Text(actor.name, Modifier.fillMaxWidth().height(d.actorNameHeight),
             style = MaterialTheme.typography.bodySmall, color = SeasonvarTheme.textColor({ focused }, if (focused) c.primary else c.onSurfaceVariant),
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = SeasonvarTheme.textWeight { focused })

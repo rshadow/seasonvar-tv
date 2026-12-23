@@ -35,7 +35,7 @@ fields = {}
 allowed = {"failure_origin", "proxy_tls_transports_verified", "proxy_settings_restored", "phase", "default_enabled", "automatic_next", "disabled_stays", "last_stays", "last_closes",
            "default_season_enabled", "season_disabled_stays", "automatic_season", "season_pause_seek",
            "clock_positions_verified", "clock_setting_restored", "seek_acceleration_verified", "seek_keyboard_pulses_verified",
-           "hidden_controls_verified", "playback_scale_navigation_verified",
+           "hidden_controls_verified", "playback_scale_navigation_verified", "episode_queue_refreshed",
            "no_account_marks_written", "script_success", "explicit_resume_verified", "position_restored", "settings_restored", "season_title_verified", "failure_type", "activity_state", "offer_visible", "artifacts"}
 for line in process.stdout:
     if line.startswith("INSTRUMENTATION_STATUS: phase="):
@@ -53,6 +53,8 @@ if isinstance(remote, str) and re.fullmatch(r"/storage/emulated/0/Android/data/r
     subprocess.run(adb + ["pull", remote + "/.", str(args.output)], check=True, stdout=subprocess.DEVNULL)
 (args.output / "result.json").write_text(json.dumps(fields, indent=2))
 print(json.dumps(fields, sort_keys=True))
+if fields.get("episode_queue_refreshed") is not True:
+    raise SystemExit(1)
 if fields.get("automatic_season") is not True or fields.get("season_disabled_stays") is not True or fields.get("season_pause_seek") is not True:
     raise SystemExit(1)
 if fields.get("settings_restored") is not True or fields.get("season_title_verified") is not True:

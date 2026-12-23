@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 
 object SeriesDetailsParser {
     private val seasonNumber = Regex("""(\d+)\s*сезон""", RegexOption.IGNORE_CASE)
@@ -11,7 +12,7 @@ object SeriesDetailsParser {
 
     fun parse(html: String, entry: SeriesEntry): SeriesDetails = parse(Jsoup.parse(html, entry.url), entry)
 
-    internal fun parse(doc: org.jsoup.nodes.Document, entry: SeriesEntry): SeriesDetails {
+    internal fun parse(doc: Document, entry: SeriesEntry): SeriesDetails {
         val info = doc.selectFirst(".pgs-sinfo[data-id-season]") ?: throw MarkupChangedException()
         if (info.attr("data-id-season") != entry.id) throw MarkupChangedException()
         val serialId = info.attr("data-id-serial")
@@ -32,21 +33,7 @@ object SeriesDetailsParser {
         if (seasons.none { it.id == entry.id }) {
             seasons.add(0, SeasonOption(entry.id, entry.url, entry.season?.let { "Сезон $it" } ?: "Текущий сезон", entry.season))
         }
-        val episodeJson = doc.select("script:not([src])").firstNotNullOfOrNull { script ->
-            episodeAssignment.find(script.data())?.let { match ->
-                try {
-                    when (val value = JSONTokener(script.data().substring(match.range.last + 1)).nextValue()) {
-                        is JSONObject -> value.keys().asSequence().associateWith { key ->
-                            value.optJSONObject(key) ?: throw MarkupChangedException()
-                        }
-                        is JSONArray -> (0 until value.length()).mapNotNull { index ->
-                            value.optJSONObject(index)?.let { index.toString() to it }
-                        }.toMap()
-                        else -> throw MarkupChangedException()
-                    }
-                } catch (_: Exception) { throw MarkupChangedException() }
-            }
-        }
+        val episodeJson = episodeLists(doc)
         val translationNodes = doc.select("ul.pgs-trans li[data-translate]")
         val translations = translationNodes.map { node ->
             val id = node.attr("data-translate")
@@ -74,6 +61,26 @@ object SeriesDetailsParser {
             reviewCount = ru.seasonvar.tv.data.reviews.ReviewsParser.count(doc),
         )
     }
+
+    internal fun episodesFor(doc: Document, translationId: String): List<Episode>? =
+        episodeLists(doc)?.get(translationId)?.let(::episodes)
+
+    private fun episodeLists(doc: Document): Map<String, JSONObject>? =
+        doc.select("script:not([src])").firstNotNullOfOrNull { script ->
+            episodeAssignment.find(script.data())?.let { match ->
+                try {
+                    when (val value = JSONTokener(script.data().substring(match.range.last + 1)).nextValue()) {
+                        is JSONObject -> value.keys().asSequence().associateWith { key ->
+                            value.optJSONObject(key) ?: throw MarkupChangedException()
+                        }
+                        is JSONArray -> (0 until value.length()).mapNotNull { index ->
+                            value.optJSONObject(index)?.let { index.toString() to it }
+                        }.toMap()
+                        else -> throw MarkupChangedException()
+                    }
+                } catch (_: Exception) { throw MarkupChangedException() }
+            }
+        }
 
     private fun episodes(json: JSONObject): List<Episode> {
         val byName = linkedMapOf<String, Pair<Episode, String?>>()

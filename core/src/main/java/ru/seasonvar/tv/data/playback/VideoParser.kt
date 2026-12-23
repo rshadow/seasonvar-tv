@@ -4,6 +4,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import ru.seasonvar.tv.data.MarkupChangedException
 import java.net.URI
 import java.util.Base64
@@ -14,11 +15,14 @@ object VideoParser {
     private val assignment = Regex("""\bpl\[\s*["']?(\d+)["']?\s*\]\s*=\s*(["'])(.*?)\2""")
     private val sourceBoundary = Regex(""",\s*\[[^\]]+\]\s*(?=(?:https?:)?//)|\s+or\s+(?=(?:https?:)?//)""")
 
-    fun playlistUrl(html: String, request: PlaybackRequest): String {
-        val info = Jsoup.parse(html, request.pageUrl).selectFirst(".pgs-sinfo[data-id-season]")
+    fun playlistUrl(html: String, request: PlaybackRequest): String =
+        playlistUrl(Jsoup.parse(html, request.pageUrl), request)
+
+    internal fun playlistUrl(page: Document, request: PlaybackRequest): String {
+        val info = page.selectFirst(".pgs-sinfo[data-id-season]")
             ?: throw MarkupChangedException()
         if (info.attr("data-id-season") != request.seasonId) throw MarkupChangedException()
-        val scripts = Jsoup.parse(html).select("script:not([src])").joinToString("\n") { it.data() }
+        val scripts = page.select("script:not([src])").joinToString("\n") { it.data() }
         val paths = linkedMapOf<String, String>()
         declaration.findAll(scripts).forEach { block -> member.findAll(block.groupValues[1]).forEach {
             paths[it.groupValues[1]] = unescape(it.groupValues[3])
@@ -31,7 +35,9 @@ object VideoParser {
         return uri.toASCIIString().replaceFirst("http:", "https:")
     }
 
-    fun serialId(html: String): String? = Jsoup.parse(html).selectFirst(".pgs-sinfo[data-id-serial]")
+    fun serialId(html: String): String? = serialId(Jsoup.parse(html))
+
+    internal fun serialId(page: Document): String? = page.selectFirst(".pgs-sinfo[data-id-serial]")
         ?.attr("data-id-serial")?.takeIf { it.matches(Regex("[1-9][0-9]*")) }
 
     fun source(json: String, request: PlaybackRequest, serialId: String? = null): VideoSource {

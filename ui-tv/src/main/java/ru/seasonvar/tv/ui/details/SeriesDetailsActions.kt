@@ -95,14 +95,14 @@ internal fun SeriesDetailsActions(state: DetailsUiState, entry: SeriesEntry, mod
                         color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (canOpenActions) ThemeButton(stringResource(SharedR.string.series_actions_menu), {
+            if (onActions != null) ThemeButton(stringResource(SharedR.string.series_actions_menu), {
                 onInteraction(); restoreActions = true
                 state.entryForMark(source = entry)?.let(onActions)
             }, Modifier.then(actionScrolling(actionsMenu)).focusRequester(actionsMenu).focusProperties {
                 up = FocusRequester.Cancel; right = if (canOpenReviews) reviews else FocusRequester.Cancel
                 left = when { (details?.translations?.size ?: 0) > 1 -> translation; (details?.seasons?.size ?: 0) > 1 -> season; else -> play }
                 down = nextFocus
-            }, icon = R.drawable.ic_more_vert)
+            }, icon = R.drawable.ic_more_vert, enabled = canOpenActions)
         }
         ThemeButton(stringResource(R.string.reviews_button, details?.reviewCount?.let { if (it > 999) "999+" else it.toString() } ?: "—"),
             { onInteraction(); ReviewsActivity.open(context, entry) },

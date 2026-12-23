@@ -20,19 +20,22 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import ru.seasonvar.tv.data.account.AccountListStatus
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.ui.ThemeButton
 import ru.seasonvar.tv.ui.ShortMessageEffect
+import ru.seasonvar.tv.ui.details.SeriesDetailsViewModel
 import ru.seasonvar.tv.ui.navigation.backNavigationKeys
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
 internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit, onAsk: () -> Unit,
     onConfirm: () -> Unit, onInteraction: () -> Unit, onRefresh: () -> Unit = {},
-    onSelectStatus: (AccountListStatus) -> Unit = {}, onMarkEpisode: () -> Unit = {}) {
+    onSelectStatus: (AccountListStatus) -> Unit = {}, onMarkEpisode: () -> Unit = {},
+    detailsModel: SeriesDetailsViewModel? = null) {
     val dialog = state.presentation(androidx.compose.ui.platform.LocalContext.current) ?: return
     ShortMessageEffect(dialog.error?.let { stringResource(it) })
     val entry = checkNotNull(state.entry)
@@ -42,12 +45,16 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
     val second = remember { FocusRequester() }
     val refresh = remember { FocusRequester() }
     val delete = remember { FocusRequester() }
+    val clearCache = remember { FocusRequester() }
     val episodeFocus = remember { FocusRequester() }
     val choices = remember { AccountListStatus.entries.map { FocusRequester() } }
     var lastChoice by remember { mutableStateOf<FocusRequester?>(null) }
     var initialFocusPlaced by remember(entry.key) { mutableStateOf(false) }
     val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val confirm = state.stage != RemovalStage.ACTIONS
+    val series = detailsModel?.takeIf { !confirm && state.origin == MenuOrigin.SERIES }
+    if (!state.accountActions && series == null) return
+    val details = series?.state?.collectAsStateWithLifecycle()?.value
     val episodeAction = dialog.episodeAction
     val pending = dialog.pending
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -77,7 +84,7 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
                 horizontalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                 Text(stringResource(dialog.heading),
                     modifier = Modifier.weight(1f), color = c.onBackground, style = MaterialTheme.typography.headlineSmall)
-                if (!confirm) ThemeButton(stringResource(SharedR.string.mark_list_refresh), onRefresh,
+                if (!confirm && state.accountActions) ThemeButton(stringResource(SharedR.string.mark_list_refresh), onRefresh,
                     Modifier.focusRequester(refresh).focusProperties {
                         val target = lastChoice ?: choices[state.status?.ordinal ?: 0]
                         left = target; down = target; up = FocusRequester.Cancel; right = FocusRequester.Cancel
@@ -97,7 +104,7 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
                         loadingLabel = stringResource(dialog.loadingAction))
                 }
             } else {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                if (state.accountActions) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                     AccountListStatus.entries.forEachIndexed { index, option ->
                         ThemeButton(stringResource(listStatusLabel(option)), { onSelectStatus(option) },
@@ -120,8 +127,23 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
                             .onFocusChanged { if (it.isFocused) { lastChoice = delete } }
                             .focusProperties {
                                 up = if (episodeAction == null) choices.last() else episodeFocus
-                                down = FocusRequester.Cancel; left = FocusRequester.Cancel; right = refresh
+                                down = if (series != null) clearCache else FocusRequester.Cancel
+                                left = FocusRequester.Cancel; right = refresh
                             }, actionEnabled = dialog.canRemove, reserveCheckSpace = true)
+                }
+                if (series != null) {
+                    if (state.accountActions) Spacer(Modifier.fillMaxWidth().height(d.focusBorderWidth).background(c.surfaceVariant))
+                    ThemeButton(stringResource(SharedR.string.series_clear_cache), {
+                        onDismiss()
+                        series.clearCacheAndReload()
+                    }, Modifier.fillMaxWidth().height(d.headerButtonSize).focusRequester(clearCache)
+                        .onFocusChanged { if (it.isFocused) lastChoice = clearCache }
+                        .focusProperties {
+                            up = if (state.accountActions) delete else FocusRequester.Cancel
+                            right = if (state.accountActions) refresh else FocusRequester.Cancel
+                            left = FocusRequester.Cancel; down = FocusRequester.Cancel
+                        }, actionEnabled = state.canClearCache(details),
+                        loading = details?.refreshing == true, loadingLabel = stringResource(SharedR.string.series_refresh_busy))
                 }
             }
         }
@@ -132,7 +154,8 @@ internal fun MarkRemovalDialog(state: MarkRemovalUiState, onDismiss: () -> Unit,
             } else if (!initialFocusPlaced) {
                 repeat(2) { withFrameNanos { } }
                 if (!initialFocusPlaced) {
-                    if (state.loadingStatus) refresh.requestFocus()
+                    if (!state.accountActions && series != null) clearCache.requestFocus()
+                    else if (state.loadingStatus) refresh.requestFocus()
                     else {
                         initialFocusPlaced = true
                         choices[state.status?.ordinal ?: 0].requestFocus()

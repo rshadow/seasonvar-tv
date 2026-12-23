@@ -14,6 +14,10 @@ data class PlaybackRequest(
     val seasonNumber: Int? = null,
     val serialId: String? = null,
 ) {
+    /** The session has captured the initial seek position. A later restart should use saved progress. */
+    fun preparedWith(source: VideoSource): PlaybackRequest =
+        copy(episodes = source.episodes ?: episodes, resumePositionMillis = null)
+
     fun selectEpisode(id: String): PlaybackRequest? {
         if (id == episodeId) return this
         val episode = episodes.singleOrNull { it.id == id } ?: return null
@@ -34,5 +38,9 @@ fun playbackEpisodes(ids: List<String>?, labels: List<String>?): List<Episode> {
     return ids.zip(labels) { id, label -> Episode(id, label) }
 }
 
-data class VideoSource(val url: String, val history: PlaybackHistoryEvent? = null)
+data class VideoSource(
+    val url: String,
+    val history: PlaybackHistoryEvent? = null,
+    val episodes: List<Episode>? = null,
+)
 class VideoUnavailableException : Exception("Video source unavailable")

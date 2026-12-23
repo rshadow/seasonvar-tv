@@ -27,9 +27,13 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 import ru.seasonvar.tv.ui.theme.WinterTreeLights
 import ru.seasonvar.tv.data.images.PosterBackdropSpec
 import ru.seasonvar.tv.data.images.PosterBackdropCache
+import ru.seasonvar.tv.data.images.SeriesImageRequests
 import kotlin.math.roundToInt
 
-internal data class PosterBackdropSource(val url: String, val bitmap: State<Bitmap?>)
+@Composable
+internal fun imageRevision(url: String): Long = SeriesImageRequests.revisions.collectAsState().value[url] ?: 0L
+
+internal data class PosterBackdropSource(val url: String, val bitmap: State<Bitmap?>, val revision: Long = 0)
 
 internal typealias PosterBackdropPublisher = (PosterBackdropSource) -> DisposableHandle
 
@@ -67,12 +71,12 @@ internal fun PosterBackdropLayer(source: State<PosterBackdropSource?>, bounds: I
     if (!SeasonvarTheme.posterBackdropEnabled) return
     val poster = if (SeasonvarTheme.appearance.poster.staticImage == 0) source.value else null
     val empty = remember { mutableStateOf<Bitmap?>(null) }
-    PosterBackdrop(poster?.url, poster?.bitmap ?: empty, bounds, menuEnd, useFallbackImage)
+    PosterBackdrop(poster?.url, poster?.bitmap ?: empty, bounds, menuEnd, useFallbackImage, poster?.revision ?: 0L)
 }
 
 @Composable
 internal fun PosterBackdrop(posterUrl: String?, source: State<Bitmap?>, bounds: IntSize, menuEnd: Float = 0f,
-    useFallbackImage: Boolean = false) {
+    useFallbackImage: Boolean = false, revision: Long = 0L) {
     if (!SeasonvarTheme.posterBackdropEnabled) return
     val context = LocalContext.current.applicationContext
     val cache = (context as SeasonvarApplication).posterBackdrops
@@ -88,9 +92,10 @@ internal fun PosterBackdrop(posterUrl: String?, source: State<Bitmap?>, bounds: 
     val edge = SeasonvarTheme.posterBackdropEdgeFraction
     val fadeEdge = SeasonvarTheme.posterBackdropFadeEdgeFraction
     val maxEdge = if (staticImage == null) PosterBackdropCache.MAX_EDGE else PosterBackdropCache.STATIC_MAX_EDGE
-    val spec = remember(bounds, background, dim, edge, fadeEdge, menuEnd, radius, imageScale, maxEdge) {
+    val posterRevision = if (resource == null) revision else 0L
+    val spec = remember(bounds, background, dim, edge, fadeEdge, menuEnd, radius, imageScale, maxEdge, posterRevision) {
         bounds.takeIf { it.width > 0 && it.height > 0 }?.let {
-            PosterBackdropSpec(it.width, it.height, background.toArgb(), dim, edge, fadeEdge, menuEnd, radius, imageScale, maxEdge)
+            PosterBackdropSpec(it.width, it.height, background.toArgb(), dim, edge, fadeEdge, menuEnd, radius, imageScale, maxEdge, posterRevision)
         }
     }
     val bitmapState = remember(imageKey, spec) {

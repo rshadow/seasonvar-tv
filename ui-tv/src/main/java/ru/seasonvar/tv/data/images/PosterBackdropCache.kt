@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 internal data class PosterBackdropSpec(val width: Int, val height: Int, val background: Int,
     val dim: Float, val edge: Float, val fadeEdge: Float, val menuEnd: Float = 0f, val blurRadius: Int = 0,
-    val imageScale: Float = 1f, val maxEdge: Int = PosterBackdropCache.MAX_EDGE)
+    val imageScale: Float = 1f, val maxEdge: Int = PosterBackdropCache.MAX_EDGE, val revision: Long = 0L)
 
 internal class PosterBackdropCache {
     private data class Key(val poster: String, val spec: PosterBackdropSpec)
@@ -24,6 +24,11 @@ internal class PosterBackdropCache {
     private val preparation = Mutex()
 
     fun get(poster: String, spec: PosterBackdropSpec): Bitmap? = images.get(Key(poster, spec))
+    suspend fun invalidate(urls: Set<String>) = preparation.withLock {
+        for (key in images.snapshot().keys) {
+            if (key.poster in urls && key.spec.revision != SeriesImageRequests.revisions.value[key.poster]) images.remove(key)
+        }
+    }
     val cachedBytes: Int get() = images.snapshot().values.sumOf { it.allocationByteCount }
 
     suspend fun prepareResource(context: Context, resource: Int, spec: PosterBackdropSpec): Bitmap = withContext(ru.seasonvar.tv.data.work.BackgroundCpu.dispatcher) {
@@ -88,7 +93,7 @@ internal class PosterBackdropCache {
                 intArrayOf(spec.background, alpha(0f), alpha(0f), spec.background), positions, Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, outputWidth.toFloat(), outputHeight.toFloat(), paint)
             ensureActive()
-            images.put(key, result)
+            if (spec.revision == (SeriesImageRequests.revisions.value[poster] ?: 0L)) images.put(key, result)
             result
         }
     }

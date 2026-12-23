@@ -1,6 +1,7 @@
 package ru.seasonvar.tv.data.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -17,6 +18,16 @@ class HomePosterFilesTest {
         val directory = temporary.newFolder("posters")
         val file = File(directory, key).apply { writeText("poster") }
         assertEquals(file.canonicalFile, homePosterFile(directory, key))
+    }
+
+    @Test fun refreshing_one_series_removes_only_its_launcher_copies() {
+        val directory = temporary.newFolder("posters")
+        val source = "https://cdn.svstat.net/oblojka/1.jpg"
+        val selected = File(directory, homePosterName(source)).apply { writeText("old") }
+        val other = File(directory, homePosterName("https://cdn.svstat.net/oblojka/11.jpg")).apply { writeText("keep") }
+        removeHomePosters(directory, setOf(source, "https://cdn.svstat.net/oblojka/large/1.jpg"))
+        assertFalse(selected.exists())
+        assertEquals("keep", other.readText())
     }
 
     @Test fun foreign_paths_and_non_poster_names_are_rejected() {
