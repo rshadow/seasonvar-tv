@@ -2,12 +2,13 @@ package ru.seasonvar.tv
 
 import ru.seasonvar.tv.app.SeasonvarServicesApplication
 import ru.seasonvar.tv.data.PublicFeed
+import ru.seasonvar.tv.data.images.SeriesImageCopies
 import ru.seasonvar.tv.diagnostics.StartupDiagnostics
 import ru.seasonvar.tv.diagnostics.startupMark
 import ru.seasonvar.tv.diagnostics.startupMeasure
 import ru.seasonvar.tv.ui.settings.InterfaceSettings
 
-abstract class SeasonvarApplication : SeasonvarServicesApplication() {
+abstract class SeasonvarApplication : SeasonvarServicesApplication(), SeriesImageCopies {
     internal val interfaceSettings by lazy { InterfaceSettings(this) }
     internal val posterBackdrops by lazy { ru.seasonvar.tv.data.images.PosterBackdropCache() }
     val supportsHomeChannels by lazy {
@@ -15,6 +16,14 @@ abstract class SeasonvarApplication : SeasonvarServicesApplication() {
             packageManager.resolveContentProvider(android.media.tv.TvContract.AUTHORITY, 0) != null
     }
     val homeChannels by lazy { ru.seasonvar.tv.data.home.HomeChannels(this, applicationScope) }
+
+    override fun publishedPosters(seasonIds: Set<String>): Set<String> =
+        if (supportsHomeChannels) homeChannels.publishedPosters(seasonIds) else emptySet()
+
+    override suspend fun invalidateImageCopies(urls: Set<String>) {
+        posterBackdrops.invalidate(urls)
+        if (supportsHomeChannels) homeChannels.invalidatePosters(urls)
+    }
 
     override val publicFeedObserver: ((PublicFeed) -> Unit)? get() = if (BuildConfig.BUILD_TYPE == "profile") {
         { feed -> StartupDiagnostics.request(feed.name) }

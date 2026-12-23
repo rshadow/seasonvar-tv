@@ -37,6 +37,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.filterNotNull
+import ru.seasonvar.core.R as SharedR
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.data.SeriesEntry
@@ -81,7 +82,7 @@ internal fun SeriesDetailsPane(
     val preparing = state.loading || state.entry == null
     val navigation = rememberDetailsNavigation()
     val loadComments = model.loadComments.takeIf { showComments }
-    val commentFeed = remember(entry.id, loadComments) { SeasonCommentFeed() }
+    val commentFeed = remember(entry.id, loadComments, state.contentRevision) { SeasonCommentFeed() }
     val commentEntries by commentFeed.entriesFlow.collectAsStateWithLifecycle()
     val commentNext by commentFeed.nextFlow.collectAsStateWithLifecycle()
     val commentLoading by commentFeed.loadingFlow.collectAsStateWithLifecycle()
@@ -96,6 +97,16 @@ internal fun SeriesDetailsPane(
     var sendFailure by remember(entry.id, account.version) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    ShortMessageEffect(if (state.refreshing) stringResource(SharedR.string.series_refresh_busy) else null)
+    LaunchedEffect(state.refreshNotice) {
+        val message = when (state.refreshNotice) {
+            DetailsRefreshNotice.UPDATED -> SharedR.string.series_refresh_success
+            DetailsRefreshNotice.FAILED -> SharedR.string.series_refresh_failed
+            null -> return@LaunchedEffect
+        }
+        showShortMessage(context, message)
+        model.consumeRefreshNotice()
+    }
     val rejectedMessage = stringResource(R.string.comment_rejected)
     val loginMessage = stringResource(R.string.comment_login_required)
     val failedMessage = stringResource(R.string.comment_send_failed)
@@ -134,11 +145,12 @@ internal fun SeriesDetailsPane(
                 (page == 1 || lastVisible >= commentEntries.size - 2) }
         }.filterNotNull().collect { page -> commentFeed.append(page, entry, loadComments) }
     }
-    val posterImage = remember(entry.posterUrl) { mutableStateOf<Bitmap?>(null) }
+    val posterRevision = imageRevision(entry.posterUrl)
+    val posterImage = remember(entry.posterUrl, posterRevision) { mutableStateOf<Bitmap?>(null) }
     val backdropEnabled = SeasonvarTheme.posterBackdropEnabled
     if (backdropEnabled && onBackdropSource != null) {
         DisposableEffect(entry.posterUrl, posterImage, onBackdropSource) {
-            val handle = onBackdropSource(PosterBackdropSource(entry.posterUrl, posterImage))
+            val handle = onBackdropSource(PosterBackdropSource(entry.posterUrl, posterImage, posterRevision))
             onDispose { handle.dispose() }
         }
     }
@@ -155,7 +167,8 @@ internal fun SeriesDetailsPane(
     CompositionLocalProvider(LocalBringIntoViewSpec provides VisibleControlsScrollSpec) {
         BoxWithConstraints(Modifier.fillMaxSize().neonListBackdrop(entry.id, navigation.scroll)) {
             if (backdropEnabled && onBackdropSource == null) {
-                PosterBackdrop(entry.posterUrl, posterImage, with(density) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) })
+                PosterBackdrop(entry.posterUrl, posterImage, with(density) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) },
+                    revision = posterRevision)
             }
             val step = with(density) { (maxHeight - d.spacingSection).coerceAtLeast(d.navigationButtonHeight).toPx() }
             fun actionScrolling(origin: FocusRequester) = navigation.actionScrolling(origin, actorListState,
@@ -165,7 +178,7 @@ internal fun SeriesDetailsPane(
                 item(key = "season") {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(d.spacingMedium)) {
                         SeriesInformation(state, entry, Modifier.fillMaxWidth(), showActors, actorListState, actorFocus,
-                            navigation.actorReturnFocus, menuFocus, onPosterLoaded = { posterImage.value = it }) { actorIndex.intValue = it; onInteraction() }
+                            navigation.actorReturnFocus, menuFocus, posterRevision, onPosterLoaded = { posterImage.value = it }) { actorIndex.intValue = it; onInteraction() }
                         SeriesDetailsActions(state, entry, model, navigation, menuFocus, preparing,
                             if (episodes.isEmpty()) afterDescription else navigation.selectedEpisodeFocus,
                             onActions, onPlay, onInteraction, ::actionScrolling)
@@ -297,14 +310,16 @@ internal fun SeasonProgress(state: DetailsUiState, entry: SeriesEntry) {
 @Composable
 private fun SeriesInformation(state: DetailsUiState, entry: SeriesEntry, modifier: Modifier, showActors: Boolean,
     actorListState: LazyListState, actorFocus: List<FocusRequester>, actorReturnFocus: FocusRequester,
-    menuFocus: FocusRequester, onPosterLoaded: (Bitmap) -> Unit, onActorFocused: (Int) -> Unit) {
+    menuFocus: FocusRequester, posterRevision: Long, onPosterLoaded: (Bitmap) -> Unit, onActorFocused: (Int) -> Unit) {
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
     val details = state.details
     Column(modifier, verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
         Row(horizontalArrangement = Arrangement.spacedBy(d.spacingMedium), verticalAlignment = Alignment.Top) {
-            AsyncImage(entry.posterUrl, null, Modifier.width(d.posterWidth).height(d.posterHeight), contentScale = ContentScale.Fit,
-                onSuccess = { (it.result.drawable as? BitmapDrawable)?.bitmap?.let(onPosterLoaded) })
+            key(posterRevision) {
+                AsyncImage(entry.posterUrl, null, Modifier.width(d.posterWidth).height(d.posterHeight), contentScale = ContentScale.Fit,
+                    onSuccess = { (it.result.drawable as? BitmapDrawable)?.bitmap?.let(onPosterLoaded) })
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
                 Text(entry.title, color = c.onBackground, style = MaterialTheme.typography.headlineSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)

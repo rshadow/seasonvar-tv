@@ -215,19 +215,17 @@ class PlaybackSession(
                     }
                 })
                 val account = services.account.session.value
-                markPolicy = if (markOwner(account.user) != null) AccountMarkPolicy(selected) else null
+                val current = selected.preparedWith(source)
+                markPolicy = if (markOwner(account.user) != null) AccountMarkPolicy(current) else null
                 markOwnerVersion = account.version
-                mutableState.update { it.copy(player = player) }
+                // TV captures the navigation queue when it attaches the new player.
+                mutableState.update { it.copy(player = player, request = current) }
+                if (current != selected) onRequestChanged(current)
                 applySpeed()
                 player.setMediaItem(MediaItem.fromUri(source.url))
                 if (position != null) player.seekTo(position.coerceAtLeast(0))
                 player.prepare()
                 player.playWhenReady = true
-                if (selected.resumePositionMillis != null) {
-                    val current = selected.copy(resumePositionMillis = null)
-                    mutableState.update { it.copy(request = current) }
-                    onRequestChanged(current)
-                }
                 trace("prepared resumeMs=" + (position ?: 0))
                 progressJob = scope.launch {
                     while (isActive) { delay(progressIntervalMillis); savePosition() }

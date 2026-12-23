@@ -79,6 +79,28 @@ class HomeChannels(private val app: SeasonvarApplication, private val scope: Cor
         }
     }
     fun requestRefresh() { requests.value += 1 }
+
+    internal fun publishedPosters(seasonIds: Set<String>): Set<String> = HomeChannel.entries
+        .flatMap { store.cards(it).values }.filter { it.entry.id in seasonIds }.mapTo(mutableSetOf()) { it.entry.posterUrl }
+
+    internal fun invalidatePosters(urls: Set<String>) {
+        publisher.removePosters(urls)
+        if (!active) return
+        scope.launch(Dispatchers.IO) {
+            mutex.withLock {
+                if (!active) return@withLock
+                val published = selectedChannels().flatMap { store.cards(it).values }
+                    .map { it.entry.posterUrl }.intersect(urls)
+                for (url in published) {
+                    if (!active) break
+                    try { publisher.refreshPoster(url) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { mutableFailure.value = true }
+                }
+            }
+        }
+    }
+
     private fun schedule() {
         val scheduler = app.getSystemService(JobScheduler::class.java)
         if (selectedChannels().isEmpty()) scheduler.cancel(JOB_ID)

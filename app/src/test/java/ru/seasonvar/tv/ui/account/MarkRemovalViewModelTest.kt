@@ -13,6 +13,7 @@ import org.junit.Test
 import ru.seasonvar.tv.data.EntrySelection
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.account.*
+import ru.seasonvar.tv.ui.details.DetailsUiState
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -27,6 +28,56 @@ class MarkRemovalViewModelTest {
         MarkRemovalViewModel(session, remove, removed::add).also { store.put("removal", it) }
     @Before fun setup() { Dispatchers.setMain(dispatcher) }
     @After fun teardown() { store.clear(); Dispatchers.resetMain() }
+
+    @Test fun guest_can_only_reload_the_open_season_without_reading_or_writing_marks() = runTest(dispatcher) {
+        session.value = AccountSession(version = 2)
+        val selected = entry.copy(initialSelection = EntrySelection(episodeLabel = "5", translationId = "7"))
+        val model = MarkRemovalViewModel(session, { _, _ -> fail() }, {},
+            loadStatus = { error("Unexpected status read") }, changeStatus = { _, _, _ -> error("Unexpected status change") },
+            completeEpisode = { _, _, _ -> fail() }).also { store.put("guest", it) }
+        model.show(selected)
+        model.showEpisodeActions(selected)
+        model.show(selected, RemovalStage.CONFIRM, fromDetails = true)
+        assertFalse(model.state.value.visible)
+        model.show(selected, fromDetails = true)
+        model.refreshStatus()
+        model.selectStatus(AccountListStatus.WATCHED)
+        model.ask()
+        model.confirm()
+        model.markEpisode()
+        runCurrent()
+        val menu = model.state.value
+        assertFalse(menu.accountActions)
+        assertFalse(menu.loadingStatus)
+        assertNull(menu.episodeMark)
+        assertNull(menu.failure)
+        assertTrue(menu.canClearCache(DetailsUiState(entry = selected)))
+        model.dismiss()
+        assertFalse(model.state.value.visible)
+    }
+
+    @Test fun only_the_current_series_menu_can_reload_and_only_once_while_refreshing() = runTest(dispatcher) {
+        val selected = entry.copy(initialSelection = EntrySelection(episodeLabel = "5", translationId = "7"))
+        val details = DetailsUiState(entry = selected)
+        val model = model { _, _ -> fail() }
+        model.show(selected)
+        assertFalse(model.state.value.canClearCache(details))
+        model.showEpisodeActions(selected)
+        assertNotNull(model.state.value.episodeMark)
+        assertFalse(model.state.value.canClearCache(details))
+        model.show(selected, fromDetails = true)
+        val menu = model.state.value
+        assertTrue(menu.accountActions)
+        assertNotNull(menu.episodeMark)
+        assertTrue(menu.canClearCache(details))
+        assertFalse(menu.canClearCache(details.copy(loading = true)))
+        assertFalse(menu.canClearCache(details.copy(refreshing = true)))
+        assertFalse(menu.canClearCache(details.copy(entry = entry.copy(id = "456"))))
+        assertFalse(menu.copy(busy = true).canClearCache(details))
+        assertFalse(menu.copy(stage = RemovalStage.CONFIRM).canClearCache(details))
+        model.dismiss()
+        assertFalse(model.state.value.canClearCache(details))
+    }
 
     @Test fun card_menu_marks_the_selected_episode_and_confirmed_progress_only() = runTest(dispatcher) {
         val current = PlaybackMarkSnapshot(PlaybackMark(target.seasonId, target.pageUrl, "8", "0", 125))

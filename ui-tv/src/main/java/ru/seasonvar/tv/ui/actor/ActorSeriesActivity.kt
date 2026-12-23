@@ -48,7 +48,7 @@ class ActorSeriesActivity : ComponentActivity() {
     private lateinit var details: SeriesDetailsViewModel
     private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
-            details.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId)
+            details.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId, it.episodes)
         }
     }
 
@@ -205,7 +205,7 @@ private fun ActorSeriesScreen(name: String, url: String, container: SeasonvarApp
             val metrics = rememberCatalogCardMetrics(maxWidth)
             val detailEntry = entry
             if (detailEntry != null) SeriesDetailsPane(detailEntry, details, FocusRequester.Cancel, {}, onPlay,
-                onActions = if (session.user == null) null else ({ actions.show(it, fromDetails = true) }), removalDialogOpen = removal.visible,
+                onActions = { actions.show(it, fromDetails = true) }, removalDialogOpen = removal.visible,
                 showActors = showActors, showComments = showComments, onBackdropSource = onBackdropSource)
             else CatalogPane(state, selected, list, cards, null, FocusRequester.Cancel, refresh, retry,
                 onBackdropSource = onBackdropSource,
@@ -220,5 +220,5 @@ private fun ActorSeriesScreen(name: String, url: String, container: SeasonvarApp
     }
     MarkRemovalDialog(removal, onDismiss = actions::dismiss, onAsk = actions::ask, onConfirm = actions::confirm,
         onInteraction = {}, onRefresh = actions::refreshStatus, onSelectStatus = actions::selectStatus,
-        onMarkEpisode = actions::markEpisode)
+        onMarkEpisode = actions::markEpisode, detailsModel = details)
 }

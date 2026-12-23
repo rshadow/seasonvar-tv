@@ -38,6 +38,9 @@ abstract class SeasonvarServicesApplication : Application(), ImageLoaderFactory,
     override val searchHistory by lazy { ru.seasonvar.tv.data.SearchHistory(ru.seasonvar.tv.data.PreferencesSearchHistoryStore(this)) }
     override val repository by lazy { CatalogRepository(File(cacheDir, "seasonvar-public"), siteClient,
         responseCache = htmlCache, cardCache = cardData,
+        background = applicationScope,
+        refreshImages = { ids, urls -> ru.seasonvar.tv.data.images.refreshSeriesImages(this, ids, urls) },
+        warmImages = { ru.seasonvar.tv.data.images.warmSeriesImages(this, it) },
         onLoad = publicFeedObserver) }
 
     protected open val publicFeedObserver: ((ru.seasonvar.tv.data.PublicFeed) -> Unit)? get() = null
@@ -116,5 +119,6 @@ abstract class SeasonvarServicesApplication : Application(), ImageLoaderFactory,
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this).callFactory(siteClient)
+            .components { add(ru.seasonvar.tv.data.images.SeriesImageRequests) }
             .decoderDispatcher(kotlinx.coroutines.Dispatchers.Default).build()
 }

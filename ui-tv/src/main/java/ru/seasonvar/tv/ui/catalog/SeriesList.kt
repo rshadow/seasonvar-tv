@@ -29,6 +29,7 @@ import ru.seasonvar.tv.data.images.prefetchPageSize
 import ru.seasonvar.tv.ui.SeriesThumbnail
 import ru.seasonvar.tv.ui.details.PosterBackdropSource
 import ru.seasonvar.tv.ui.details.PosterBackdropPublisher
+import ru.seasonvar.tv.ui.details.imageRevision
 import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
@@ -150,12 +151,13 @@ private fun SeriesListCard(entry: SeriesEntry, index: Int, count: Int, catalogKe
     val prepared = remember(engine, key) {
         derivedStateOf(structuralEqualityPolicy()) { engine.appearance(key) }
     }
-    val posterImage = remember(entry.posterUrl) { mutableStateOf<Bitmap?>(null) }
+    val revision = imageRevision(entry.posterUrl)
+    val posterImage = remember(entry.posterUrl, revision) { mutableStateOf<Bitmap?>(null) }
     if (onBackdropSource != null && remember(selection, entry.key) {
             derivedStateOf(structuralEqualityPolicy()) { selection.value == entry.key }
         }.value) {
         DisposableEffect(entry.posterUrl, posterImage, onBackdropSource) {
-            val handle = onBackdropSource(PosterBackdropSource(entry.posterUrl, posterImage))
+            val handle = onBackdropSource(PosterBackdropSource(entry.posterUrl, posterImage, revision))
             onDispose { handle.dispose() }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.Episode
@@ -93,7 +94,7 @@ object MarkMenuLayoutProbe {
             Rect().also { checkNotNull(control(label)) { "Missing " + label }.getBoundsInScreen(it) }
         }
         fun focus(label: String) = control(label)?.isFocused == true
-        fun settle() { Thread.sleep(350); waitForIdleSync(); uiAutomation.waitForIdle(250, 3000) }
+        fun settle() { Thread.sleep(350); uiAutomation.waitForIdle(250, 3000) }
         fun key(code: Int) { sendKeyDownUpSync(code); settle() }
         fun update(block: (MarkRemovalUiState) -> MarkRemovalUiState) { main { state.value = block(state.value) }; settle() }
         fun capture(name: String) {
@@ -221,34 +222,55 @@ object MarkMenuLayoutProbe {
             val account = AccountSession(AccountUser("12", "Тест", null), version = 1)
             val session = MutableStateFlow(account)
             var saved: PlaybackMark? = null
+            var cleared = 0
+            var requests = 0
+            val fresh = CompletableDeferred<Unit>()
+            fun season(target: SeriesEntry, count: Int) = SeriesDetails(target, target.id, emptyList(), emptyList(), emptyList(),
+                listOf(SeasonOption(target.id, target.url, "Сезон 1", 1)),
+                listOf(Translation("0", "Оригинал", (1..count).map { number -> Episode("id-$number", number.toString()) })), "0")
+            lateinit var details: SeriesDetailsViewModel
             main {
-                val details = SeriesDetailsViewModel {
-                    SeriesDetails(it, it.id, emptyList(), emptyList(), emptyList(),
-                        listOf(SeasonOption(it.id, it.url, "Сезон 1", 1)),
-                        listOf(Translation("0", "Оригинал", (1..8).map { number -> Episode("id-$number", number.toString()) })), "0")
-                }.also { models.put("details", it) }
+                details = SeriesDetailsViewModel(
+                    needsRefresh = { !fresh.isCompleted },
+                    reload = { fresh.await(); season(it, 8 + requests++) },
+                    clearSeries = { target, _, _ -> check(target.id == marked.id); cleared++ },
+                    load = { season(it, if (fresh.isCompleted) 8 + cleared else 4) },
+                ).also { models.put("details", it) }
                 val actions = MarkRemovalViewModel(session, { _, _ -> error("Unexpected removal") }, {},
                     loadStatus = { AccountListStatus.WATCHING }, completeEpisode = { target, _, _ -> saved = target })
                     .also { models.put("actions", it) }
                 activity.setContent {
-                    SeasonvarApp(mapOf(PublicFeed.TODAY to CatalogUiState(entries = listOf(marked), loaded = true, loading = false)),
-                        onRefresh = {}, interfaceTheme = theme, accountSession = account, detailsModel = details,
-                        onPlay = { error("Unexpected playback") },
-                        removalState = actions.state.collectAsStateWithLifecycle().value,
-                        onRemovalActions = { target, fromDetails -> actions.show(target, fromDetails = fromDetails) },
-                        onMarkEpisode = actions::markEpisode, onRemovalDismiss = actions::dismiss)
+                    val user = session.collectAsStateWithLifecycle().value
+                    androidx.compose.runtime.key(user.version) {
+                        SeasonvarApp(mapOf(PublicFeed.TODAY to CatalogUiState(entries = listOf(marked), loaded = true, loading = false)),
+                            onRefresh = {}, interfaceTheme = theme, accountSession = user, detailsModel = details,
+                            onPlay = { error("Unexpected playback") },
+                            removalState = actions.state.collectAsStateWithLifecycle().value,
+                            onRemovalActions = { target, fromDetails -> actions.show(target, fromDetails = fromDetails) },
+                            onMarkEpisode = actions::markEpisode, onRemovalDismiss = actions::dismiss)
+                    }
                 }
             }
             fun cardFocused(node: AccessibilityNodeInfo?): Boolean = node != null &&
                 (node.isFocused && find(node, marked.title) != null || (0 until node.childCount).any { cardFocused(node.getChild(it)) })
             val today = text(R.string.today_title)
-            waitFor { focus(today) || cardFocused(uiAutomation.rootInActiveWindow) }
-            if (focus(today)) key(KeyEvent.KEYCODE_DPAD_RIGHT)
-            waitFor { cardFocused(uiAutomation.rootInActiveWindow) }
+            fun openCard() {
+                waitFor { focus(today) || cardFocused(uiAutomation.rootInActiveWindow) }
+                if (focus(today)) key(KeyEvent.KEYCODE_DPAD_RIGHT)
+                waitFor { cardFocused(uiAutomation.rootInActiveWindow) }
+                key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(text(R.string.details_watch)) }
+            }
             stage("select_episode")
-            key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(text(R.string.details_watch)) }
+            openCard()
             key(KeyEvent.KEYCODE_DPAD_DOWN); waitFor { focus("1") }
-            repeat(4) { key(KeyEvent.KEYCODE_DPAD_RIGHT) }; waitFor { focus("5") }
+            repeat(3) { key(KeyEvent.KEYCODE_DPAD_RIGHT) }; waitFor { focus("4") }
+            stage("background_series_refresh")
+            check(main { details.state.value.episodes?.size == 4 && !details.state.value.refreshing })
+            fresh.complete(Unit)
+            waitFor { main { details.state.value.episodes?.size == 8 } }
+            settle()
+            check(focus("4") && main { details.state.value.episodeId == "id-4" && cleared == 0 })
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus("5") }
             key(KeyEvent.KEYCODE_DPAD_UP); waitFor { focus(text(R.string.details_watch)) }
             stage("open_episode_action")
             key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(text(SharedR.string.series_actions_menu)) }
@@ -259,6 +281,29 @@ object MarkMenuLayoutProbe {
             waitFor { focus(text(SharedR.string.series_actions_menu)) }
             check(main { saved } == mark)
 
+            stage("clear_series_cache")
+            val clear = text(SharedR.string.series_clear_cache)
+            key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(text(SharedR.string.mark_list_watching)) }
+            repeat(5) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+            waitFor { focus(clear) }
+            ButtonAlignmentChecks.centered(probe, clear)
+            capture("11-clear-cache")
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor { focus(text(SharedR.string.series_actions_menu)) }
+            check(main { cleared == 1 && details.state.value.episodeId == "id-5" && details.state.value.episodes?.size == 9 })
+
+            stage("guest_clear_series_cache")
+            main { session.value = AccountSession(version = 2) }
+            openCard()
+            key(KeyEvent.KEYCODE_DPAD_RIGHT); waitFor { focus(text(SharedR.string.series_actions_menu)) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER); waitFor { focus(clear) }
+            check(labels.none { control(it) != null })
+            capture("12-guest-clear-cache")
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor { focus(text(SharedR.string.series_actions_menu)) }
+            check(main { cleared == 2 && details.state.value.episodes?.size == 10 })
+            result.putBoolean("series_cache_refresh_verified", true)
+            result.putBoolean("background_refresh_preserved", true)
             result.putBoolean("geometry_stable", true)
             result.putBoolean("refresh_focus_preserved", true)
             result.putBoolean("save_focus_preserved", true)

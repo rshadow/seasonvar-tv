@@ -10,12 +10,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -25,20 +31,29 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import ru.seasonvar.core.R as SharedR
 import ru.seasonvar.tv.ui.settings.resolveAppearancePalette
 import ru.seasonvar.tv.app.SeasonvarServices
 import ru.seasonvar.tv.ui.account.AccountViewModel
 import ru.seasonvar.tv.ui.account.MarkRemovalViewModel
+import ru.seasonvar.tv.ui.account.MenuOrigin
+import ru.seasonvar.tv.ui.details.DetailsRefreshNotice
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.playback.PlaybackResult
 import ru.seasonvar.tv.ui.update.UpdateViewModel
@@ -97,12 +112,10 @@ class MobileRoot(private val host: ComponentActivity) {
             }
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * font.scale)) {
                 MobileTheme(services) {
-                    val markState by marks.state.collectAsStateWithLifecycle()
                     MobileScreen(model, details, user, accountState, account, services, update,
-                        onMarks = if (user.user != null) { entry, fromDetails -> marks.show(entry, fromDetails = fromDetails) } else null,
+                        marks = marks,
                         settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAccountSettings, model::openAbout) },
                         play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
-                    MobileMarksDialog(markState, marks)
                     MobileHistoryClear(model.historyClear)
                 }
             }
@@ -147,7 +160,7 @@ private fun RefreshButton(enabled: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.details.DetailsUiState, session: ru.seasonvar.tv.data.account.AccountSession,
-    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, services: SeasonvarServices, update: UpdateViewModel, onMarks: ((SeriesEntry, Boolean) -> Unit)?, settingsScreen: @Composable () -> Unit, play: (String?) -> Unit) {
+    accountState: ru.seasonvar.tv.ui.account.AccountUiState, account: AccountViewModel, services: SeasonvarServices, update: UpdateViewModel, marks: MarkRemovalViewModel, settingsScreen: @Composable () -> Unit, play: (String?) -> Unit) {
     val page = model.page
     val series = details.entry
     val reviews = model.reviews
@@ -161,10 +174,37 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
     val showActors by services.appSettings.showActors.collectAsStateWithLifecycle()
     val showComments by services.appSettings.showComments.collectAsStateWithLifecycle()
     val images by services.appSettings.imagePrefetchEnabled.collectAsStateWithLifecycle()
-    val listMarks: ((SeriesEntry) -> Unit)? = onMarks?.let { show -> { entry -> show(entry, false) } }
+    val listMarks: ((SeriesEntry) -> Unit)? = if (session.user != null) { entry -> marks.show(entry) } else null
+    val markState by marks.state.collectAsStateWithLifecycle()
+    val showingSeries = series != null && reviews == null && !settings
+    val seriesMenuOpen = markState.visible && markState.origin == MenuOrigin.SERIES
+    val seriesMenuFocus = remember { FocusRequester() }
+    var restoreMenuFocus by remember(series?.id) { mutableStateOf(false) }
+    LaunchedEffect(series?.id, showingSeries, seriesMenuOpen) {
+        if (restoreMenuFocus && !seriesMenuOpen && showingSeries) {
+            withFrameNanos { }
+            seriesMenuFocus.requestFocus()
+        }
+        restoreMenuFocus = seriesMenuOpen
+    }
+    val snackbar = remember(series?.id) { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(series?.id, showingSeries, details.refreshNotice, resources) {
+        if (!showingSeries) return@LaunchedEffect
+        val notice = details.refreshNotice ?: return@LaunchedEffect
+        val failed = notice == DetailsRefreshNotice.FAILED
+        val result = snackbar.showSnackbar(
+            resources.getString(if (failed) SharedR.string.series_refresh_error else SharedR.string.series_refresh_success),
+            actionLabel = if (failed) resources.getString(SharedR.string.retry) else null,
+            duration = SnackbarDuration.Short,
+        )
+        model.details.consumeRefreshNotice()
+        if (result == SnackbarResult.ActionPerformed) model.details.clearCacheAndReload()
+    }
     val hasBack = settings || series != null || page != null
     BackHandler(hasBack || model.tab != MobileTab.HOME) { model.back() }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(when {
@@ -180,9 +220,10 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                     if (hasBack) TextButton(onClick = { model.back() }) { Text("‹ Назад") }
                 },
                 actions = {
-                    if (series != null && reviews == null && onMarks != null) {
-                        MoreActionsButton(androidx.compose.ui.res.stringResource(ru.seasonvar.core.R.string.series_actions_menu)) {
-                            model.markEntry()?.let { onMarks(it, true) }
+                    if (showingSeries) {
+                        MoreActionsButton(androidx.compose.ui.res.stringResource(SharedR.string.series_actions_menu),
+                            Modifier.focusRequester(seriesMenuFocus)) {
+                            model.markEntry()?.let { marks.show(it, fromDetails = true) }
                         }
                     }
                     if (!settings && series == null && reviews == null) {
@@ -194,7 +235,7 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                             RefreshButton(!feed.loading) { model.reload(page) }
                         }
                     }
-                    if (!hasBack) MoreActionsButton("Настройки", model::openSettings)
+                    if (!hasBack) MoreActionsButton("Настройки", onClick = model::openSettings)
                 },
             )
         },
@@ -214,7 +255,9 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                 reviews != null -> MobileReviews(reviews)
                 series != null -> holder.SaveableStateProvider("series-" + series.id) {
                     MobileSeries(details, model, play, showActors, showComments,
-                        onEpisodeMarks = onMarks?.let { show -> { episode -> model.markEntry(episode)?.let { show(it, true) } } })
+                        onEpisodeMarks = if (session.user != null) { episode ->
+                            model.markEntry(episode)?.let(marks::showEpisodeActions)
+                        } else null)
                 }
                 page == MobilePage.About -> MobileAbout(services, update)
                 page != null -> holder.SaveableStateProvider("page-${model.actorDepth}-$page") {
@@ -230,5 +273,9 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                 }
             }
         }
+        if (details.refreshing && showingSeries) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(padding))
+        }
     }
+    MobileMarksDialog(markState, marks, model.details)
 }

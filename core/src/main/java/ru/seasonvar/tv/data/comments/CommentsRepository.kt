@@ -26,14 +26,14 @@ class CommentsRepository(private val cache: HtmlResponseCache, private val sourc
             val parsed = cached?.let { runCatching { CommentsParser.first(it.html, entry) }.getOrNull() }
             parsed ?: CommentsParser.first(source.get(url), entry)
         } else readPage(entry, page)
-        if (!cache.isCurrent(lease)) throw CancellationException("Comment cache scope changed")
+        if (!cache.isSeasonCurrent(entry.id, lease)) throw CancellationException("Comment cache scope changed")
         result
     }
 
     suspend fun refresh(entry: SeriesEntry, page: Int): CommentsPage = withContext(Dispatchers.IO) {
         val lease = cache.capture()
         val result = readPage(entry, page)
-        if (!cache.isCurrent(lease)) throw CancellationException("Comment cache scope changed")
+        if (!cache.isSeasonCurrent(entry.id, lease)) throw CancellationException("Comment cache scope changed")
         result
     }
 

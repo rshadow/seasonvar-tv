@@ -26,6 +26,13 @@ fun homeChannelTitle(channel: HomeChannel): Int = when (channel) {
     HomeChannel.NEWEST -> R.string.home_newest
 }
 
+internal fun homePosterName(source: String) = HomeLink.token(HomeChannel.NEWEST, source) + ".jpg"
+
+internal fun removeHomePosters(directory: File, urls: Set<String>) {
+    if (!directory.exists()) return
+    for (url in urls) File(directory, homePosterName(url)).delete()
+}
+
 class HomePublisher(private val context: Context, private val store: HomeStore) {
     private val resolver get() = context.contentResolver
     val supported get() = context.packageManager.resolveContentProvider(TvContract.AUTHORITY, 0) != null
@@ -156,16 +163,22 @@ class HomePublisher(private val context: Context, private val store: HomeStore) 
     }
 
     fun prunePosters() {
-        val keep = HomeChannel.entries.flatMap { store.cards(it).values }.map {
-            HomeLink.token(HomeChannel.NEWEST, it.entry.posterUrl) + ".jpg"
-        }.toSet()
+        val keep = HomeChannel.entries.flatMap { store.cards(it).values }.map { homePosterName(it.entry.posterUrl) }.toSet()
         File(context.filesDir, "home-posters").listFiles()?.forEach {
             if (it.name !in keep && System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete()
         }
     }
 
+    internal fun removePosters(urls: Set<String>) = removeHomePosters(File(context.filesDir, "home-posters"), urls)
+
+    internal suspend fun refreshPoster(source: String) {
+        // A publication started before the purge may have just finished writing this JPEG.
+        removePosters(setOf(source))
+        resolver.notifyChange(poster(source), null, 0)
+    }
+
     private suspend fun poster(source: String): Uri {
-        val name = HomeLink.token(HomeChannel.NEWEST, source) + ".jpg"
+        val name = homePosterName(source)
         val directory = File(context.filesDir, "home-posters").apply { mkdirs() }
         val target = File(directory, name)
         if (!target.isFile) {

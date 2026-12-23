@@ -15,6 +15,8 @@ import ru.seasonvar.tv.data.playback.PlaybackProgress
 import ru.seasonvar.tv.data.playback.PlaybackRequest
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
+enum class DetailsRefreshNotice { UPDATED, FAILED }
+
 data class DetailsUiState(
     val entry: SeriesEntry? = null,
     val details: SeriesDetails? = null,
@@ -26,6 +28,9 @@ data class DetailsUiState(
     val selectionFailure: SelectionFailure? = null,
     val progressFailure: LoadFailure? = null,
     val progressLoading: Boolean = false,
+    val refreshing: Boolean = false,
+    val refreshNotice: DetailsRefreshNotice? = null,
+    val contentRevision: Long = 0,
 ) {
     val resume get() = seasonResume?.takeIf {
         it.seasonId == entry?.id && it.translationId == translationId && it.episodeId == episodeId
@@ -50,14 +55,19 @@ class SeriesDetailsViewModel(
     val commentAccount: kotlinx.coroutines.flow.StateFlow<ru.seasonvar.tv.data.account.AccountSession> =
         MutableStateFlow(ru.seasonvar.tv.data.account.AccountSession()),
     val publishComment: (suspend (SeriesEntry, Long, String?, String) -> Unit)? = null,
+    private val needsRefresh: (String) -> Boolean = { false },
+    private val clearSeries: suspend (SeriesEntry, SeriesDetails?, SeriesDetails?) -> Unit = { _, _, _ -> },
+    private val reloadOtherSeasons: (SeriesDetails) -> Unit = {},
     private val load: suspend (SeriesEntry) -> SeriesDetails,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(DetailsUiState())
     val state = mutableState.asStateFlow()
     private var job: Job? = null
+    private var refreshJob: Job? = null
     private var resumeJob: Job? = null
     private var progressJob: Job? = null
     private var markJob: Job? = null
+    // Keep the original point even when the cached playlist does not contain its episode yet.
     private var savedResume: ResumePoint? = null
     private var selectionIntent = EntrySelection()
 
@@ -65,19 +75,91 @@ class SeriesDetailsViewModel(
     fun retry() {
         val current = state.value
         current.entry?.let { entry ->
-            val hint = if (current.selectionFailure == null && current.episode != null) selectedHint(current)
-                else selectionIntent
-            fetch(entry, force = true, selection = hint)
+            fetch(entry, force = true, selection = reloadSelection(current))
         }
     }
     private fun selectedHint(current: DetailsUiState) = EntrySelection(
         episodeId = current.episode?.id, episodeLabel = current.episode?.label,
         translationId = current.translationId, translationLabel = current.translation?.label,
     )
-    fun close() { job?.cancel(); resumeJob?.cancel(); progressJob?.cancel(); markJob?.cancel(); savedResume = null; selectionIntent = EntrySelection(); mutableState.value = DetailsUiState() }
+
+    private fun reloadSelection(current: DetailsUiState): EntrySelection {
+        // A fallback to episode one is provisional. Explicit user actions replace selectionIntent.
+        if (current.episode == null || current.selectionFailure != null ||
+            (savedResume != null && current.seasonResume == null)) return selectionIntent
+        return selectedHint(current).copy(positionMillis = current.resume?.positionMillis?.takeIf { selectionIntent.positionMillis != null })
+    }
+
+    private fun resolveSelection(details: SeriesDetails, hint: EntrySelection): Pair<ResolvedSelection, ResumePoint?> {
+        val point = if (hint.positionMillis == null) EntrySelectionResolver.validResume(savedResume, details) else null
+        val selected = EntrySelectionResolver.resolve(details, hint, point, preferredTranslations())
+        val position = hint.positionMillis
+        val translation = selected.translationId
+        val episode = selected.episodeId
+        if (position != null && position >= 0 && translation != null && episode != null) {
+            savedResume = ResumePoint(details.entry.id, translation, episode, position)
+            return selected to savedResume
+        }
+        return selected to point
+    }
+
+    fun close() { job?.cancel(); refreshJob?.cancel(); resumeJob?.cancel(); progressJob?.cancel(); markJob?.cancel(); savedResume = null; selectionIntent = EntrySelection(); mutableState.value = DetailsUiState() }
+
+    fun consumeRefreshNotice() {
+        mutableState.value = state.value.copy(refreshNotice = null)
+    }
+
+    fun clearCacheAndReload() {
+        val current = state.value
+        if (current.entry == null || current.loading || current.refreshing) return
+        mutableState.value = current.copy(refreshing = true, refreshNotice = null)
+        if (refreshJob?.isActive != true) refresh(current.entry)
+    }
+
+    private fun refresh(entry: SeriesEntry) {
+        refreshJob = viewModelScope.launch {
+            val previous = state.value.details
+            try {
+                // Always bypass both caches. A manual reset can join this request.
+                // Include newly discovered seasons and photos, even if the old page omitted them.
+                var response: SeriesDetails? = null
+                val fresh = try {
+                    (reload ?: load)(entry).also { response = it }
+                } finally {
+                    ensureActive()
+                    if (state.value.refreshing) clearSeries(entry, previous, response)
+                }
+                ensureActive()
+                val current = state.value
+                if (current.entry?.id != entry.id) return@launch
+                val updated = fresh.entry.copy(
+                    accountProgress = current.entry.accountProgress,
+                    accountListMark = current.entry.accountListMark,
+                    accountMark = current.entry.accountMark,
+                )
+                val details = fresh.copy(entry = updated)
+                val (selected, point) = resolveSelection(details, reloadSelection(current))
+                mutableState.value = current.copy(entry = updated, details = details, failure = null,
+                    translationId = selected.translationId, episodeId = selected.episodeId, selectionFailure = selected.failure,
+                    seasonResume = point, refreshing = false,
+                    refreshNotice = if (current.refreshing) DetailsRefreshNotice.UPDATED else null,
+                    contentRevision = if (current.refreshing) current.contentRevision + 1 else current.contentRevision)
+                if (current.refreshing) reloadOtherSeasons(details)
+                if (!hasConfirmedMark(entry.id) && current.details?.translations != fresh.translations) {
+                    refreshAccountProgress(details)
+                }
+            } catch (e: Exception) {
+                ensureActive()
+                val current = state.value
+                if (current.refreshing) mutableState.value = current.copy(
+                    refreshing = false, refreshNotice = DetailsRefreshNotice.FAILED)
+            }
+        }
+    }
 
     private fun fetch(entry: SeriesEntry, force: Boolean = false, selection: EntrySelection = entry.initialSelection) {
         job?.cancel()
+        refreshJob?.cancel()
         resumeJob?.cancel()
         progressJob?.cancel()
         markJob?.cancel()
@@ -90,21 +172,16 @@ class SeriesDetailsViewModel(
                 ensureActive()
                 val point = loadResume(entry.id)
                 ensureActive()
-                savedResume = if (selection.positionMillis == null) EntrySelectionResolver.validResume(point, details) else null
-                val selected = EntrySelectionResolver.resolve(details, selection, savedResume, preferredTranslations())
-                val position = selection.positionMillis
-                val translationId = selected.translationId
-                val episodeId = selected.episodeId
-                if (position != null && position >= 0 && translationId != null && episodeId != null) {
-                    savedResume = ResumePoint(details.entry.id, translationId, episodeId, position)
-                }
+                savedResume = point.takeIf { selection.positionMillis == null }
+                val (selected, resume) = resolveSelection(details, selection)
                 mutableState.value = DetailsUiState(details.entry, details,
                     translationId = selected.translationId, episodeId = selected.episodeId,
-                    seasonResume = savedResume, selectionFailure = selected.failure, progressLoading = true)
+                    seasonResume = resume, selectionFailure = selected.failure, progressLoading = true)
                 if (force || !hasConfirmedMark(details.entry.id)) {
                     refreshAccountProgress(details)
                     refreshAccountMark(details.entry)
                 } else mutableState.value = state.value.copy(progressLoading = false)
+                if (!force && needsRefresh(entry.id)) refresh(entry)
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 ensureActive()
@@ -194,7 +271,8 @@ class SeriesDetailsViewModel(
         val next = current.copy(translationId = selected.translationId, episodeId = selected.episodeId,
             selectionFailure = selected.failure)
         selectionIntent = if (selected.failure == null && next.episode != null) selectedHint(next)
-            else selectionIntent.copy(translationId = id, translationLabel = null)
+            else selectionIntent.copy(translationId = id, translationLabel = null,
+                positionMillis = selectionIntent.positionMillis.takeIf { current.translationId == id })
         mutableState.value = next
     }
 
@@ -218,7 +296,7 @@ class SeriesDetailsViewModel(
             seasonNumber = details.seasons.firstOrNull { it.id == details.entry.id }?.number ?: details.entry.season, serialId = details.serialId)
     }
 
-    fun onPlaybackFinished(seasonId: String?, translationId: String?, episodeId: String?) {
+    fun onPlaybackFinished(seasonId: String?, translationId: String?, episodeId: String?, episodes: List<Episode> = emptyList()) {
         val current = state.value
         if (seasonId == null || translationId == null || episodeId == null) return
         if (current.entry?.id != seasonId) {
@@ -229,7 +307,15 @@ class SeriesDetailsViewModel(
                 initialSelection = EntrySelection(episodeId = episodeId, translationId = translationId)))
             return
         }
-        if (current.translationId == translationId) selectEpisode(episodeId)
+        if (current.translationId != translationId) return
+        val details = current.details ?: return
+        if (details.playbackUnavailableReason == null && episodes.size > current.episodes.orEmpty().size &&
+            episodes.any { it.id == episodeId }) {
+            mutableState.value = current.copy(details = details.copy(translations = details.translations.map {
+                if (it.id == translationId) it.copy(episodes = episodes) else it
+            }))
+        }
+        selectEpisode(episodeId)
     }
 
     fun refreshResume() {
@@ -246,8 +332,8 @@ class SeriesDetailsViewModel(
             ensureActive()
             val latest = state.value
             if (latest.entry?.id != id || latest.details == null) return@launch
-            savedResume = EntrySelectionResolver.validResume(point, latest.details)
-            mutableState.value = latest.copy(seasonResume = savedResume)
+            savedResume = point
+            mutableState.value = latest.copy(seasonResume = EntrySelectionResolver.validResume(point, latest.details))
         }
     }
 
@@ -278,6 +364,8 @@ class SeriesDetailsViewModel(
                 }
             @Suppress("UNCHECKED_CAST")
             return SeriesDetailsViewModel(loadResume = progress::read, preferredTranslations = preferredTranslations,
+                needsRefresh = repository.cardData::needsDetailsRefresh, clearSeries = repository::clearSeries,
+                reloadOtherSeasons = repository::reloadOtherSeasons,
                 currentEntry = repository::currentEntry, hasConfirmedMark = { (repository.cardMark(it)?.revision ?: 0) > 0 },
                 reload = { loadDetails(it, true) },
                 loadAccountMark = { entry -> account?.listMark(ru.seasonvar.tv.data.account.AccountListMark(entry.id, entry.url)) },

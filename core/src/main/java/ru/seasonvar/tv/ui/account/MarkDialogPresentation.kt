@@ -19,6 +19,10 @@ data class MarkDialogPresentation(
     val canRemove: Boolean,
 )
 
+fun MarkRemovalUiState.canClearCache(details: DetailsUiState?): Boolean =
+    visible && stage == RemovalStage.ACTIONS && origin == MenuOrigin.SERIES && !busy &&
+        entry != null && details != null && details.entry?.id == entry.id && !details.loading && !details.refreshing
+
 fun MarkRemovalUiState.presentation(context: Context): MarkDialogPresentation? {
     val entry = entry ?: return null
     if (!visible) return null
@@ -51,7 +55,7 @@ fun MarkRemovalUiState.presentation(context: Context): MarkDialogPresentation? {
         },
         error = failure?.let { if (stage == RemovalStage.CONFIRM) R.string.mark_remove_error else R.string.mark_list_error },
         pending = pending,
-        canRemove = !pending && entry.accountListMark != null,
+        canRemove = accountActions && !pending && entry.accountListMark != null,
     )
 }
 

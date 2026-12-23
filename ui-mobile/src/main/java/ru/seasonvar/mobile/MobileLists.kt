@@ -39,6 +39,7 @@ import ru.seasonvar.tv.ui.catalog.CatalogUiState
 import ru.seasonvar.tv.ui.catalog.CatalogRows
 import ru.seasonvar.tv.ui.catalog.window
 import ru.seasonvar.tv.data.images.CardResourcePrefetcher
+import ru.seasonvar.tv.data.images.SeriesImageRequests
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.images.prefetchPageSize
 import ru.seasonvar.tv.ui.navigation.MenuGroup
@@ -195,17 +196,20 @@ internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, onClic
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (onMarks != null) MoreActionsButton(stringResource(R.string.series_actions_menu), onMarks)
+        if (onMarks != null) MoreActionsButton(stringResource(R.string.series_actions_menu), onClick = onMarks)
         else if (onClick != null) Text("›", color = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
 internal fun Poster(url: String, modifier: Modifier) {
-    var previous by remember { mutableStateOf<Painter?>(null) }
-    AsyncImage(model = url.takeIf { it.isNotBlank() }, contentDescription = null, contentScale = ContentScale.Crop,
-        placeholder = previous, error = previous, onSuccess = { previous = it.painter },
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+    val revisions by SeriesImageRequests.revisions.collectAsStateWithLifecycle()
+    key(url, revisions[url]) {
+        var previous by remember { mutableStateOf<Painter?>(null) }
+        AsyncImage(model = url.takeIf { it.isNotBlank() }, contentDescription = null, contentScale = ContentScale.Crop,
+            placeholder = previous, error = previous, onSuccess = { previous = it.painter },
+            modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+    }
 }
 
 internal class SearchResultsScroll {

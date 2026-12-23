@@ -16,6 +16,8 @@ import ru.seasonvar.tv.data.playback.AccountMarkWriter
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
 enum class RemovalStage { ACTIONS, CONFIRM, EPISODE_CONFIRM }
+enum class MenuOrigin { LIST, SERIES, EPISODE }
+
 data class MarkRemovalUiState(
     val entry: SeriesEntry? = null,
     val stage: RemovalStage = RemovalStage.ACTIONS,
@@ -26,6 +28,8 @@ data class MarkRemovalUiState(
     val loadingStatus: Boolean = false,
     val episodeMark: PlaybackMark? = null,
     val episodeConflict: PlaybackMarkSnapshot? = null,
+    val origin: MenuOrigin = MenuOrigin.LIST,
+    val accountActions: Boolean = true,
 )
 
 class MarkRemovalViewModel internal constructor(
@@ -48,22 +52,31 @@ class MarkRemovalViewModel internal constructor(
         }
     } } }
 
-    fun show(entry: SeriesEntry, stage: RemovalStage = RemovalStage.ACTIONS, fromDetails: Boolean = false) {
-        if (state.value.busy || session.value.user == null || stage == RemovalStage.CONFIRM && entry.accountListMark == null) return
+    fun show(entry: SeriesEntry, stage: RemovalStage = RemovalStage.ACTIONS, fromDetails: Boolean = false) =
+        open(entry, stage, if (fromDetails) MenuOrigin.SERIES else MenuOrigin.LIST)
+
+    fun showEpisodeActions(entry: SeriesEntry) = open(entry, RemovalStage.ACTIONS, MenuOrigin.EPISODE)
+
+    private fun open(entry: SeriesEntry, stage: RemovalStage, origin: MenuOrigin) {
+        val account = session.value
+        val signedIn = account.user != null
+        if (state.value.busy || stage == RemovalStage.CONFIRM && entry.accountListMark == null) return
+        if (!signedIn && (origin != MenuOrigin.SERIES || stage != RemovalStage.ACTIONS)) return
         job?.cancel()
-        ownerVersion = session.value.version
+        ownerVersion = account.version
         val selection = entry.initialSelection
         val episodeLabel = selection.episodeLabel
         val translationId = selection.translationId
-        val episodeMark = if (fromDetails && episodeLabel != null && translationId != null) {
+        val episodeMark = if (signedIn && origin != MenuOrigin.LIST && episodeLabel != null && translationId != null) {
             runCatching { PlaybackMark(entry.id, entry.url, episodeLabel, translationId, 0) }.getOrNull()
         } else null
-        mutableState.value = MarkRemovalUiState(entry, stage, visible = true, episodeMark = episodeMark)
-        if (stage == RemovalStage.ACTIONS) loadCurrentStatus()
+        mutableState.value = MarkRemovalUiState(entry, stage, visible = true, episodeMark = episodeMark,
+            origin = origin, accountActions = signedIn)
+        if (signedIn && stage == RemovalStage.ACTIONS) loadCurrentStatus()
     }
     fun refreshStatus() {
         val current = state.value
-        if (!current.visible || current.entry == null || current.loadingStatus || current.busy ||
+        if (!current.accountActions || !current.visible || current.entry == null || current.loadingStatus || current.busy ||
             current.stage != RemovalStage.ACTIONS || session.value.version != ownerVersion) return
         loadCurrentStatus()
     }
@@ -93,7 +106,7 @@ class MarkRemovalViewModel internal constructor(
     fun selectStatus(status: AccountListStatus) {
         val current = state.value
         val entry = current.entry ?: return
-        if (current.busy || current.loadingStatus || current.stage != RemovalStage.ACTIONS || session.value.version != ownerVersion) return
+        if (!current.accountActions || current.busy || current.loadingStatus || current.stage != RemovalStage.ACTIONS || session.value.version != ownerVersion) return
         mutableState.value = current.copy(busy = true, failure = null)
         val version = ownerVersion
         job = viewModelScope.launch {
@@ -140,7 +153,7 @@ class MarkRemovalViewModel internal constructor(
 
     fun ask() {
         val current = state.value
-        if (current.busy || current.entry?.accountListMark == null || session.value.version != ownerVersion) return
+        if (!current.accountActions || current.busy || current.entry?.accountListMark == null || session.value.version != ownerVersion) return
         job?.cancel()
         mutableState.value = current.copy(stage = RemovalStage.CONFIRM, loadingStatus = false, failure = null)
     }

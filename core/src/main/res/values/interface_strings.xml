@@ -102,6 +102,11 @@
     <string name="auto_next_season_setting_title">Следующий сезон автоматически</string>
     <string name="auto_next_season_setting_description">После последней серии запускаем следующий сезон, если он доступен.</string>
     <string name="series_actions_menu">Меню сериала</string>
+    <string name="series_clear_cache">Очистить кэш и обновить</string>
+    <string name="series_refresh_busy">Обновляем данные сериала…</string>
+    <string name="series_refresh_success">Данные сериала обновлены</string>
+    <string name="series_refresh_error">Не удалось обновить данные сериала</string>
+    <string name="series_refresh_failed">Не удалось обновить. Повторите через меню сериала.</string>
     <string name="mark_list_loading">Проверяем текущий статус…</string>
     <string name="mark_list_saving">Сохраняем статус…</string>
     <string name="mark_list_error">Не удалось получить или сохранить статус. Попробуйте ещё раз.</string>

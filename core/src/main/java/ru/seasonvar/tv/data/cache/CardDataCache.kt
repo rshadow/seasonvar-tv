@@ -56,12 +56,41 @@ class CardDataCache(
     fun details(entry: SeriesEntry, lease: CacheLease): SeriesDetails? = synchronized(monitor) {
         val value = fresh(entry.id) ?: return@synchronized null
         val privateData = value.privateData ?: return@synchronized null
-        if (privateData.scope != lease.scope || !htmlCache.isCurrent(lease)) return@synchronized null
+        if (privateData.scope != lease.scope || !htmlCache.isSeasonCurrent(entry.id, lease)) return@synchronized null
         contextual(value, entry)
     }
 
     fun knownDetails(id: String): SeriesDetails? = synchronized(monitor) { fresh(id)?.details }
     fun knownEntry(id: String): SeriesEntry? = knownDetails(id)?.entry
+
+    internal fun savedAt(id: String): Long? = synchronized(monitor) { values[id]?.data?.savedAt }
+
+    fun needsDetailsRefresh(id: String): Boolean = synchronized(monitor) {
+        val data = values[id]?.data ?: return@synchronized false
+        now() - data.savedAt !in 0 until CacheSettings.DETAILS_REFRESH_MILLIS
+    }
+
+    internal fun seriesDetails(serialId: String): List<SeriesDetails> = synchronized(monitor) {
+        values.values.mapNotNull { it.data?.details?.takeIf { details -> details.serialId == serialId } }
+    }
+
+    internal fun clearSeasons(ids: Set<String>, keepFresh: String?, lease: CacheLease) = synchronized(monitor) {
+        if (!htmlCache.isCurrent(lease)) throw CancellationException("Account changed")
+        for ((key, flight) in flights.toMap()) {
+            if (key.season in ids && !htmlCache.isSeasonCurrent(key.season, key.lease)) {
+                flights.remove(key)
+                flight.job.cancel()
+            }
+        }
+        for (id in ids) {
+            if (id == keepFresh) continue
+            val record = values[id] ?: continue
+            if (record.data != null) dataCount--
+            record.data = null
+            // User marks, observers and pins outlive the refresh of the public data.
+            if (!record.hasLocalChange && pins.values.none { id in it }) values.remove(id)
+        }
+    }
 
     fun mark(id: String): CardMarkChange? = synchronized(monitor) {
         values[id]?.mark?.value?.takeIf { htmlCache.isCurrent(CacheLease(it.scope, 0)) }
@@ -143,9 +172,9 @@ class CardDataCache(
 
     suspend fun load(entry: SeriesEntry, lease: CacheLease, force: Boolean,
         fetch: suspend (Boolean) -> CachedHtml, persist: (CachedHtml) -> Unit = {}, needDetails: Boolean = false): CardData {
-        val key = LoadKey(entry.id, lease, force)
+        val key = LoadKey(entry.id, htmlCache.forSeason(entry.id, lease), force)
         val flight = synchronized(monitor) {
-            if (!htmlCache.isCurrent(lease)) throw CancellationException("Card cache scope changed")
+            if (!htmlCache.isSeasonCurrent(entry.id, lease)) throw CancellationException("Card cache scope changed")
             if (!force) fresh(entry.id)?.takeIf {
                 it.privateData != null && it.privateData.scope == lease.scope && (!needDetails || it.details != null)
             }?.let { return it }
@@ -155,19 +184,29 @@ class CardDataCache(
                 Flight(workerScope.async(start = CoroutineStart.LAZY) {
                     var response = fetch(false)
                     currentCoroutineContext().ensureActive()
+                    suspend fun parsedCard() = withContext(cpuDispatcher) {
+                        val card = parse(entry, response, lease, previousMark)
+                        if (needDetails && card.details == null) throw MarkupChangedException()
+                        card
+                    }
                     val parsed = try {
-                        withContext(cpuDispatcher) { parse(entry, response, lease, previousMark) }
+                        parsedCard()
                     } catch (error: MarkupChangedException) {
                         if (!response.fromDisk) throw error
                         response = fetch(true)
                         currentCoroutineContext().ensureActive()
-                        withContext(cpuDispatcher) { parse(entry, response, lease, previousMark) }
+                        parsedCard()
                     }
                     currentCoroutineContext().ensureActive()
-                    if (!htmlCache.isCurrent(lease)) throw CancellationException("Card cache scope changed")
+                    if (!htmlCache.isSeasonCurrent(entry.id, lease)) throw CancellationException("Card cache scope changed")
                     persist(response)
-                    synchronized(monitor) {
-                        if (!htmlCache.isCurrent(lease)) throw CancellationException("Card cache scope changed")
+                    synchronized(monitor) commit@{
+                        if (!htmlCache.isSeasonCurrent(entry.id, lease)) throw CancellationException("Card cache scope changed")
+                        if (response.fromDisk) {
+                            val latest = fresh(entry.id)
+                            if (latest != null && latest.savedAt > response.savedAt &&
+                                latest.privateData?.scope == lease.scope && latest.details != null) return@commit latest
+                        }
                         val result = parsed.copy(details = parsed.details ?: fresh(entry.id)?.details,
                             privateData = parsed.privateData.takeIf { privateRevision == version })
                         val serverMark = parsed.privateData?.snapshot

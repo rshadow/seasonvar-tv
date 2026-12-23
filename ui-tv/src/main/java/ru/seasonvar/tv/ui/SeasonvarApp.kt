@@ -746,7 +746,7 @@ private fun SeasonvarContent(
                     SeriesDetailsPane(
                         detailsSource!!, detailsModel,
                         showActors = showActors, showComments = showComments, onBackdropSource = onBackdropSource,
-                        onActions = if (accountSession.user == null) null else ::openSeriesActions,
+                        onActions = ::openSeriesActions,
                         removalDialogOpen = removalState.visible,
                         onPlay = onPlay,
                         menuFocus = focus.sectionFocus(section),
@@ -810,6 +810,7 @@ private fun SeasonvarContent(
     }
     historyClear?.let { ru.seasonvar.tv.ui.account.HistoryClearDialog(it, backNavigation::reset) }
     MarkRemovalDialog(removalState,
+        detailsModel = detailsModel,
         onDismiss = { backNavigation.reset(); onRemovalDismiss() },
         onRefresh = { backNavigation.reset(); onRemovalRefresh() },
         onSelectStatus = { backNavigation.reset(); onRemovalSetStatus(it) },
@@ -1355,7 +1356,8 @@ private fun Poster(seasonId: String, posterUrl: String, isNew: Boolean, isWatchi
     onBitmap: ((Bitmap) -> Unit)? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val largeUrl = if (large) ru.seasonvar.tv.data.PosterImages.largeUrl(posterUrl) else null
-    var fallback by remember(posterUrl, largeUrl) { mutableStateOf(false) }
+    val revision = ru.seasonvar.tv.ui.details.imageRevision(posterUrl)
+    var fallback by remember(posterUrl, largeUrl, revision) { mutableStateOf(false) }
     val source = if (!fallback && largeUrl != null) largeUrl else posterUrl
     val request = remember(context, source) {
         coil.request.ImageRequest.Builder(context).data(source)
@@ -1369,21 +1371,23 @@ private fun Poster(seasonId: String, posterUrl: String, isNew: Boolean, isWatchi
     val c = MaterialTheme.colorScheme
     Box(modifier.clip(RoundedCornerShape(
         topStart = d.cardCornerRadius, topEnd = d.cardCornerRadius))) {
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            modifier = Modifier.matchParentSize(),
-            contentScale = if (large) ContentScale.Inside else ContentScale.Crop,
-            placeholder = placeholder, error = placeholder,
-            onSuccess = { state ->
-                val width = state.result.drawable.intrinsicWidth
-                val height = state.result.drawable.intrinsicHeight
-                (state.result.drawable as? BitmapDrawable)?.bitmap?.let { onBitmap?.invoke(it) }
-                if (BuildConfig.DEBUG && large) android.util.Log.d("SeasonvarPoster",
-                    "source=" + state.result.dataSource + " decoded=" + width + "x" + height)
-            },
-            onError = { if (largeUrl != null && source == largeUrl && largeUrl != posterUrl) fallback = true },
-        )
+        key(revision) {
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = if (large) ContentScale.Inside else ContentScale.Crop,
+                placeholder = placeholder, error = placeholder,
+                onSuccess = { state ->
+                    val width = state.result.drawable.intrinsicWidth
+                    val height = state.result.drawable.intrinsicHeight
+                    (state.result.drawable as? BitmapDrawable)?.bitmap?.let { onBitmap?.invoke(it) }
+                    if (BuildConfig.DEBUG && large) android.util.Log.d("SeasonvarPoster",
+                        "source=" + state.result.dataSource + " decoded=" + width + "x" + height)
+                },
+                onError = { if (largeUrl != null && source == largeUrl && largeUrl != posterUrl) fallback = true },
+            )
+        }
         if (isNew) {
             Box(
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(d.badgeHeight)
