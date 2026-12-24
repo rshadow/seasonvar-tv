@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           make avd
           mkdir -p build
-          ./scripts/android-env.sh emulator -avd Seasonvar_TV_API_34 -no-window -no-audio -no-boot-anim -no-snapshot-save -no-snapshot-load -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 > build/release-profile-emulator.log 2>&1 &
+          ./scripts/android-env.sh emulator -avd Seasonvar_TV_API_34 -no-window -no-audio -no-boot-anim -no-snapshot-save -no-snapshot-load -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 -prop ro.product.model=sdk_google_atv_x86 > build/release-profile-emulator.log 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           ready=
