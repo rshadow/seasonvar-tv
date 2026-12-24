@@ -21,7 +21,7 @@ class BaselineProfileGenerator {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
     @Test fun startup() {
-        check(Build.MODEL.contains("sdk", true))
+        check(Build.MODEL.contains("sdk", true) || Build.PRODUCT.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = true) {
             pressHome()
             startActivityAndWait(Intent().setClassName(packageName, launcher))
@@ -29,7 +29,7 @@ class BaselineProfileGenerator {
     }
 
     @Test fun cachedPersonalStartup() {
-        check(Build.MODEL.contains("sdk", true))
+        check(Build.MODEL.contains("sdk", true) || Build.PRODUCT.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = true) {
             pressHome()
             startActivityAndWait(Intent().setClassName(packageName, "ru.seasonvar.tv.baseline.BaselineActivity")
@@ -47,7 +47,7 @@ class BaselineProfileGenerator {
     }
 
     @Test fun returnFromLauncher() {
-        check(Build.MODEL.contains("sdk", true))
+        check(Build.MODEL.contains("sdk", true) || Build.PRODUCT.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {
             pressHome()
             startActivityAndWait(Intent().setClassName(packageName, launcher))
@@ -65,7 +65,7 @@ class BaselineProfileGenerator {
     }
 
     @Test fun searchNavigation() {
-        check(Build.MODEL.contains("sdk", true))
+        check(Build.MODEL.contains("sdk", true) || Build.PRODUCT.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {
             pressHome()
             startActivityAndWait(Intent().setClassName(packageName, "ru.seasonvar.tv.baseline.BaselineActivity")
@@ -101,7 +101,7 @@ class BaselineProfileGenerator {
     }
 
     @Test fun navigation() {
-        check(Build.MODEL.contains("sdk", true))
+        check(Build.MODEL.contains("sdk", true) || Build.PRODUCT.contains("sdk", true))
         profile.collect(packageName, maxIterations = 5, stableIterations = 2, includeInStartupProfile = false) {
             for (glass in listOf(false, true)) for (grid in listOf(false, true)) {
                 pressHome()
