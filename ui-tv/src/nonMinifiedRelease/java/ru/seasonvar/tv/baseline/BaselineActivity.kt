@@ -38,7 +38,10 @@ class BaselineActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        check(android.os.Build.MODEL.contains("sdk", true))
+        check(
+            android.os.Build.MODEL.contains("sdk", true) ||
+                android.os.Build.HARDWARE.contains("ranchu", true),
+        )
         check(packageName.endsWith(".baseline"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
