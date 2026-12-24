@@ -5,10 +5,11 @@ on:
     branches: ['release/1.8.1']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   profiles:
+    if: "!contains(github.event.head_commit.message, '[profiles generated]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -31,7 +32,7 @@ jobs:
           set -euo pipefail
           make avd
           mkdir -p build
-          ./scripts/android-env.sh emulator -avd Seasonvar_TV_API_34 -no-window -no-audio -no-boot-anim -no-snapshot-save -no-snapshot-load -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 -prop ro.product.model=sdk_google_atv_x86 > build/release-profile-emulator.log 2>&1 &
+          ./scripts/android-env.sh emulator -avd Seasonvar_TV_API_34 -no-window -no-audio -no-boot-anim -no-snapshot-save -no-snapshot-load -no-metrics -gpu swiftshader_indirect -memory 2048 -cores 2 > build/release-profile-emulator.log 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
           ready=
@@ -72,3 +73,14 @@ jobs:
             build/baseline-profile/runtime.json
           if-no-files-found: error
           retention-days: 1
+      - name: Commit generated profiles
+        shell: bash
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add app/src/main/generated/baselineProfiles/baseline-prof.txt
+          git add app/src/main/generated/baselineProfiles/startup-prof.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Обновить релизные профили [profiles generated]"
+            git push
+          fi
