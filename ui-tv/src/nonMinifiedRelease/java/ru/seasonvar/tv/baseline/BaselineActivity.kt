@@ -40,7 +40,7 @@ class BaselineActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         check(
             android.os.Build.MODEL.contains("sdk", true) ||
-                android.os.Build.PRODUCT.contains("sdk", true),
+                android.os.Build.HARDWARE.contains("ranchu", true),
         )
         check(packageName.endsWith(".baseline"))
         WindowCompat.setDecorFitsSystemWindows(window, false)
