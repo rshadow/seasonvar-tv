@@ -19,7 +19,7 @@ android {
         applicationId = "ru.seasonvar.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
+        versionCode = 26
         versionName = providers.gradleProperty("seasonvarVersionName").get()
         testInstrumentationRunner = "ru.seasonvar.tv.probe.AccountMarkProbe"
     }
