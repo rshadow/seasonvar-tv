@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import ru.seasonvar.tv.data.*
+import ru.seasonvar.tv.data.playback.PlaybackResult
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -185,10 +186,10 @@ class DetailsRefreshTest {
         assertTrue(vm.state.value.canPlay)
         assertNull(vm.state.value.refreshNotice)
         assertNull(vm.state.value.failure)
-        vm.onPlaybackFinished(entry.id, "0", "7_seriya", episodes(8))
+        vm.onPlaybackFinished(PlaybackResult(entry.id, "0", "7_seriya", episodes(8)))
         assertEquals("7_seriya", vm.state.value.episodeId)
         assertEquals(8, vm.state.value.episodes?.size)
-        vm.onPlaybackFinished(entry.id, "0", "3_seriya", episodes(4))
+        vm.onPlaybackFinished(PlaybackResult(entry.id, "0", "3_seriya", episodes(4)))
         assertEquals(8, vm.state.value.episodes?.size)
     }
 

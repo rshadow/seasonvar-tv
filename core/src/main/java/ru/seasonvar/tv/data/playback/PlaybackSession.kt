@@ -49,6 +49,8 @@ data class PlaybackSessionState(
     private val canChooseForSeries get() = controlsAvailable && player != null && !request?.serialId.isNullOrBlank()
     val canChooseSpeed get() = canChooseForSeries
     val canChooseScale get() = canChooseForSeries
+    val canChooseSeason get() = completionVisible && request?.canChooseSeason == true
+    val completionActionLabel get() = if (canChooseSeason) R.string.player_choose_season else R.string.player_auto_next_close
     val canSwitchPrevious get() = request?.adjacent(-1) != null
     val canSwitchNext get() = request?.adjacent(1) != null
 }

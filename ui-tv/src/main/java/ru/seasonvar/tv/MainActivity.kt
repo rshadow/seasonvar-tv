@@ -48,7 +48,7 @@ class TvRoot(private val host: ComponentActivity) {
 
     private val playbackLauncher = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
-            detailsModel.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId, it.episodes)
+            detailsModel.onPlaybackFinished(it)
         }
     }
 

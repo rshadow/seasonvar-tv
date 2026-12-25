@@ -134,6 +134,10 @@ internal fun MobileSeries(state: ru.seasonvar.tv.ui.details.DetailsUiState, mode
             }
         }
     }
+    if (state.openSeasonPicker) LaunchedEffect(entry.id) {
+        choice = "season"
+        model.details.consumeSeasonPicker()
+    }
     if (choice != null && detail != null) ModalBottomSheet(onDismissRequest = { choice = null }) {
         val pickingSeason = choice == "season"
         Text(if (pickingSeason) "Выберите сезон" else "Выберите озвучку",
