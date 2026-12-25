@@ -110,7 +110,7 @@ internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: Catal
                 Text(if (page == MobilePage.Search) "Ничего не найдено" else "В списке пока нет сериалов", Modifier.padding(16.dp))
             }
             else -> {
-                seriesRows(entries, model, onMarks, onOpen.takeUnless { readOnly })
+                seriesRows(entries, model, onMarks, onOpen.takeUnless { readOnly }, showSeason = page == MobilePage.Search)
                 if (failure != null) item { Failure(failure.message()) { model.reload(page) } }
                 if (state.loading || rows.loadingMore) item { Loading() }
             }
@@ -186,7 +186,7 @@ private fun PrefetchCards(model: MobileBrowseModel, entries: List<SeriesEntry>, 
 }
 
 private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBrowseModel,
-    onMarks: ((SeriesEntry) -> Unit)?, onOpen: ((SeriesEntry) -> Unit)?) {
+    onMarks: ((SeriesEntry) -> Unit)?, onOpen: ((SeriesEntry) -> Unit)?, showSeason: Boolean) {
     val occurrences = mutableMapOf<String, Int>()
     val keys = entries.map { entry ->
         val count = occurrences.getOrDefault(entry.key, 0)
@@ -195,10 +195,10 @@ private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBr
     }
     items(entries.size, key = keys::get) { index ->
         if (onOpen == null) {
-            SeriesRow(entries[index], cacheOnly = true, onClick = null)
+            SeriesRow(entries[index], cacheOnly = true, showSeason = showSeason, onClick = null)
         } else {
             val entry = currentEntry(model, entries[index])
-            SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }) { onOpen(entry) }
+            SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }, showSeason = showSeason) { onOpen(entry) }
         }
         HorizontalDivider(Modifier.padding(start = 92.dp))
     }
@@ -212,7 +212,8 @@ private fun currentEntry(model: MobileBrowseModel, entry: SeriesEntry): SeriesEn
 }
 
 @Composable
-internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, cacheOnly: Boolean = false, onClick: (() -> Unit)?) {
+internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, cacheOnly: Boolean = false,
+    showSeason: Boolean = false, onClick: (() -> Unit)?) {
     val modifier = when {
         cacheOnly -> {
             var focused by remember { mutableStateOf(false) }
@@ -227,6 +228,10 @@ internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, cacheO
         Poster(entry.posterUrl, Modifier.width(64.dp).height(94.dp), cacheOnly)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (showSeason) entry.season?.let { season ->
+                Text(stringResource(R.string.season_number, season), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (entry.isWatching) Text(stringResource(R.string.series_watching_badge),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             val subtitle = entry.subtitle.ifBlank { entry.initialSelection.episodeLabel?.let { "Серия $it" }.orEmpty() }
