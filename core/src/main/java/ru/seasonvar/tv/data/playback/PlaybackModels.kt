@@ -13,6 +13,8 @@ data class PlaybackRequest(
     val resumePositionMillis: Long? = null,
     val seasonNumber: Int? = null,
     val serialId: String? = null,
+    /** Only a caller with a season picker can handle this action on return. */
+    val canChooseSeason: Boolean = false,
 ) {
     /** The session has captured the initial seek position. A later restart should use saved progress. */
     fun preparedWith(source: VideoSource): PlaybackRequest =

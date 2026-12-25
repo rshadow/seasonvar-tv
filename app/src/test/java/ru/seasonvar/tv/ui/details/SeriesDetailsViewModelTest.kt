@@ -11,6 +11,8 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import ru.seasonvar.tv.data.*
+import ru.seasonvar.tv.data.playback.PlaybackResult
+import ru.seasonvar.tv.data.playback.navigationResult
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 import java.io.IOException
 
@@ -29,12 +31,49 @@ class SeriesDetailsViewModelTest {
     @Test fun return_from_player_opens_the_actual_season_and_episode_after_transition() = runTest(dispatcher) {
         val model = SeriesDetailsViewModel { details(it) }
         model.open(entry("1")); advanceUntilIdle()
-        model.onPlaybackFinished("2", "1", "sub_2"); advanceUntilIdle()
+        model.onPlaybackFinished(PlaybackResult("2", "1", "sub_2")); advanceUntilIdle()
         assertEquals("2", model.state.value.entry!!.id)
         assertEquals("1", model.state.value.translationId)
         assertEquals("sub_2", model.state.value.episodeId)
-        model.onPlaybackFinished("999", "0", "1_seriya"); advanceUntilIdle()
+        model.onPlaybackFinished(PlaybackResult("999", "0", "1_seriya")); advanceUntilIdle()
         assertEquals("2", model.state.value.entry!!.id)
+    }
+
+    @Test fun only_explicit_completion_action_opens_season_picker_once() = runTest(dispatcher) {
+        val model = SeriesDetailsViewModel { details(it) }
+        model.open(entry()); advanceUntilIdle()
+        val request = checkNotNull(model.playbackRequest("2_seriya"))
+        assertTrue(request.canChooseSeason)
+        model.onPlaybackFinished(request.navigationResult())
+        assertFalse(model.state.value.openSeasonPicker)
+        model.onPlaybackFinished(request.navigationResult(openSeasonPicker = true))
+        assertTrue(model.state.value.openSeasonPicker)
+        assertEquals("2_seriya", model.state.value.episodeId)
+        model.consumeSeasonPicker()
+        assertFalse(model.state.value.openSeasonPicker)
+        model.selectSeason("2"); advanceUntilIdle()
+        assertEquals("2", model.state.value.entry?.id)
+        assertFalse(model.state.value.openSeasonPicker)
+    }
+
+    @Test fun picker_waits_for_the_actual_season_after_automatic_transition() = runTest(dispatcher) {
+        val model = SeriesDetailsViewModel { details(it) }
+        model.open(entry()); advanceUntilIdle()
+        model.onPlaybackFinished(PlaybackResult("2", "0", "2_seriya", openSeasonPicker = true))
+        assertFalse(model.state.value.openSeasonPicker)
+        advanceUntilIdle()
+        assertEquals("2", model.state.value.details?.entry?.id)
+        assertTrue(model.state.value.openSeasonPicker)
+    }
+
+    @Test fun single_season_has_no_picker_even_if_the_result_requests_it() = runTest(dispatcher) {
+        val model = SeriesDetailsViewModel { details(it).run { copy(seasons = seasons.take(1)) } }
+        model.open(entry()); advanceUntilIdle()
+        val request = checkNotNull(model.playbackRequest())
+        assertFalse(request.canChooseSeason)
+        assertFalse(request.navigationResult(openSeasonPicker = true).openSeasonPicker)
+        model.onPlaybackFinished(request.navigationResult().copy(openSeasonPicker = true))
+        assertFalse(model.state.value.openSeasonPicker)
     }
 
     @Test fun opens_exact_season_and_selects_first_episode_without_faking_resume() = runTest(dispatcher) {
@@ -412,11 +451,11 @@ class SeriesDetailsViewModelTest {
         val original = entry().copy(initialSelection = EntrySelection(episodeLabel = "1"))
         val model = SeriesDetailsViewModel { details(it) }
         model.open(original); advanceUntilIdle()
-        model.onPlaybackFinished("999", "0", "2_seriya")
-        model.onPlaybackFinished("1", "1", "2_seriya")
-        model.onPlaybackFinished("1", "0", "missing")
+        model.onPlaybackFinished(PlaybackResult("999", "0", "2_seriya"))
+        model.onPlaybackFinished(PlaybackResult("1", "1", "2_seriya"))
+        model.onPlaybackFinished(PlaybackResult("1", "0", "missing"))
         assertEquals("1_seriya", model.state.value.episodeId)
-        model.onPlaybackFinished("1", "0", "2_seriya")
+        model.onPlaybackFinished(PlaybackResult("1", "0", "2_seriya"))
         assertEquals("2_seriya", model.state.value.episodeId)
         assertEquals(original, model.state.value.entry)
     }

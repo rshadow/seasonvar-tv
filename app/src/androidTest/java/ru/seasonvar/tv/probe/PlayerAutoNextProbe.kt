@@ -98,7 +98,7 @@ object PlayerAutoNextProbe {
             }
             return contains(uiAutomation.rootInActiveWindow, !focusedOnly)
         }
-        fun offer(): Boolean = visibleText(targetContext.getString(SharedR.string.player_auto_next_none))
+        fun offer(): Boolean = visibleText(targetContext.getString(SharedR.string.player_season_completed))
         fun endEpisode(next: String? = null) {
             main { val media = player(); check(media.duration > 2000); media.seekTo(media.duration - 250); media.play() }
             if (next == null) waitFor { main { player().playbackState == Player.STATE_ENDED } }
@@ -362,7 +362,8 @@ object PlayerAutoNextProbe {
             key(KeyEvent.KEYCODE_MEDIA_NEXT); playing(episodes[1].id); Thread.sleep(2000); capture("11-manual-next-a"); Thread.sleep(2000); capture("12-manual-next-b")
             endEpisode(); Thread.sleep(6000)
             check(currentEpisode() == episodes[1].id)
-            check(visibleText(targetContext.getString(SharedR.string.player_auto_next_none)))
+            check(offer())
+            check(visibleText(targetContext.getString(SharedR.string.player_auto_next_close), focusedOnly = true))
             capture("13-last-episode")
             result.putBoolean("last_stays", true)
             stage("return")
@@ -380,13 +381,16 @@ object PlayerAutoNextProbe {
             val seasonEpisodes = checkNotNull(seasonVoice.episodes)
             val last = seasonEpisodes.last()
             val seasonRequest = PlaybackRequest(seasonId, seasonPage, seasonVoice.id, last.id, last.label,
-                seasonDetails.entry.title, seasonEpisodes, resumePositionMillis = 0, seasonNumber = seasonDetails.entry.season)
+                seasonDetails.entry.title, seasonEpisodes, resumePositionMillis = 0, seasonNumber = seasonDetails.entry.season,
+                canChooseSeason = seasonDetails.seasons.size > 1)
             val nextSeason = checkNotNull(runBlocking { app.nextSeasons.next(seasonRequest) })
             rememberProgress(seasonId); rememberProgress(nextSeason.seasonId)
             main { app.appSettings.setAutoNextEnabled(false); app.appSettings.setAutoNextSeasonEnabled(false) }
             activity = startActivitySync(PlayerActivity.intent(targetContext, seasonRequest).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as PlayerActivity
             playing(last.id); endEpisode(); waitFor(5000) { offer() }
             check(main { activity?.intent?.getStringExtra("season") } == seasonId)
+            waitFor(5000) { visibleText(targetContext.getString(SharedR.string.player_choose_season), focusedOnly = true) }
+            capture("season-disabled")
             result.putBoolean("season_disabled_stays", true)
             key(KeyEvent.KEYCODE_BACK); waitFor(5000) { main { activity?.isDestroyed == true } }
             stage("automatic_season")

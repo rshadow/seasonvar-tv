@@ -289,7 +289,8 @@
     <string name="playback_speed_inherit">Как в настройках · %1$s</string>
     <string name="playback_speed_title">Скорость воспроизведения</string>
     <string name="player_auto_next_close">К сериалу</string>
-    <string name="player_auto_next_none">Следующей серии нет</string>
+    <string name="player_season_completed">Сезон завершён</string>
+    <string name="player_choose_season">Выбрать сезон</string>
     <string name="player_http_error">Сайт временно не отдаёт видео</string>
     <string name="player_loading">Подготовка видео…</string>
     <string name="player_network_error">Не удалось подключиться к видео</string>

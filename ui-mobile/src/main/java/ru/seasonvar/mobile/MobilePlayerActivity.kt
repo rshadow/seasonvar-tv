@@ -86,7 +86,8 @@ class MobilePlayerActivity : ComponentActivity() {
                     val accountSession by services.account.session.collectAsStateWithLifecycle()
                     val syncMessage = playerSyncMessage(accountSession, markSync)
                     PlayerScreen(state.request ?: initial, state, defaultSpeed, controls, clock, playerViewId, syncMessage,
-                        ::finish, session::retry, session::chooseSpeed, session::chooseScale, session::switchEpisode)
+                        ::finish, { finishPlayback(openSeasonPicker = state.canChooseSeason) },
+                        session::retry, session::chooseSpeed, session::chooseScale, session::switchEpisode)
                 }
             }
         }
@@ -115,10 +116,12 @@ class MobilePlayerActivity : ComponentActivity() {
         super.onStop()
     }
 
-    override fun finish() {
+    override fun finish() = finishPlayback(openSeasonPicker = false)
+
+    private fun finishPlayback(openSeasonPicker: Boolean) {
         session.cancelAutoNext()
         session.savePosition(MarkEvent.STOP)
-        session.state.value.request?.let { setResult(RESULT_OK, it.navigationResult().toIntent()) }
+        session.state.value.request?.let { setResult(RESULT_OK, it.navigationResult(openSeasonPicker).toIntent()) }
         super.finish()
     }
 
@@ -139,7 +142,7 @@ private enum class PlayerMenu { SCALE, SPEED }
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, defaultSpeed: PlaybackSpeed,
-    allControls: Boolean, clock: PlayerClockPosition, playerViewId: Int, syncMessage: Int?, back: () -> Unit,
+    allControls: Boolean, clock: PlayerClockPosition, playerViewId: Int, syncMessage: Int?, back: () -> Unit, onCompletionAction: () -> Unit,
     retry: () -> Unit, chooseSpeed: (PlaybackSpeed?) -> Unit, chooseScale: (PlaybackScale?) -> Unit,
     changeEpisode: (Int) -> Unit) {
     val context = LocalContext.current
@@ -190,12 +193,12 @@ private fun PlayerScreen(request: PlaybackRequest, state: PlaybackSessionState, 
         }
         if (state.completionVisible) Card(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text(stringResource(R.string.player_auto_next_none))
-                TextButton(onClick = back) { Text(stringResource(R.string.player_auto_next_close)) }
+                Text(stringResource(R.string.player_season_completed))
+                TextButton(onClick = onCompletionAction) { Text(stringResource(state.completionActionLabel)) }
             }
         }
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().displayCutoutPadding()) {
-            if (controlsVisible || menu != null || state.loading || failure != null) {
+            if (!state.completionVisible && (controlsVisible || menu != null || state.loading || failure != null)) {
                 PlayerToolbar(request.playerTitle(context), state, allControls, defaultSpeed, menu,
                     { menu = it }, back, chooseScale, chooseSpeed, changeEpisode)
             }

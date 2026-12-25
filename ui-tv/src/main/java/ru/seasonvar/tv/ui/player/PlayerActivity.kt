@@ -122,7 +122,7 @@ class PlayerActivity : ComponentActivity() {
                 ShortMessageEffect(syncMessage?.let { stringResource(it) })
                 val retry = remember { FocusRequester() }
                 val surface = remember { FocusRequester() }
-                val cancelNext = remember { FocusRequester() }
+                val completionFocus = remember { FocusRequester() }
                 Box(Modifier.fillMaxSize().background(appearance.background)
                     .focusRequester(surface).onPreviewKeyEvent { handlePlaybackKey(it.nativeKeyEvent) }.focusable()) {
                     AndroidView(factory = { context ->
@@ -208,10 +208,11 @@ class PlayerActivity : ComponentActivity() {
                         Column(Modifier.align(Alignment.BottomEnd).padding(d.spacingLarge).width(d.playerAutoNextWidth)
                             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(d.cardCornerRadius))
                             .padding(d.spacingMedium), verticalArrangement = Arrangement.spacedBy(d.spacingSmall)) {
-                            Text(stringResource(SharedR.string.player_auto_next_none),
+                            Text(stringResource(SharedR.string.player_season_completed),
                                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
-                            ThemeButton(stringResource(SharedR.string.player_auto_next_close), { finish() },
-                                Modifier.focusRequester(cancelNext).focusProperties {
+                            ThemeButton(stringResource(playbackState.completionActionLabel),
+                                { finishPlayback(openSeasonPicker = playbackState.canChooseSeason) },
+                                Modifier.focusRequester(completionFocus).focusProperties {
                                     left = FocusRequester.Cancel; right = FocusRequester.Cancel
                                     up = FocusRequester.Cancel; down = FocusRequester.Cancel
                                 })
@@ -238,7 +239,7 @@ class PlayerActivity : ComponentActivity() {
                         view?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         view?.hideController()
                         repeat(2) { withFrameNanos { } }
-                        cancelNext.requestFocus()
+                        completionFocus.requestFocus()
                     }
                     else if (failure == null) { withFrameNanos { }; surface.requestFocus() }
                 }
@@ -340,10 +341,12 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
     }
 
-    override fun finish() {
+    override fun finish() = finishPlayback(openSeasonPicker = false)
+
+    private fun finishPlayback(openSeasonPicker: Boolean) {
         session.cancelAutoNext()
         session.savePosition(MarkEvent.STOP)
-        request?.let { setResult(RESULT_OK, it.navigationResult().toIntent()) }
+        request?.let { setResult(RESULT_OK, it.navigationResult(openSeasonPicker).toIntent()) }
         super.finish()
     }
 

@@ -14,6 +14,12 @@ class NextSeasonResolverTest {
         SeriesDetails(entry(id), "100", emptyList(), emptyList(), emptyList(), seasons, voices, "0")
     private val request = PlaybackRequest("1", entry("1").url, "8", "z", "Финал", "Тест")
 
+    @Test fun transition_keeps_picker_only_when_the_caller_can_present_it() = runTest {
+        val resolver = NextSeasonResolver({ details(it.id) })
+        assertFalse(resolver.next(request)!!.canChooseSeason)
+        assertTrue(resolver.next(request.copy(canChooseSeason = true))!!.canChooseSeason)
+    }
+
     @Test fun next_season_starts_first_episode_with_same_voice_by_name_and_zero_position() = runTest {
         val pages = listOf(details("1"), details("2", listOf(voice("0", "Стандартный"), voice("19", "Студия")))).associateBy { it.entry.id }
         val reads = mutableListOf<String>()

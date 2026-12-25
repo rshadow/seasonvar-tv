@@ -48,7 +48,7 @@ class ActorSeriesActivity : ComponentActivity() {
     private lateinit var details: SeriesDetailsViewModel
     private val playback = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) ru.seasonvar.tv.data.playback.PlaybackResult.read(result.data)?.let {
-            details.onPlaybackFinished(it.seasonId, it.translationId, it.episodeId, it.episodes)
+            details.onPlaybackFinished(it)
         }
     }
 

@@ -163,6 +163,13 @@ internal fun SeriesDetailsPane(
     DisposableEffect(model) { onDispose { model.close() } }
     DetailsFocusEffects(navigation, entry.id, state.translationId, preparing, SeasonvarTheme.interfaceTheme,
         removalDialogOpen, !preparing && onActions != null)
+    LaunchedEffect(entry.id, preparing, state.openSeasonPicker) {
+        if (preparing || !state.openSeasonPicker) return@LaunchedEffect
+        if (state.details?.seasons.orEmpty().size > 1) {
+            navigation.show(DetailsDialog.SEASONS, navigation.season, onInteraction)
+        }
+        model.consumeSeasonPicker()
+    }
     val density = LocalDensity.current
     CompositionLocalProvider(LocalBringIntoViewSpec provides VisibleControlsScrollSpec) {
         BoxWithConstraints(Modifier.fillMaxSize().neonListBackdrop(entry.id, navigation.scroll)) {

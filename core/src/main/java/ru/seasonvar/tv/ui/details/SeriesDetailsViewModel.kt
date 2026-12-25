@@ -13,6 +13,7 @@ import ru.seasonvar.tv.data.*
 import ru.seasonvar.tv.diagnostics.failureSummary
 import ru.seasonvar.tv.data.playback.PlaybackProgress
 import ru.seasonvar.tv.data.playback.PlaybackRequest
+import ru.seasonvar.tv.data.playback.PlaybackResult
 import ru.seasonvar.tv.ui.catalog.LoadFailure
 
 enum class DetailsRefreshNotice { UPDATED, FAILED }
@@ -31,6 +32,7 @@ data class DetailsUiState(
     val refreshing: Boolean = false,
     val refreshNotice: DetailsRefreshNotice? = null,
     val contentRevision: Long = 0,
+    val openSeasonPicker: Boolean = false,
 ) {
     val resume get() = seasonResume?.takeIf {
         it.seasonId == entry?.id && it.translationId == translationId && it.episodeId == episodeId
@@ -109,6 +111,10 @@ class SeriesDetailsViewModel(
         mutableState.value = state.value.copy(refreshNotice = null)
     }
 
+    fun consumeSeasonPicker() {
+        mutableState.value = state.value.copy(openSeasonPicker = false)
+    }
+
     fun clearCacheAndReload() {
         val current = state.value
         if (current.entry == null || current.loading || current.refreshing) return
@@ -157,7 +163,8 @@ class SeriesDetailsViewModel(
         }
     }
 
-    private fun fetch(entry: SeriesEntry, force: Boolean = false, selection: EntrySelection = entry.initialSelection) {
+    private fun fetch(entry: SeriesEntry, force: Boolean = false, selection: EntrySelection = entry.initialSelection,
+        openSeasonPicker: Boolean = false) {
         job?.cancel()
         refreshJob?.cancel()
         resumeJob?.cancel()
@@ -176,7 +183,8 @@ class SeriesDetailsViewModel(
                 val (selected, resume) = resolveSelection(details, selection)
                 mutableState.value = DetailsUiState(details.entry, details,
                     translationId = selected.translationId, episodeId = selected.episodeId,
-                    seasonResume = resume, selectionFailure = selected.failure, progressLoading = true)
+                    seasonResume = resume, selectionFailure = selected.failure, progressLoading = true,
+                    openSeasonPicker = openSeasonPicker && details.seasons.size > 1)
                 if (force || !hasConfirmedMark(details.entry.id)) {
                     refreshAccountProgress(details)
                     refreshAccountMark(details.entry)
@@ -293,18 +301,20 @@ class SeriesDetailsViewModel(
         val episode = episodes.firstOrNull { it.id == episodeId } ?: return null
         return PlaybackRequest(details.entry.id, details.entry.url, translation.id, episode.id, episode.label, details.entry.title, episodes.toList(),
             current.resume?.takeIf { it.episodeId == episode.id && it.translationId == translation.id }?.positionMillis,
-            seasonNumber = details.seasons.firstOrNull { it.id == details.entry.id }?.number ?: details.entry.season, serialId = details.serialId)
+            seasonNumber = details.seasons.firstOrNull { it.id == details.entry.id }?.number ?: details.entry.season,
+            serialId = details.serialId, canChooseSeason = details.seasons.size > 1)
     }
 
-    fun onPlaybackFinished(seasonId: String?, translationId: String?, episodeId: String?, episodes: List<Episode> = emptyList()) {
+    fun onPlaybackFinished(result: PlaybackResult) {
+        val (seasonId, translationId, episodeId, episodes) = result
         val current = state.value
-        if (seasonId == null || translationId == null || episodeId == null) return
         if (current.entry?.id != seasonId) {
             val season = current.details?.seasons?.singleOrNull { it.id == seasonId } ?: return
             val entry = current.entry ?: return
             fetch(entry.copy(id = season.id, url = season.url, season = season.number, update = "",
                 accountMark = null, accountProgress = null, accountListMark = null, historyVisitedAt = null,
-                initialSelection = EntrySelection(episodeId = episodeId, translationId = translationId)))
+                initialSelection = EntrySelection(episodeId = episodeId, translationId = translationId)),
+                openSeasonPicker = result.openSeasonPicker)
             return
         }
         if (current.translationId != translationId) return
@@ -316,6 +326,9 @@ class SeriesDetailsViewModel(
             }))
         }
         selectEpisode(episodeId)
+        if (result.openSeasonPicker && details.seasons.size > 1 && state.value.episode?.id == episodeId) {
+            mutableState.value = state.value.copy(openSeasonPicker = true)
+        }
     }
 
     fun refreshResume() {
