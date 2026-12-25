@@ -1,7 +1,18 @@
 package ru.seasonvar.mobile
 
 import ru.seasonvar.tv.data.PublicFeed
+import ru.seasonvar.tv.data.account.AccountSession
 import ru.seasonvar.tv.data.account.PersonalFeed
+import ru.seasonvar.tv.ui.account.AccountUiState
+
+internal class MobileAccountAccess(session: AccountSession, state: AccountUiState) {
+    val signedIn = session.user != null
+    val recovering = !signedIn && !session.expired && state.recovering
+    val checking = !signedIn && !recovering && state.checkingSavedSession
+    val cachedOwner = state.previewOwner(session)
+    val owner = session.user?.id ?: cachedOwner
+    val canBrowse = owner != null
+}
 
 internal enum class MobileTab(val label: String, val icon: String) {
     HOME("Главная", "⌂"), CATALOG("Каталог", "▦"), SEARCH("Поиск", "⌕"), PERSONAL("Моё", "♡"),
@@ -38,6 +49,8 @@ internal sealed interface MobilePage {
     data object About : MobilePage { override val title = "О программе" }
     data class Actor(val name: String, val url: String) : MobilePage { override val title get() = name }
 }
+
+internal val MobilePage.requiresAccount get() = this is MobilePage.Personal || this == MobilePage.Continue
 
 internal fun ru.seasonvar.tv.ui.details.DetailsUiState.playButtonLabel(): String? {
     val label = episode?.label ?: return null

@@ -115,6 +115,9 @@ import ru.seasonvar.tv.ui.theme.focusGlow
 import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.ui.navigation.MainFocus
 import ru.seasonvar.tv.ui.navigation.MainStartupNavigation
+import ru.seasonvar.tv.ui.navigation.PersonalStartPreview
+import ru.seasonvar.tv.ui.navigation.rememberPersonalPreview
+import ru.seasonvar.tv.ui.navigation.replacesPreview
 import ru.seasonvar.tv.ui.navigation.MainSearchNavigation
 import ru.seasonvar.tv.ui.navigation.SearchFocusRequest
 import ru.seasonvar.tv.ui.navigation.syncMainAccountNavigation
@@ -229,7 +232,8 @@ internal fun SeasonvarApp(
     onPlay: (PlaybackRequest) -> Unit = {},
     accountSession: AccountSession = AccountSession(),
     accountState: AccountUiState = AccountUiState(busy = false),
-    personalStartPreview: ru.seasonvar.tv.ui.navigation.PersonalStartPreview? = null,
+    personalStartPreview: PersonalStartPreview? = null,
+    loadPersonalPreview: suspend (Section, String) -> PersonalStartPreview? = { _, _ -> null },
     personalStates: Map<PersonalFeed, CatalogUiState> = emptyMap(),
     smartState: CatalogUiState = CatalogUiState(loading = false),
     onSmartVisible: (Boolean) -> Unit = {},
@@ -297,6 +301,7 @@ internal fun SeasonvarApp(
             onRemovalRefresh = onRemovalRefresh, onRemovalSetStatus = onRemovalSetStatus, onMarkEpisode = onMarkEpisode,
             onRemovalAsk = onRemovalAsk, onRemovalDismiss = onRemovalDismiss, onRemovalConfirm = onRemovalConfirm,
             accountSession = accountSession, accountState = accountState, personalStartPreview = personalStartPreview,
+            loadPersonalPreview = loadPersonalPreview,
             personalStates = personalStates,
             smartState = smartState,
             onSmartVisible = onSmartVisible, onSmartRefresh = onSmartRefresh,
@@ -375,7 +380,8 @@ private fun SeasonvarContent(
     onPlay: (PlaybackRequest) -> Unit = {},
     accountSession: AccountSession = AccountSession(),
     accountState: AccountUiState = AccountUiState(busy = false),
-    personalStartPreview: ru.seasonvar.tv.ui.navigation.PersonalStartPreview? = null,
+    personalStartPreview: PersonalStartPreview? = null,
+    loadPersonalPreview: suspend (Section, String) -> PersonalStartPreview?,
     personalStates: Map<PersonalFeed, CatalogUiState> = emptyMap(),
     smartState: CatalogUiState = CatalogUiState(loading = false),
     onSmartVisible: (Boolean) -> Unit = {},
@@ -403,23 +409,24 @@ private fun SeasonvarContent(
     var startupPending by startupPendingState
     var menuOwnsInput by remember { mutableStateOf(true) }
     val signedIn = accountSession.user != null
-    val preview = personalStartPreview?.takeIf {
+    val canBrowsePersonal = signedIn || accountState.previewOwner(accountSession) != null
+    val startupPreview = personalStartPreview?.takeIf {
         it.section == initialStartPage && it.section !in hiddenSections && it.isAvailable(accountSession, accountState)
     }
     val sectionState = rememberSaveable {
-        mutableStateOf(preview?.section ?: initialStartPage.availableAtStart(signedIn, hiddenSections, menuOrder))
+        mutableStateOf(startupPreview?.section ?: initialStartPage.availableAtStart(canBrowsePersonal, hiddenSections, menuOrder))
     }
     var section by sectionState
-    val previewSection = preview?.section?.takeIf { startupPending || section == it }
-    val visibleMenuGroups = remember(signedIn, previewSection, hiddenSections, menuOrder) {
-        val groups = Section.menuGroups(signedIn || previewSection != null, hiddenSections, menuOrder)
-        if (signedIn || previewSection == null) groups else groups.mapNotNull { (group, pages) ->
+    val previewSection = startupPreview?.section?.takeIf { startupPending || section == it }
+    val visibleMenuGroups = remember(canBrowsePersonal, previewSection, hiddenSections, menuOrder) {
+        val groups = Section.menuGroups(canBrowsePersonal || previewSection != null, hiddenSections, menuOrder)
+        if (canBrowsePersonal || previewSection == null) groups else groups.mapNotNull { (group, pages) ->
             val visible = pages.filter { !it.requiresAccount || it == previewSection }
             visible.takeIf { it.isNotEmpty() }?.let { group to it }
         }
     }
     val visibleMenuPages = remember(visibleMenuGroups) { visibleMenuGroups.flatMap { it.second } }
-    val startupTarget = previewSection ?: initialStartPage.atStartup(signedIn, accountState.busy, hiddenSections, menuOrder)
+    val startupTarget = previewSection ?: initialStartPage.atStartup(canBrowsePersonal, accountState.busy && !canBrowsePersonal, hiddenSections, menuOrder)
     val waitingForStartPage = startupPending && section != startupTarget
     val browsing = section == Section.CATALOG
     val browseState = browseCatalog?.state?.collectAsStateWithLifecycle()?.value ?: ru.seasonvar.tv.ui.catalog.BrowseCatalogState()
@@ -433,15 +440,14 @@ private fun SeasonvarContent(
     val personalFeed = section.personalFeed
     val catalogKey = if (browsing) "CATALOG" else if (searching) "SEARCH" else if (smart) "SMART_CONTINUE" else if (personalFeed != null) personalFeed.catalogKey else activeFeed.name
     val liveState = if (browsing) browseState.page else if (searching) searchState.results else if (smart) smartState else if (personalFeed != null) personalStates[personalFeed] ?: CatalogUiState(loading = false) else states.getValue(activeFeed)
-    val pendingPreview = preview?.takeIf {
-        it.section == section && (!signedIn || !it.isReplacedBy(liveState))
-    }
-    val previewLocked = pendingPreview != null && !signedIn
+    val pendingPreview = if (signedIn && liveState.replacesPreview) null
+        else rememberPersonalPreview(section, accountSession, accountState, startupPreview, loadPersonalPreview)
+    val previewLocked = section.requiresAccount && !signedIn
     val displayUser = accountSession.user?.id ?: pendingPreview?.owner
     val displayVersion = if (previewLocked) 1L else accountSession.version
     val sourceState = when {
         waitingForStartPage -> CatalogUiState()
-        pendingPreview != null -> pendingPreview.state.copy(failure = liveState.failure)
+        pendingPreview != null -> if (previewLocked) pendingPreview.state else pendingPreview.state.copy(failure = liveState.failure)
         section.requiresAccount && !signedIn -> CatalogUiState()
         else -> liveState
     }
@@ -518,7 +524,7 @@ private fun SeasonvarContent(
         }
     }
 
-    MainCatalogActivation(section, waitingForStartPage, browseCatalog,
+    MainCatalogActivation(section, waitingForStartPage || previewLocked, browseCatalog,
         onFeedVisible, onSmartVisible, onPersonalVisible, onSearchSelected)
     LaunchedEffect(searchState.query) {
         selectedKeys = selectedKeys - "SEARCH"
@@ -532,14 +538,23 @@ private fun SeasonvarContent(
         ru.seasonvar.tv.diagnostics.StartupDiagnostics.observe(initialStartPage, startupTarget, section, state, accountState.busy)
     }
     MainStartupNavigation(startupTarget, startupPendingState, sectionState,
-        accountSession.user != null, hiddenSections, menuOrder, focus, ::selectSection)
-    LaunchedEffect(previewSection, accountState.busy, accountSession.version) {
-        if (previewSection == null && !accountState.busy && accountSession.version == 0L && !signedIn && section.requiresAccount)
+        canBrowsePersonal, hiddenSections, menuOrder, focus, ::selectSection)
+    LaunchedEffect(previewSection, canBrowsePersonal, accountState.busy, accountSession.version) {
+        if (previewSection == null && !accountState.busy && accountSession.version == 0L && !canBrowsePersonal && section.requiresAccount)
             selectSection(initialStartPage.availableAtStart(false, hiddenSections, menuOrder))
     }
+    val recovery = remember { object { var pending: AccountUiState? = null } }
+    SideEffect { if (!signedIn && accountState.recovering) recovery.pending = accountState }
     LaunchedEffect(accountSession.version) {
-        if (accountSession.version == 0L && preview != null) return@LaunchedEffect
-        if (accountSession.version == 1L && preview?.section == section && accountSession.user?.id == preview.owner)
+        if (accountSession.version == 0L && (startupPreview != null || accountState.recovering)) return@LaunchedEffect
+        val pending = recovery.pending
+        recovery.pending = null
+        if (pending != null && signedIn && (pending.cachedOwner == null || pending.cachedOwner == accountSession.user?.id)) {
+            // Автопроверка не должна закрывать уже открытую карточку или уводить с экрана аккаунта.
+            if (section == Section.ACCOUNT && !menuOwnsInput) focus.accountFocus.requestFocus()
+            return@LaunchedEffect
+        }
+        if (accountSession.version == 1L && startupPreview?.section == section && accountSession.user?.id == startupPreview.owner)
             return@LaunchedEffect
         syncMainAccountNavigation(accountSession, hiddenSections, menuOrder, visibleMenuPages, focus, positions,
             currentSection = { section }, menuOwnsInput = { menuOwnsInput },
@@ -682,7 +697,7 @@ private fun SeasonvarContent(
         }
         Row(Modifier.fillMaxSize().padding(d.screenPaddingHorizontal, d.screenPaddingVertical),
             horizontalArrangement = Arrangement.spacedBy(d.contentGap)) {
-            MainMenu(visibleMenuGroups, visibleMenuPages, section, accountSession, focus, browseCatalog != null,
+            MainMenu(visibleMenuGroups, visibleMenuPages, section, accountSession, accountState, focus, browseCatalog != null,
                 onMenuFocus = { menuOwnsInput = true; ru.seasonvar.tv.diagnostics.startupMark("first_menu_focus") },
                 onSearch = {
                     startupPending = false
@@ -707,7 +722,7 @@ private fun SeasonvarContent(
                 val cardMetrics = rememberCatalogCardMetrics(maxWidth, if (browsing) d.browseCatalogMinCardWidth else d.catalogMinCardWidth)
                 if (section == Section.ACCOUNT) {
                     AccountPane(
-                        accountSession, accountState, focus.accountFocus, focus.accountSignOutFocus,
+                        accountSession, accountState, focus.accountFocus, focus.accountActionFocus,
                         onLogin, onLogout, onCheckAccount,
                     )
                 } else if (section == Section.SETTINGS) {
@@ -791,7 +806,7 @@ private fun SeasonvarContent(
                         }, onSearchClearHistory = onSearchClearHistory,
                         onRefresh = {
                             when {
-                                previewLocked -> onCheckAccount()
+                                previewLocked -> if (!accountState.busy) onCheckAccount()
                                 browsing -> browseCatalog?.refresh()
                                 searching && state.failure != null && selected == null -> submitSearch()
                                 searching -> onSearchSubmit()
@@ -800,7 +815,7 @@ private fun SeasonvarContent(
                                 else -> onRefresh(activeFeed)
                             }
                         },
-                        onLoadMore = { personalFeed?.let(onPersonalMore) },
+                        onLoadMore = { if (!previewLocked) personalFeed?.let(onPersonalMore) },
                         onFocused = { if (latestCatalogKey == catalogKey) selectEntry(it.key) }, onOpen = { openDetails(it) },
                         onActions = { selectEntry(it.key); openSeriesActions(it) }, onBackdropSource = onBackdropSource,
                         onCardsFocusChanged = { cardsHaveFocus = it })
@@ -1167,6 +1182,7 @@ internal fun CatalogPane(
                 val message = when {
                     query != null && query.isBlank() -> R.string.search_hint
                     state.loading && !state.loaded -> strings.loading
+                    personal && !privateActionsEnabled && state.failure != null -> SharedR.string.account_recovering
                     state.failure == LoadFailure.MARKUP -> if (actorName != null) R.string.actor_series_error else if (browsing) R.string.browse_catalog_error else if (personal) R.string.resume_error else if (feed == null) R.string.search_error else R.string.today_markup_error
                     state.failure == LoadFailure.HTTP -> R.string.today_http_error
                     state.failure != null -> R.string.today_network_error
@@ -1177,6 +1193,7 @@ internal fun CatalogPane(
                 Spacer(Modifier.height(d.spacingMedium))
                 Text(
                     stringResource(if (state.loading && !state.loaded) R.string.today_loading_hint
+                        else if (personal && !privateActionsEnabled && state.failure != null) SharedR.string.account_recovering_hint
                         else if (state.failure != null) R.string.today_error_hint
                         else if ((filterState?.activeCount ?: 0) > 0) R.string.filters_empty_hint
                         else if (actorName != null) R.string.actor_series_empty_hint

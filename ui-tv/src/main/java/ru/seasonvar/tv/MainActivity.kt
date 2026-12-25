@@ -12,9 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import ru.seasonvar.tv.ui.account.AccountViewModel
-import ru.seasonvar.tv.data.account.PersonalListFilters
 import ru.seasonvar.tv.data.account.SessionStorageException
-import ru.seasonvar.tv.data.playback.markOwnerId
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -25,9 +23,11 @@ import ru.seasonvar.tv.ui.player.PlayerActivity
 import ru.seasonvar.tv.ui.SeasonvarApp
 import ru.seasonvar.tv.ui.navigation.traceBackKey
 import ru.seasonvar.tv.ui.navigation.PersonalStartPreview
+import ru.seasonvar.tv.ui.navigation.replacesPreview
 import ru.seasonvar.tv.ui.navigation.Section
 import ru.seasonvar.tv.ui.catalog.BrowseModels
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
+import ru.seasonvar.tv.ui.catalog.cachedPersonalPreview
 import ru.seasonvar.tv.diagnostics.startupMark
 import ru.seasonvar.tv.diagnostics.startupMeasure
 
@@ -95,8 +95,9 @@ class TvRoot(private val host: ComponentActivity) {
         })
         setContent {
             val accountSession by container.account.session.collectAsStateWithLifecycle()
-            val cachedAccountOwner by container.sessions.personalCacheOwner.collectAsStateWithLifecycle()
-            val accountState by accountModel.state.collectAsStateWithLifecycle()
+            val cachedAccountOwner by container.account.personalCacheOwner.collectAsStateWithLifecycle()
+            val status by accountModel.state.collectAsStateWithLifecycle()
+            val accountState = status.withCurrentOwner(cachedAccountOwner)
             val removalState by removalModel.state.collectAsStateWithLifecycle()
             val smartState by smartModel.state.collectAsStateWithLifecycle()
             val personalStates = personalModels.mapValues { (_, model) -> model.state.collectAsStateWithLifecycle().value }
@@ -142,7 +143,7 @@ class TvRoot(private val host: ComponentActivity) {
                 if (it.section == Section.SMART_CONTINUE) smartState else personalStates[it.section.personalFeed]
             }
             val discardPreview = startupPreview != null && (currentPreview == null ||
-                accountSession.user != null && currentPreview.isReplacedBy(livePreviewList))
+                accountSession.user != null && livePreviewList?.replacesPreview == true)
             LaunchedEffect(discardPreview) { if (discardPreview) startupPreview = null }
             SeasonvarApp(
                 browseCatalog = browseModel,
@@ -170,6 +171,7 @@ class TvRoot(private val host: ComponentActivity) {
                 onRemovalAsk = removalModel::ask, onRemovalDismiss = removalModel::dismiss, onRemovalConfirm = removalModel::confirm,
                 accountSession = accountSession, accountState = accountState,
                 personalStartPreview = currentPreview,
+                loadPersonalPreview = { section, owner -> loadPersonalPreview(section, owner, container) },
                 personalStates = personalStates,
                 historyClear = browsing.historyClear,
                 personalFilters = personalModels.mapNotNull { (feed, model) -> model.filters?.let { feed to it } }.toMap(),
@@ -215,19 +217,15 @@ class TvRoot(private val host: ComponentActivity) {
         }
     }
 
-    private suspend fun loadPersonalStartPreview(section: Section, container: SeasonvarApplication): PersonalStartPreview? {
-        return try {
-            val owner = container.account.startupOwner() ?: return null
-            val ownerKey = markOwnerId(owner) ?: return null
-            val feed = section.personalFeed
-            val filters = if (feed == null) PersonalListFilters()
-                else PersonalListFilters.from(container.listFilterPreferences.read(ownerKey, feed.catalogKey))
-            val entries = if (feed == null) container.smartContinueCache.read(ownerKey)
-                else container.account.cachedStartupPage(owner, feed, filters)?.entries
-            if (entries.isNullOrEmpty() || container.account.startupOwner() != owner) return null
-            PersonalStartPreview(section, owner,
-                CatalogUiState(entries = entries, loaded = true, loading = false, cached = true), filters)
-        } catch (_: SessionStorageException) { null }
+    private suspend fun loadPersonalStartPreview(section: Section, container: SeasonvarApplication) = try {
+        container.account.startupOwner()?.let { loadPersonalPreview(section, it, container) }
+            ?.takeIf { it.state.entries.isNotEmpty() }
+    } catch (_: SessionStorageException) { null }
+
+    private suspend fun loadPersonalPreview(section: Section, owner: String, container: SeasonvarApplication): PersonalStartPreview? {
+        val saved = cachedPersonalPreview(container, owner, section) ?: return null
+        return PersonalStartPreview(section, owner,
+            CatalogUiState(entries = saved.entries, loaded = true, loading = false, cached = true), saved.filters)
     }
 
     fun keyDown(keyCode: Int, event: KeyEvent): Boolean {

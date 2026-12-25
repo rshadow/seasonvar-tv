@@ -32,7 +32,7 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
 internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFocus: FocusRequester,
-    signOutFocus: FocusRequester, onLogin: (String, String) -> Unit, onLogout: () -> Unit, onCheck: () -> Unit) {
+    actionFocus: FocusRequester, onLogin: (String, String) -> Unit, onLogout: () -> Unit, onCheck: () -> Unit) {
     val d = SeasonvarTheme.dimensions
     val c = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
@@ -54,20 +54,34 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
         onLogin(login, submitted)
     }
     LaunchedEffect(session.version) { login = ""; password = "" }
-    LaunchedEffect(session.user?.id, state.busy, state.awaitingSessionStorageChoice) {
-        if (session.user == null && !state.busy && !state.awaitingSessionStorageChoice) {
+    LaunchedEffect(session.user?.id, state.busy, state.recovering, state.awaitingSessionStorageChoice) {
+        if (session.user == null && !state.busy && !state.awaitingSessionStorageChoice && !state.recovering) {
             repeat(2) { withFrameNanos { } }
             loginFocus.requestFocus()
         }
     }
     DisposableEffect(Unit) { onDispose { password = ""; login = "" } }
-    LaunchedEffect(Unit) { if (session.user != null && !state.busy) onCheck() }
+    LaunchedEffect(Unit) { if (session.user != null && !state.busy && !state.recovering) onCheck() }
     Column(
         Modifier.fillMaxWidth().widthIn(max = d.dialogWidth).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(d.spacingMedium),
     ) {
         val user = session.user
-        if (user == null) {
+        if (user == null && (state.recovering || state.checkingSavedSession)) {
+            Text(stringResource(SharedR.string.account_title), style = MaterialTheme.typography.headlineSmall, color = c.onBackground)
+            if (state.recovering) {
+                Text(stringResource(SharedR.string.account_recovering), style = MaterialTheme.typography.titleLarge, color = c.onBackground)
+                Text(stringResource(SharedR.string.account_recovering_hint), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+                ThemeButton(stringResource(SharedR.string.account_check), onCheck,
+                    Modifier.height(d.headerButtonSize).focusRequester(actionFocus).focusProperties { left = menuFocus },
+                    loading = state.busy, loadingLabel = stringResource(SharedR.string.account_wait))
+                ThemeButton(stringResource(SharedR.string.account_sign_out), onLogout,
+                    Modifier.height(d.headerButtonSize).focusProperties { left = menuFocus })
+            } else {
+                Text(stringResource(SharedR.string.account_wait), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+            }
+            return@Column
+        } else if (user == null) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(d.spacingExtraLarge),
@@ -100,7 +114,7 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
                     Text(user.name, style = MaterialTheme.typography.titleLarge, color = c.onBackground)
                     Text(stringResource(R.string.account_signed_in_hint), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                     ThemeButton(stringResource(SharedR.string.account_sign_out), onLogout,
-                        Modifier.height(d.headerButtonSize).focusRequester(signOutFocus).focusProperties { left = menuFocus },
+                        Modifier.height(d.headerButtonSize).focusRequester(actionFocus).focusProperties { left = menuFocus },
                         loading = state.busy, loadingLabel = stringResource(SharedR.string.account_wait))
                 }
                 val fallback = painterResource(R.drawable.ic_person)
@@ -119,8 +133,10 @@ internal fun AccountPane(session: AccountSession, state: AccountUiState, menuFoc
                     minLines = 1, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        ShortMessageEffect(state.errorMessage(session)?.let { stringResource(it) })
-        if (state.canCheckSession) {
+        if (state.recovering) {
+            Text(stringResource(SharedR.string.account_recovering), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+        } else ShortMessageEffect(state.errorMessage(session)?.let { stringResource(it) })
+        if (state.recovering || state.canCheckSession) {
             ThemeButton(stringResource(SharedR.string.account_check), onCheck,
                 Modifier.height(d.headerButtonSize).focusProperties { left = menuFocus }, loading = state.busy)
         }

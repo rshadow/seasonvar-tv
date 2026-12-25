@@ -24,6 +24,7 @@ class PersonalHtmlCacheTest {
         val cards: CardDataCache
         var calls = 0; var posts = 0; var offline = false; var expired = false
         var afterGet: suspend () -> Unit = {}
+        var overridePage: String? = null
         val account: AccountRepository
         init {
             sessions = SessionManager(store) {
@@ -38,7 +39,7 @@ class PersonalHtmlCacheTest {
                 override suspend fun get(url: String, jar: SessionCookies): String {
                     calls++; if (offline) throw IOException()
                     val reply = if (expired) "<div class='headblock-menu'><a href='/?mod=login'>Вход</a></div>" else page
-                    afterGet(); return reply
+                    afterGet(); return overridePage ?: reply
                 }
                 override suspend fun filters(filters: PersonalListFilters, jar: SessionCookies): String {
                     posts++; return Jsoup.parse(page).select("[data-tabr]").outerHtml()
@@ -119,6 +120,32 @@ class PersonalHtmlCacheTest {
         val f = Fixture(); f.account.restore(); f.account.personalList(PersonalFeed.RESUME); f.expired = true
         assertTrue(runCatching { f.account.personalList(PersonalFeed.RESUME) }.exceptionOrNull() is SessionExpiredException)
         assertFalse(File(f.directory, "private").exists()); assertTrue(f.account.session.value.expired)
+    }
+    @Test fun a_profile_without_complete_tabs_does_not_replace_the_last_usable_list() = runBlocking {
+        val warm = Fixture()
+        warm.account.restore()
+        val previous = warm.account.personalList(PersonalFeed.WANT)
+        val cold = Fixture(warm.directory, warm.store)
+        for (incomplete in listOf(page.substringBefore("<div class=\"pgs-marks\">"), page.substringBefore("marks-want"))) {
+            cold.overridePage = incomplete
+            cold.account.restore()
+            assertEquals("12", cold.account.session.value.user?.id)
+            assertEquals(previous, cold.account.cachedPersonalList(PersonalFeed.WANT))
+        }
+    }
+
+    @Test fun failed_guest_confirmation_keeps_the_owners_cached_personal_list_on_disk() = runBlocking {
+        val warm = Fixture()
+        warm.account.restore()
+        val previous = warm.account.personalList(PersonalFeed.WANT)
+        val cold = Fixture(warm.directory, warm.store)
+        cold.expired = true
+        cold.afterGet = { cold.offline = true }
+        assertTrue(runCatching { cold.account.restore() }.exceptionOrNull() is IOException)
+        assertEquals(2, cold.calls)
+        assertEquals("12", cold.account.startupOwner())
+        assertEquals(previous, cold.account.cachedStartupPage("12", PersonalFeed.WANT, PersonalListFilters()))
+        assertNull(cold.account.cachedStartupPage("34", PersonalFeed.WANT, PersonalListFilters()))
     }
     @Test fun a_late_list_response_after_logout_cannot_recreate_deleted_private_files() = runBlocking {
         val f = Fixture(); f.account.restore()

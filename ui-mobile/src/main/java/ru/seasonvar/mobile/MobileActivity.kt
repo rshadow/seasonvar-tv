@@ -29,6 +29,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,19 +103,22 @@ class MobileRoot(private val host: ComponentActivity) {
         )
         setContent {
             val user by services.account.session.collectAsStateWithLifecycle()
-            val accountState by account.state.collectAsStateWithLifecycle()
+            val savedOwner by services.account.personalCacheOwner.collectAsStateWithLifecycle()
+            val status by account.state.collectAsStateWithLifecycle()
+            val accountState = status.withCurrentOwner(savedOwner)
             val font by services.appSettings.fontSize.collectAsStateWithLifecycle()
             val density = LocalDensity.current
             val hidden by services.appSettings.hiddenSections.collectAsStateWithLifecycle()
             val details by model.details.state.collectAsStateWithLifecycle()
-            LaunchedEffect(accountState.busy, user.version, model.tab, model.page, model.settings, details.entry?.id, hidden) {
-                model.activate(user.user != null, accountState.busy)
+            val access = MobileAccountAccess(user, accountState)
+            LaunchedEffect(accountState.busy, user.version, access.owner, model.tab, model.page, model.settings, details.entry?.id, hidden) {
+                model.activate(access, accountState.busy)
             }
             CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * font.scale)) {
                 MobileTheme(services) {
                     MobileScreen(model, details, user, accountState, account, services, update,
                         marks = marks,
-                        settingsScreen = { MobileSettings(services, user.user != null, connections, translations, model::openAccountSettings, model::openAbout) },
+                        settingsScreen = { MobileSettings(services, access.canBrowse, connections, translations, model::openAccountSettings, model::openAbout) },
                         play = { episode -> model.playback(episode)?.let { playback.launch(MobilePlayerActivity.intent(this, it)) } })
                     MobileHistoryClear(model.historyClear)
                 }
@@ -168,7 +172,8 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
     val holder = rememberSaveableStateHolder()
     val order by services.appSettings.menuOrder.collectAsStateWithLifecycle()
     val hidden by services.appSettings.hiddenSections.collectAsStateWithLifecycle()
-    val groups = ru.seasonvar.tv.ui.navigation.Section.menuGroups(session.user != null, hidden, order)
+    val access = MobileAccountAccess(session, accountState)
+    val groups = ru.seasonvar.tv.ui.navigation.Section.menuGroups(access.canBrowse, hidden, order)
     val homeGroups = groups.filter { (group, _) -> group == ru.seasonvar.tv.ui.navigation.MenuGroup.CATALOG || group == ru.seasonvar.tv.ui.navigation.MenuGroup.SMART }
     val personalPages = groups.flatMap { it.second }.filter { it.requiresAccount }.mapNotNull { it.mobilePage() }
     val showActors by services.appSettings.showActors.collectAsStateWithLifecycle()
@@ -230,6 +235,8 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                         if (page == null && model.tab == MobileTab.CATALOG) {
                             val catalog by model.catalog.state.collectAsStateWithLifecycle()
                             RefreshButton(!catalog.page.loading, model.catalog::refresh)
+                        } else if (page?.requiresAccount == true && !access.signedIn) {
+                            RefreshButton(access.recovering && !accountState.busy, account::restore)
                         } else if (page != null && page != MobilePage.About) {
                             val feed by model.rows(page).collectAsStateWithLifecycle()
                             RefreshButton(!feed.loading) { model.reload(page) }
@@ -260,15 +267,18 @@ private fun MobileScreen(model: MobileBrowseModel, details: ru.seasonvar.tv.ui.d
                         } else null)
                 }
                 page == MobilePage.About -> MobileAbout(services, update)
+                page?.requiresAccount == true && !access.canBrowse -> Loading()
                 page != null -> holder.SaveableStateProvider("page-${model.actorDepth}-$page") {
-                    MobileFeed(model, page, images, listMarks)
+                    key(access.owner.takeIf { page.requiresAccount }) {
+                        MobileFeed(model, page, images, listMarks, access.cachedOwner.takeIf { page.requiresAccount })
+                    }
                 }
                 else -> holder.SaveableStateProvider(model.tab.name) {
                     when (model.tab) {
-                        MobileTab.HOME -> MobileHome(model, homeGroups, listMarks)
+                        MobileTab.HOME -> MobileHome(model, homeGroups, access.signedIn, listMarks)
                         MobileTab.CATALOG -> MobileCatalog(model, images, listMarks, session.user != null)
                         MobileTab.SEARCH -> MobileSearch(model, images, listMarks)
-                        MobileTab.PERSONAL -> MobilePersonal(personalPages, session.user != null, model::openPage)
+                        MobileTab.PERSONAL -> MobilePersonal(personalPages, access, accountState.busy, account::restore, model::openPage)
                     }
                 }
             }

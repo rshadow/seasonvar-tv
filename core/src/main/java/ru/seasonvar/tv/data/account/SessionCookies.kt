@@ -25,22 +25,65 @@ interface SessionStore {
 
 class SessionCookies(initial: List<Cookie> = emptyList(), private val changed: (List<Cookie>) -> Unit = {}) : CookieJar {
     private val cookies = initial.filter { it.domain in setOf("seasonvar.ru", "www.seasonvar.ru") }.toMutableList()
+    @Volatile internal var authRevision = 0L
+        private set
+    internal val readOnly = object : CookieJar {
+        override fun loadForRequest(url: HttpUrl) = this@SessionCookies.loadForRequest(url)
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) = Unit
+    }
+
     fun snapshot(): List<Cookie> = synchronized(this) { cookies.toList() }
     fun scriptCookieNameIndex(url: HttpUrl, name: String): Int = loadForRequest(url)
         .filterNot { it.httpOnly }.joinToString("; ") { it.name + "=" + it.value }.indexOf(name)
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (!siteOrigin(url)) return
-        val snapshot = synchronized(this) {
-            for (cookie in cookies.filter { it.domain in setOf("seasonvar.ru", "www.seasonvar.ru") }) {
-                this.cookies.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
-                if (cookie.expiresAt > System.currentTimeMillis()) this.cookies += cookie
-            }
-            this.cookies.toList()
+        changed(applyChanges(cookies))
+    }
+
+    @Synchronized internal fun applyChanges(changes: List<Cookie>): List<Cookie> {
+        for (cookie in changes.filter { it.domain in setOf("seasonvar.ru", "www.seasonvar.ru") }) {
+            val previous = cookies.firstOrNull { it.sameKey(cookie) }
+            val next = cookie.takeIf { it.expiresAt > System.currentTimeMillis() }
+            if (previous == next) continue
+            if (cookie.name == "svid1" && previous?.value != next?.value) authRevision++
+            cookies.removeAll { it.sameKey(cookie) }
+            if (next != null) cookies += next
         }
-        changed(snapshot)
+        return cookies.toList()
     }
     override fun loadForRequest(url: HttpUrl): List<Cookie> = synchronized(this) {
         if (!siteOrigin(url)) emptyList() else cookies.filter { it.expiresAt > System.currentTimeMillis() && it.matches(url) }
+    }
+}
+
+private fun Cookie.sameKey(other: Cookie) = name == other.name && domain == other.domain && path == other.path
+
+// OkHttp receives Set-Cookie before it knows whether the response body can be read.
+// Redirects see their own cookies, but no other request sees them until the final response succeeds.
+internal class SessionExchange(private val initial: List<Cookie>) : CookieJar {
+    private val staged = SessionCookies(initial)
+    private val changes = mutableListOf<Cookie>()
+
+    override fun loadForRequest(url: HttpUrl) = staged.loadForRequest(url)
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        if (!siteOrigin(url)) return
+        staged.saveFromResponse(url, cookies)
+        changes += cookies
+    }
+
+    fun accepts(html: String, owner: String?): Boolean {
+        if (changes.isEmpty()) return false
+        if (changes.any { it.name == "svid1" }) {
+            val resume = PersonalFeed.RESUME.url.toHttpUrl()
+            if (staged.loadForRequest(resume).none { it.name == "svid1" && it.value.isNotEmpty() }) return false
+            val user = try { AccountParser.user(html) } catch (_: ru.seasonvar.tv.data.MarkupChangedException) { null }
+            if (user == null || owner != null && user.id != owner) return false
+        }
+        return true
+    }
+
+    fun updates(current: List<Cookie>) = changes.filter { update ->
+        initial.firstOrNull { it.sameKey(update) } == current.firstOrNull { it.sameKey(update) }
     }
 }
 
@@ -60,14 +103,35 @@ class SessionManager(private val store: SessionStore, private val onChanged: () 
             if (current === jar && privateSession) {
                 val cookies = jar.snapshot()
                 if (authCookies(cookies) != ownerCookies) bindOwner(cookies, null)
-                if (persistence != SessionPersistence.MEMORY) {
-                    runCatching {
-                        store.saveSession(StoredSession(cookies, savedOwner.value, persistence == SessionPersistence.UNENCRYPTED))
-                    }
-                }
+                persist(cookies)
             }
         } }
         return jar
+    }
+
+    private fun persist(cookies: List<Cookie>) {
+        if (persistence != SessionPersistence.MEMORY) runCatching {
+            store.saveSession(StoredSession(cookies, savedOwner.value, persistence == SessionPersistence.UNENCRYPTED))
+        }
+    }
+
+    @Synchronized internal fun beginExchange(jar: SessionCookies): SessionExchange? =
+        if (current === jar && privateSession) SessionExchange(jar.snapshot()) else null
+
+    internal fun finishExchange(jar: SessionCookies, exchange: SessionExchange, html: String) {
+        val owner = savedOwner.value
+        if (!exchange.accepts(html, owner)) return
+        synchronized(this) {
+            if (current !== jar || !privateSession || owner != savedOwner.value) return
+            val before = jar.snapshot()
+            val changes = exchange.updates(before)
+            if (changes.isEmpty()) return
+            val after = jar.applyChanges(changes)
+            if (before == after) return
+            // The profile in this response verifies the submitted cookie, not its replacement.
+            if (authCookies(after) != ownerCookies) bindOwner(after, null)
+            persist(after)
+        }
     }
     @Synchronized fun current(): SessionCookies {
         if (current == null) {
@@ -110,12 +174,12 @@ class SessionManager(private val store: SessionStore, private val onChanged: () 
         val jar = current()
         return savedOwner.value?.takeIf { privateSession && authCookies(jar.snapshot()) == ownerCookies }
     }
-    @Synchronized fun confirmAccount(owner: String) {
+    @Synchronized fun confirmAccount(owner: String, requestRevision: Long = current().authRevision) {
         val identity = owner.takeUnless { it == "session" }
         if (privateSession) {
             val cookies = current!!.snapshot()
             val previous = savedOwner.value
-            bindOwner(cookies, identity)
+            if (current!!.authRevision == requestRevision) bindOwner(cookies, identity)
             if (persistence == SessionPersistence.UNENCRYPTED) {
                 val migrated = runCatching { store.saveSession(StoredSession(cookies, savedOwner.value)) }.isSuccess
                 if (migrated) persistence = SessionPersistence.ENCRYPTED

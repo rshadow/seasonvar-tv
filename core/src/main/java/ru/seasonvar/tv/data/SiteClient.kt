@@ -21,11 +21,11 @@ class SiteClient(private val settings: NetworkSettings, private val sessions: ru
     fun prepareNetwork(configuration: ru.seasonvar.tv.data.network.NetworkConfiguration) { clients.forConfiguration(configuration) }
 
     private var lastProxy: ru.seasonvar.tv.data.network.ProxyConfiguration = ru.seasonvar.tv.data.network.ProxyConfiguration.Disabled
-    private var lastJar: ru.seasonvar.tv.data.account.SessionCookies? = null
+    private var lastJar: okhttp3.CookieJar? = null
     private val sessionClients = mutableMapOf<ru.seasonvar.tv.data.network.NetworkConfiguration, okhttp3.OkHttpClient>()
 
     @Synchronized
-    private fun client(jar: ru.seasonvar.tv.data.account.SessionCookies?): okhttp3.OkHttpClient {
+    private fun client(jar: okhttp3.CookieJar?): okhttp3.OkHttpClient {
         val configuration = settings.configuration.value
         if (lastPacRevision != (pac?.revision ?: 0L)) { sessionClients.clear(); lastPacRevision = pac?.revision ?: 0L }
         if (lastProxy != configuration.proxy) { sessionClients.clear(); lastProxy = configuration.proxy }
@@ -35,7 +35,8 @@ class SiteClient(private val settings: NetworkSettings, private val sessions: ru
             clients.forConfiguration(configuration).newBuilder().cookieJar(jar).build()
         }
     }
-    override fun newCall(request: Request): Call = client(sessions?.current()).newCall(request)
+    // Image requests cannot confirm the identity associated with a replacement session.
+    override fun newCall(request: Request): Call = client(sessions?.current()?.readOnly).newCall(request)
 
     val mediaCalls = object : Call.Factory {
         override fun newCall(request: Request): Call =
@@ -96,8 +97,11 @@ class SiteClient(private val settings: NetworkSettings, private val sessions: ru
     private suspend fun execute(initial: Request, jar: ru.seasonvar.tv.data.account.SessionCookies? = sessions?.current(), loginRedirect: Boolean = false,
         readBody: Boolean = true): String {
         var request = initial
+        val exchange = jar?.let { sessions?.beginExchange(it) }
+        val transport = if (exchange == null) client(jar)
+            else clients.forConfiguration(settings.configuration.value).newBuilder().cookieJar(exchange).build()
         repeat(5) {
-            val result = client(jar).newCall(request.newBuilder()
+            val result = transport.newCall(request.newBuilder()
                 .header("User-Agent", "Mozilla/5.0 (Android TV) SeasonvarTV/" + ru.seasonvar.core.BuildConfig.VERSION_NAME)
                 .header("Accept-Language", "ru-RU,ru;q=0.9")
                 .build()).awaitResult(readBody)
@@ -115,6 +119,7 @@ class SiteClient(private val settings: NetworkSettings, private val sessions: ru
                 }.build()
             } else {
                 if (result.status != 200) throw SiteHttpException(result.status)
+                if (exchange != null) sessions?.finishExchange(jar, exchange, result.body)
                 return result.body
             }
         }

@@ -37,7 +37,11 @@ object AccountParser {
             a to url
         }
         val profile = links.firstOrNull { (_, u) -> u.encodedPath.matches(Regex("/profile/[1-9][0-9]*/?")) }
-        if (profile == null && links.none { (_, u) -> u.queryParameter("mod") in setOf("logout", "synch") }) return null
+        if (profile == null && links.none { (_, u) -> u.queryParameter("mod") in setOf("logout", "synch") }) {
+            // Only the site's sign-in link proves this is a guest menu. A truncated menu is inconclusive.
+            if (links.any { (_, u) -> u.encodedPath == "/" && u.queryParameter("mod") == "login" }) return null
+            throw MarkupChangedException()
+        }
         val id = profile?.second?.pathSegments?.getOrNull(1) ?: "session"
         val image = header.selectFirst("img[src]")
         val avatar = image?.absUrl("src")?.let(::imageUrl)
@@ -85,7 +89,10 @@ object AccountParser {
 
     internal fun filteredSnapshot(html: String, expectedUser: AccountUser): ResumeSnapshot {
         val doc = Jsoup.parse(html, "https://seasonvar.ru/")
-        if (doc.selectFirst(".headblock-menu") != null && user(doc)?.id != expectedUser.id) throw SessionExpiredException()
+        if (doc.selectFirst(".headblock-menu") != null) {
+            val owner = user(doc) ?: throw SessionExpiredException()
+            if (owner.id != expectedUser.id) throw MarkupChangedException()
+        }
         val tabs = doc.select("[data-tabr]")
         if (tabs.size != 4 || tabs.map { it.attr("data-tabr") }.toSet() !=
             setOf("marks-new", "marks-nonew", "marks-want", "marks-watched")) throw MarkupChangedException()

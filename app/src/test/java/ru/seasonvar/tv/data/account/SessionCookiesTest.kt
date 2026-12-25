@@ -56,6 +56,63 @@ class SessionCookiesTest {
     }
 
     private val site = "https://seasonvar.ru/".toHttpUrl()
+
+    @Test fun failed_response_or_guest_menu_cannot_replace_the_last_confirmed_login() {
+        val saved = MemorySessionStore()
+        val original = cookie("svid1")
+        saved.saveSession(StoredSession(listOf(original), "12"))
+        val manager = SessionManager(saved)
+        val jar = manager.current()
+        val rotated = Cookie.Builder().name("svid1").value("rotated").domain("seasonvar.ru").secure().build()
+        val deleted = Cookie.Builder().name("svid1").value("").domain("seasonvar.ru").expiresAt(1).build()
+        val exchange = requireNotNull(manager.beginExchange(jar))
+        exchange.saveFromResponse(site, listOf(rotated))
+        // A redirect sees the new cookie. A timeout after headers leaves the next request untouched.
+        assertTrue(exchange.loadForRequest(site) == listOf(rotated))
+        assertTrue(jar.snapshot() == listOf(original))
+        assertTrue(SessionManager(saved).current().snapshot() == listOf(original))
+        for (page in listOf("", """<div class="headblock-menu"></div>""",
+            """<div class="headblock-menu"><a href="/?mod=login">Вход</a></div>""",
+            """<div class="headblock-menu"><a href="/profile/34">Другой профиль</a></div>""")) {
+            manager.finishExchange(jar, exchange, page)
+            assertTrue(saved.cookies == listOf(original))
+        }
+        val profile = """<div class="headblock-menu"><a href="/profile/12">Профиль</a></div>"""
+        val drop = requireNotNull(manager.beginExchange(jar))
+        drop.saveFromResponse(site, listOf(deleted))
+        manager.finishExchange(jar, drop, profile)
+        jar.readOnly.saveFromResponse(site, listOf(deleted))
+        assertTrue(saved.cookies == listOf(original))
+        assertEquals(0L, jar.authRevision)
+        manager.finishExchange(jar, exchange, profile)
+        assertTrue(saved.cookies == listOf(rotated))
+        assertEquals(1L, jar.authRevision)
+        manager.confirmAccount("12", requestRevision = 0L)
+        assertNull(SessionManager(saved).startupOwner())
+        manager.confirmAccount("12", requestRevision = 1L)
+        assertEquals("12", SessionManager(saved).startupOwner())
+    }
+
+    @Test fun late_cookie_changes_do_not_overwrite_newer_values_or_undo_logout() {
+        val saved = MemorySessionStore()
+        saved.saveSession(StoredSession(listOf(cookie("svid1")), "12"))
+        val manager = SessionManager(saved)
+        val jar = manager.current()
+        fun exchange(value: String) = requireNotNull(manager.beginExchange(jar)).also {
+            it.saveFromResponse(site, listOf(Cookie.Builder().name("svid1").value(value).domain("seasonvar.ru").secure().build()))
+        }
+        val profile = """<div class="headblock-menu"><a href="/profile/12">Профиль</a></div>"""
+        val old = exchange("earlier")
+        val recent = exchange("recent")
+        manager.finishExchange(jar, recent, profile)
+        manager.finishExchange(jar, old, profile)
+        assertTrue(saved.cookies == recent.loadForRequest(site))
+        val late = exchange("late")
+        manager.clear()
+        manager.finishExchange(jar, late, profile)
+        assertTrue(saved.cookies.isEmpty())
+        assertFalse(manager.hasSession())
+    }
     private fun cookie(name: String = "example", path: String = "/", hostOnly: Boolean = false): Cookie = Cookie.Builder()
         .name(name).value("dummy-value").path(path).secure().httpOnly()
         .apply { if (hostOnly) hostOnlyDomain("seasonvar.ru") else domain("seasonvar.ru") }.build()

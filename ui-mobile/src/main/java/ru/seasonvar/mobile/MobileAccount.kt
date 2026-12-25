@@ -35,12 +35,22 @@ import ru.seasonvar.tv.ui.account.openAccountRegistration
 
 @Composable
 internal fun MobileAccount(session: AccountSession, state: AccountUiState, account: AccountViewModel) {
+    val access = MobileAccountAccess(session, state)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (session.user == null) MobileLogin(state, account, session.version)
-        else MobileSignedIn(session, state, account)
-        state.errorMessage(session)?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-        if (state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
+        when {
+            access.signedIn -> MobileSignedIn(session, state, account)
+            access.recovering -> {
+                RecoveryNotice(state.busy, account::restore)
+                SignOutButton(account)
+            }
+            access.checking -> Loading()
+            else -> MobileLogin(state, account, session.version)
+        }
+        if (!access.recovering) {
+            state.errorMessage(session)?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            if (state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
+        }
         state.storageFailureCode?.let { Text(stringResource(R.string.account_storage_failure_code, it)) }
     }
     if (state.awaitingSessionStorageChoice) AlertDialog(
@@ -50,6 +60,17 @@ internal fun MobileAccount(session: AccountSession, state: AccountUiState, accou
         confirmButton = { TextButton(onClick = { account.chooseSessionStorage(true) }) { Text(stringResource(R.string.account_storage_remember)) } },
         dismissButton = { TextButton(onClick = { account.chooseSessionStorage(false) }) { Text(stringResource(R.string.account_storage_do_not_remember)) } },
     )
+}
+
+@Composable
+internal fun RecoveryNotice(busy: Boolean, check: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.account_recovering), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.account_recovering_hint))
+        OutlinedButton(onClick = check, enabled = !busy) {
+            Text(stringResource(if (busy) R.string.account_wait else R.string.account_check))
+        }
+    }
 }
 
 @Composable
@@ -108,10 +129,15 @@ private fun MobileSignedIn(session: AccountSession, state: AccountUiState, accou
         Text(accountPremiumText(context, user.premium))
         if (user.premium is AccountPremium.Until) Text(stringResource(R.string.account_premium_hd_hint))
         if (!state.canCheckSession) TextButton(onClick = account::restore, enabled = !state.busy) { Text(stringResource(R.string.account_check)) }
-        var confirm by remember { mutableStateOf(false) }
-        TextButton(onClick = { confirm = true }, enabled = !state.busy) { Text(stringResource(R.string.account_sign_out)) }
-        if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Выйти из аккаунта?") },
-            confirmButton = { TextButton(onClick = { confirm = false; account.logout() }) { Text(stringResource(R.string.account_sign_out)) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.proxy_cancel)) } })
+        SignOutButton(account, enabled = !state.busy)
     }
+}
+
+@Composable
+private fun SignOutButton(account: AccountViewModel, enabled: Boolean = true) {
+    var confirm by remember { mutableStateOf(false) }
+    TextButton(onClick = { confirm = true }, enabled = enabled) { Text(stringResource(R.string.account_sign_out)) }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Выйти из аккаунта?") },
+        confirmButton = { TextButton(onClick = { confirm = false; account.logout() }) { Text(stringResource(R.string.account_sign_out)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.proxy_cancel)) } })
 }

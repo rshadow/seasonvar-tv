@@ -83,7 +83,7 @@ class PersonalFiltersTest {
         assertEquals(PersonalListFilters(), result.filters); assertEquals(listOf("GET"), transport.calls)
         transport.calls.clear(); transport.expired = true
         try { repo.filteredPersonalList(PersonalFeed.WANT, PersonalListFilters("17")); fail() } catch (_: SessionExpiredException) { }
-        assertEquals(listOf("GET"), transport.calls); assertNull(repo.session.value.user)
+        assertEquals(listOf("GET", "GET"), transport.calls); assertNull(repo.session.value.user)
     }
 
     @Test fun an_invalid_or_empty_fragment_is_not_treated_as_an_empty_filtered_list() = runBlocking {

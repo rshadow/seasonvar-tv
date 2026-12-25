@@ -11,8 +11,8 @@ internal fun MainCatalogActivation(section: Section, waitingForStartPage: Boolea
     onFeedVisible: (PublicFeed) -> Unit, onSmartVisible: (Boolean) -> Unit,
     onPersonalVisible: (PersonalFeed?) -> Unit, onSearchSelected: (Boolean) -> Unit) {
     val browsing = section == Section.CATALOG
-    val smart = section == Section.SMART_CONTINUE
-    val personalFeed = section.personalFeed
+    val smart = section == Section.SMART_CONTINUE && !waitingForStartPage
+    val personalFeed = section.personalFeed.takeUnless { waitingForStartPage }
     val searching = section == Section.SEARCH
     val publicActivation = remember { object { var feed: PublicFeed? = null } }
     SideEffect {

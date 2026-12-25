@@ -128,6 +128,7 @@ internal object MobileMarksProbe {
                 click(R.string.series_clear_cache)
                 waitClosed()
                 check(cleared.get() == 1 && details.state.value.contentRevision == 1L)
+                MobileSessionProbe.run(ui, app)
                 ui.result.putBoolean("series_cache_refresh_verified", true)
                 ui.result.putBoolean("dialogs_verified", true)
                 ui.result.putBoolean("fixture_only", true)

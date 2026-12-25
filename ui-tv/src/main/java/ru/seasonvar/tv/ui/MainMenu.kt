@@ -21,6 +21,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import ru.seasonvar.tv.R
 import ru.seasonvar.tv.data.account.AccountSession
+import ru.seasonvar.tv.ui.account.AccountUiState
 import ru.seasonvar.tv.ui.navigation.MainFocus
 import ru.seasonvar.tv.ui.navigation.MenuGroup
 import ru.seasonvar.tv.ui.navigation.Section
@@ -28,7 +29,7 @@ import ru.seasonvar.tv.ui.theme.SeasonvarTheme
 
 @Composable
 internal fun MainMenu(groups: List<Pair<MenuGroup, List<Section>>>, pages: List<Section>, selected: Section,
-    accountSession: AccountSession, focus: MainFocus, browseEnabled: Boolean,
+    accountSession: AccountSession, accountState: AccountUiState, focus: MainFocus, browseEnabled: Boolean,
     onMenuFocus: () -> Unit, onSearch: () -> Unit, onBrowse: () -> Unit, onAccount: () -> Unit,
     onChoose: (Section) -> Unit, onFocused: (Section) -> Unit, onEnter: (Section) -> Unit) {
     val d = SeasonvarTheme.dimensions
@@ -41,18 +42,25 @@ internal fun MainMenu(groups: List<Pair<MenuGroup, List<Section>>>, pages: List<
                 icon = R.drawable.ic_search)
             ThemeButton(stringResource(R.string.browse_catalog_title), onBrowse, Modifier.focusRequester(focus.browseFocus).focusProperties { left = focus.searchFocus; right = focus.accountFocus; down = focus.sectionFocus(pages.first()) },
                 icon = R.drawable.ic_catalog, actionEnabled = browseEnabled)
-            ThemeButton(stringResource(if (accountSession.user == null) SharedR.string.account_sign_in else SharedR.string.account_title),
+            val pending = accountSession.user == null && accountState.recovering
+            val accountLabel = when {
+                pending -> SharedR.string.account_recovering
+                accountSession.user != null || accountState.checkingSavedSession -> SharedR.string.account_title
+                else -> SharedR.string.account_sign_in
+            }
+            ThemeButton(stringResource(accountLabel),
                 onClick = onAccount,
                 modifier = Modifier.focusRequester(focus.accountFocus).focusProperties {
                     left = focus.browseFocus
-                    right = if (selected == Section.ACCOUNT && accountSession.user != null) {
-                        focus.accountSignOutFocus
+                    right = if (selected == Section.ACCOUNT && (accountSession.user != null || pending)) {
+                        focus.accountActionFocus
                     } else {
                         FocusRequester.Cancel
                     }
                     down = focus.sectionFocus(pages.first())
                 },
-                icon = R.drawable.ic_person, avatarUrl = accountSession.user?.avatarUrl, avatarKey = accountSession.version)
+                icon = if (pending) R.drawable.ic_person_pending else R.drawable.ic_person,
+                avatarUrl = accountSession.user?.avatarUrl, avatarKey = accountSession.version)
         }
         Spacer(Modifier.height(d.menuHeaderSpacing))
         Column(

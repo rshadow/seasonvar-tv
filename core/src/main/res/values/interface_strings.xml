@@ -68,6 +68,8 @@
     <string name="account_storage_failure_code">Код ошибки сессии: %1$s</string>
     <string name="account_markup_error">Не удалось проверить аккаунт: ответ сайта изменился.</string>
     <string name="account_check">Проверить сессию</string>
+    <string name="account_recovering">Не удалось проверить вход</string>
+    <string name="account_recovering_hint">Когда связь с Seasonvar восстановится, приложение проверит вход автоматически.</string>
     <string name="mark_actions_title">Действия с сериалом</string>
     <string name="mark_remove_from_list">Удалить отметку</string>
     <string name="mark_remove_question">Удалить отметку?</string>

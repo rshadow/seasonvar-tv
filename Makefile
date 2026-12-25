@@ -134,6 +134,7 @@ help:
 		'make update-restore         Restore normal test build after an update preview (emulator only)' \
 		'make update-preview         Preview update flow with a newer test APK in emulator' \
 		'make account-test           Check account, personal lists, cookies and private cache' \
+		'make session-upgrade-probe  Check login across a debug APK update (PREVIOUS_DEBUG_APK required)' \
 		'make account-premium-probe  Verify premium expiration across authenticated pages in emulator' \
 		'make mark-probe             Inspect account marks (season-messages reads season captions; roundtrip/delete-roundtrip verify and restore changes)' \
 		'make check                  Build, run unit tests and Android Lint' \
@@ -475,6 +476,18 @@ site-video-probe:
 
 account-test:
 	$(GRADLE) :app:testDebugUnitTest --tests 'ru.seasonvar.tv.data.account.*' --tests 'ru.seasonvar.tv.ui.account.*' --tests 'ru.seasonvar.tv.data.playback.AccountMark*'
+
+.PHONY: session-upgrade-probe
+session-upgrade-probe:
+	@case "$(DEVICE)" in emulator-*) ;; *) echo 'Use an emulator for session verification.' >&2; exit 1;; esac
+	@test -f "$(PREVIOUS_DEBUG_APK)" || { echo 'Set PREVIOUS_DEBUG_APK to the earlier debug build.' >&2; exit 1; }
+	$(MAKE) devices
+	$(GRADLE) :app:assembleDebug :app:assembleDebugAndroidTest
+	$(ADB) install -r "$(PREVIOUS_DEBUG_APK)"
+	$(ADB) install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+	$(ADB) shell am instrument -w -e mode session-prepare "$(APP_ID).test/$(ACCOUNT_MARK_RUNNER)" | grep -F 'session_probe_success=true'
+	$(ADB) install -r app/build/outputs/apk/debug/app-debug.apk
+	$(ADB) shell am instrument -w -e mode session-upgrade "$(APP_ID).test/$(ACCOUNT_MARK_RUNNER)" | grep -F 'session_probe_success=true'
 
 .PHONY: account-premium-probe
 account-premium-probe:

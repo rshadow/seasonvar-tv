@@ -96,6 +96,7 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.01"))
     androidTestImplementation("androidx.activity:activity-compose:1.13.0")
     androidTestImplementation("androidx.compose.foundation:foundation")
+    androidTestImplementation("androidx.compose.material3:material3")
     androidTestImplementation("androidx.tv:tv-material:1.1.0")
     androidTestImplementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     androidTestImplementation("io.coil-kt:coil-compose:2.7.0")

@@ -27,10 +27,14 @@ import java.util.Locale
 
 class BaselineActivity : ComponentActivity() {
     private var accountConfirmed by mutableStateOf(false)
+    private var connectionLost by mutableStateOf(false)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_F8 && intent.getBooleanExtra("cached_personal_start", false)) {
-            if (event.action == KeyEvent.ACTION_UP) accountConfirmed = true
+        if ((event.keyCode == KeyEvent.KEYCODE_F7 || event.keyCode == KeyEvent.KEYCODE_F8) &&
+            intent.getBooleanExtra("cached_personal_start", false)) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                if (event.keyCode == KeyEvent.KEYCODE_F7) connectionLost = true else accountConfirmed = true
+            }
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -92,7 +96,10 @@ class BaselineActivity : ComponentActivity() {
                 catalogLayouts = layouts, onCatalogLayoutChange = { section, value -> layouts = layouts + (section to value) },
                 accountSession = if (waitingForAccount) AccountSession()
                     else AccountSession(AccountUser(if (cachedStart) "12" else "fixture", "Проверка", null), 1),
-                accountState = AccountUiState(busy = waitingForAccount), personalStartPreview = preview,
+                accountState = if (waitingForAccount && connectionLost)
+                    AccountUiState(busy = false, recovering = true, cachedOwner = "12")
+                else AccountUiState(busy = waitingForAccount, checkingSavedSession = waitingForAccount),
+                personalStartPreview = preview,
                 personalStates = personalPages, smartState = page,
                 detailsModel = details, loadDescription = { SeriesDescription(listOf("Описание для навигации Baseline Profile.")) })
         }

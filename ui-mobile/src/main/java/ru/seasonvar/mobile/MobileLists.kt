@@ -2,6 +2,7 @@ package ru.seasonvar.mobile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -18,10 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -33,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
@@ -46,14 +51,15 @@ import ru.seasonvar.tv.ui.navigation.MenuGroup
 import ru.seasonvar.tv.ui.navigation.Section
 
 @Composable
-internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, List<Section>>>, onMarks: ((SeriesEntry) -> Unit)?) {
+internal fun MobileHome(model: MobileBrowseModel, groups: List<Pair<MenuGroup, List<Section>>>, signedIn: Boolean,
+    onMarks: ((SeriesEntry) -> Unit)?) {
     val continuing by model.rows(MobilePage.Continue).collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         groups.forEach { (group, sections) ->
             if (group == MenuGroup.SMART) {
                 item { ListLink("Продолжить", "Все →") { model.openPage(MobilePage.Continue) } }
-                val first = continuing.entries.firstOrNull()
+                val first = continuing.entries.firstOrNull()?.takeIf { signedIn }
                 if (first != null) item {
                     Card(onClick = { model.openSeries(first) }, modifier = Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).padding(bottom = 12.dp)) {
                         SeriesRow(currentEntry(model, first), onMarks = onMarks?.let { open -> { open(first) } }, onClick = null)
@@ -82,28 +88,29 @@ internal fun ListLink(title: String, trailing: String = "›", open: () -> Unit)
 @Composable
 internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: CatalogUiState,
     modifier: Modifier = Modifier, prefetchImages: Boolean = true, onMarks: ((SeriesEntry) -> Unit)? = null,
-    list: LazyListState = rememberLazyListState(), onOpen: (SeriesEntry) -> Unit = model::openSeries) {
+    list: LazyListState = rememberLazyListState(), readOnly: Boolean = false, onOpen: (SeriesEntry) -> Unit = model::openSeries) {
     val window = state.window
     val parsed = window?.state?.collectAsStateWithLifecycle()?.value
     val rows = CatalogRows(state, parsed)
     var entries by remember(page) { mutableStateOf(rows.entries, referentialEqualityPolicy()) }
     LaunchedEffect(page, rows.updateKey) { entries = rows.reconcile(entries) }
-    LaunchedEffect(page, window, rows.entries.size, rows.parsing, state.hasMore, rows.error) {
+    if (!readOnly) LaunchedEffect(page, window, rows.entries.size, rows.parsing, state.hasMore, rows.error) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }.collect { index ->
             rows.approachedEnd(index) { model.more(page) }
         }
     }
-    if (prefetchImages) PrefetchCards(model, entries, list)
+    if (!readOnly && prefetchImages) PrefetchCards(model, entries, list)
     LazyColumn(modifier.fillMaxSize().neonListBackdrop(page, list), state = list, contentPadding = PaddingValues(12.dp)) {
         val failure = rows.error
         when {
             entries.isEmpty() && state.loading -> item { Loading() }
+            readOnly && !state.loaded -> item { Text("Нет сохранённых данных для этого списка.", Modifier.padding(16.dp)) }
             entries.isEmpty() && failure != null -> item { Failure(failure.message()) { model.reload(page) } }
             entries.isEmpty() && state.loaded -> item {
                 Text(if (page == MobilePage.Search) "Ничего не найдено" else "В списке пока нет сериалов", Modifier.padding(16.dp))
             }
             else -> {
-                seriesRows(entries, model, onMarks, onOpen)
+                seriesRows(entries, model, onMarks, onOpen.takeUnless { readOnly })
                 if (failure != null) item { Failure(failure.message()) { model.reload(page) } }
                 if (state.loading || rows.loadingMore) item { Loading() }
             }
@@ -112,26 +119,44 @@ internal fun MobileList(model: MobileBrowseModel, page: MobilePage, state: Catal
 }
 
 @Composable
-internal fun MobileFeed(model: MobileBrowseModel, page: MobilePage, images: Boolean, onMarks: ((SeriesEntry) -> Unit)?) {
-    val state by model.rows(page).collectAsStateWithLifecycle()
+internal fun MobileFeed(model: MobileBrowseModel, page: MobilePage, images: Boolean, onMarks: ((SeriesEntry) -> Unit)?,
+    cachedOwner: String?) {
+    val live by model.rows(page).collectAsStateWithLifecycle()
+    // The parent keys the composition by owner. Keep its rows until the same account has loaded.
+    var preview by remember(page) { mutableStateOf<CatalogUiState?>(null) }
+    val readOnly = cachedOwner != null
+    LaunchedEffect(page, cachedOwner, live.loaded) {
+        if (cachedOwner != null) {
+            val entries = model.cachedPage(cachedOwner, page)
+            preview = CatalogUiState(entries = entries.orEmpty(), loading = false, loaded = entries != null, cached = true)
+        } else if (live.loaded) preview = null
+    }
+    val state = when {
+        readOnly -> preview ?: CatalogUiState()
+        !live.loaded && preview?.loaded == true -> live.copy(entries = checkNotNull(preview).entries, loaded = true, cached = true)
+        else -> live
+    }
     val filters = model.filters(page)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-            if (filters != null) {
+            if (readOnly) {
+                Text(stringResource(R.string.account_recovering), Modifier.fillMaxWidth().padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (filters != null) {
                 val filterState by filters.state.collectAsStateWithLifecycle()
                 TextButton(onClick = filters::open) {
                     Text(if (filterState.activeCount == 0) "Фильтры" else "Фильтры (${filterState.activeCount})")
                 }
                 MobileListFilters(filters, filterState)
             }
-            if (page == MobilePage.Personal(ru.seasonvar.tv.data.account.PersonalFeed.HISTORY)) {
+            if (!readOnly && page == MobilePage.Personal(ru.seasonvar.tv.data.account.PersonalFeed.HISTORY)) {
                 val clearing by model.historyClear.state.collectAsStateWithLifecycle()
                 TextButton(onClick = model.historyClear::ask, enabled = state.entries.isNotEmpty() && !state.loading && !clearing.busy) {
                     Text(stringResource(R.string.history_clear_action))
                 }
             }
         }
-        MobileList(model, page, state, Modifier.weight(1f), images, onMarks)
+        MobileList(model, page, state, Modifier.weight(1f), images, onMarks, readOnly = readOnly)
     }
 }
 
@@ -161,7 +186,7 @@ private fun PrefetchCards(model: MobileBrowseModel, entries: List<SeriesEntry>, 
 }
 
 private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBrowseModel,
-    onMarks: ((SeriesEntry) -> Unit)?, onOpen: (SeriesEntry) -> Unit) {
+    onMarks: ((SeriesEntry) -> Unit)?, onOpen: ((SeriesEntry) -> Unit)?) {
     val occurrences = mutableMapOf<String, Int>()
     val keys = entries.map { entry ->
         val count = occurrences.getOrDefault(entry.key, 0)
@@ -169,8 +194,12 @@ private fun LazyListScope.seriesRows(entries: List<SeriesEntry>, model: MobileBr
         entry.key + "/" + count
     }
     items(entries.size, key = keys::get) { index ->
-        val entry = currentEntry(model, entries[index])
-        SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }) { onOpen(entry) }
+        if (onOpen == null) {
+            SeriesRow(entries[index], cacheOnly = true, onClick = null)
+        } else {
+            val entry = currentEntry(model, entries[index])
+            SeriesRow(entry, onMarks = onMarks?.let { show -> { show(entry) } }) { onOpen(entry) }
+        }
         HorizontalDivider(Modifier.padding(start = 92.dp))
     }
 }
@@ -183,11 +212,19 @@ private fun currentEntry(model: MobileBrowseModel, entry: SeriesEntry): SeriesEn
 }
 
 @Composable
-internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, onClick: (() -> Unit)?) {
-    val modifier = if (onClick == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick)
+internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, cacheOnly: Boolean = false, onClick: (() -> Unit)?) {
+    val modifier = when {
+        cacheOnly -> {
+            var focused by remember { mutableStateOf(false) }
+            Modifier.onFocusChanged { focused = it.isFocused }.focusable()
+                .then(if (focused) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+        }
+        onClick != null -> Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick)
+        else -> Modifier
+    }
     Row(modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Poster(entry.posterUrl, Modifier.width(64.dp).height(94.dp))
+        Poster(entry.posterUrl, Modifier.width(64.dp).height(94.dp), cacheOnly)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (entry.isWatching) Text(stringResource(R.string.series_watching_badge),
@@ -202,11 +239,16 @@ internal fun SeriesRow(entry: SeriesEntry, onMarks: (() -> Unit)? = null, onClic
 }
 
 @Composable
-internal fun Poster(url: String, modifier: Modifier) {
+internal fun Poster(url: String, modifier: Modifier, cacheOnly: Boolean = false) {
     val revisions by SeriesImageRequests.revisions.collectAsStateWithLifecycle()
     key(url, revisions[url]) {
         var previous by remember { mutableStateOf<Painter?>(null) }
-        AsyncImage(model = url.takeIf { it.isNotBlank() }, contentDescription = null, contentScale = ContentScale.Crop,
+        val data = url.takeIf { it.isNotBlank() }
+        val model = if (cacheOnly) {
+            val context = LocalContext.current
+            remember(context, data) { ImageRequest.Builder(context).data(data).networkCachePolicy(CachePolicy.DISABLED).build() }
+        } else data
+        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop,
             placeholder = previous, error = previous, onSuccess = { previous = it.painter },
             modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
     }
@@ -303,14 +345,20 @@ internal fun Failure(message: String, retry: () -> Unit) {
 }
 
 @Composable
-internal fun MobilePersonal(pages: List<MobilePage>, signedIn: Boolean, open: (MobilePage) -> Unit) {
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        if (pages.isEmpty()) item {
-            Text(if (signedIn) "Нет доступных личных списков" else "Личные списки появятся после входа в настройках аккаунта.")
+internal fun MobilePersonal(pages: List<MobilePage>, access: MobileAccountAccess, busy: Boolean,
+    check: () -> Unit, open: (MobilePage) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        when {
+            access.recovering -> item { RecoveryNotice(busy, check) }
+            access.checking -> item { Loading() }
+            pages.isEmpty() -> item {
+                Text(if (access.signedIn) "Нет доступных личных списков" else "Личные списки появятся после входа в настройках аккаунта.")
+            }
         }
-        items(pages.size) { index ->
-            val page = pages[index]
-            ListLink(page.title) { open(page) }
+        if (access.canBrowse) {
+            items(pages, key = { it.title }) { page ->
+                ListLink(page.title) { open(page) }
+            }
         }
     }
 }

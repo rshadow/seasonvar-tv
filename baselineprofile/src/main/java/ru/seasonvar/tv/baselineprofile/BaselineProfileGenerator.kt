@@ -40,6 +40,9 @@ class BaselineProfileGenerator {
             val focusedCard = By.focused(true).hasDescendant(By.text("Карточка 001"))
             check(device.wait(Until.hasObject(focusedCard), 10_000))
             check(device.wait(Until.hasObject(By.textContains("Сохранённые данные")), 10_000))
+            device.pressKeyCode(KeyEvent.KEYCODE_F7)
+            check(device.wait(Until.hasObject(By.desc("Не удалось проверить вход")), 10_000))
+            check(device.hasObject(focusedCard)) { "Personal card lost focus while offline" }
             device.pressKeyCode(KeyEvent.KEYCODE_F8)
             check(device.wait(Until.gone(By.textContains("Сохранённые данные")), 10_000))
             check(device.wait(Until.hasObject(focusedCard), 10_000)) { "Personal card lost focus after confirmation" }
