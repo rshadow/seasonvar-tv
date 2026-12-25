@@ -9,6 +9,10 @@ internal class ResumeSnapshot(
     val options: Result<PersonalFilterOptions>,
     private val duplicateTabs: Set<String>,
 ) {
+    // A partial response may contain a valid profile but only the first personal tab.
+    val completeLists: Boolean get() = legacy.isNotEmpty() ||
+        PersonalFeed.entries.all { feed -> feed.tabs.all { it in tabs && it !in duplicateTabs } }
+
     fun page(feed: PersonalFeed, windowed: Boolean): AccountPage {
         require(feed != PersonalFeed.HISTORY)
         if (feed.tabs.any { it in duplicateTabs }) throw MarkupChangedException()

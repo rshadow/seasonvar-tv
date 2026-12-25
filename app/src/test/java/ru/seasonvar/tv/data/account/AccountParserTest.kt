@@ -32,9 +32,13 @@ class AccountParserTest {
     @Test(expected = MarkupChangedException::class) fun does_not_accept_foreign_series_links() {
         AccountParser.resume(page.replace("/serial-123", "https://foreign.example.test/serial-123"))
     }
-    @Test fun does_not_treat_an_external_logout_link_as_login() {
-        val guest = """<div class="headblock-menu"><a href="https://other.example.test/?mod=logout">Выход</a></div>"""
-        assertNull(AccountParser.user(guest))
+    @Test fun incomplete_or_foreign_menus_prove_neither_login_nor_expiration() {
+        for (link in listOf("", "https://other.example.test/?mod=logout", "https://other.example.test/?mod=login",
+            "http://seasonvar.ru/?mod=login", "/other?mod=login", "/?mod=reg")) {
+            val menu = """<div class="headblock-menu"><a href="$link">Вход</a></div>"""
+            assertThrows(MarkupChangedException::class.java) { AccountParser.user(menu) }
+            assertThrows(MarkupChangedException::class.java) { AccountParser.resume(menu) }
+        }
     }
     @Test fun refuses_unsafe_avatar_but_keeps_verified_identity() {
         assertNull(AccountParser.resume(page.replace("https://cdn.svstat.net/avatar/example.jpg", "javascript:example")).user.avatarUrl)

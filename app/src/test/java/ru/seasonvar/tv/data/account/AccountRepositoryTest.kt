@@ -1,10 +1,15 @@
 package ru.seasonvar.tv.data.account
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
+import ru.seasonvar.tv.data.MarkupChangedException
+import ru.seasonvar.tv.data.SiteHttpException
 import ru.seasonvar.tv.diagnostics.DiagnosticStep
 import ru.seasonvar.tv.diagnostics.LocalDiagnosticFailure
 import java.io.IOException
@@ -29,6 +34,7 @@ class AccountRepositoryTest {
     }
     private inner class Transport : AccountTransport {
         val calls = mutableListOf<String>()
+        val replies = ArrayDeque<suspend () -> String>()
         var page = authenticated
         var historyPage = javaClass.getResource("/account-history.html")!!.readText()
         var accepted = true
@@ -36,6 +42,7 @@ class AccountRepositoryTest {
         var offline = false
         override suspend fun get(url: String, jar: SessionCookies): String {
             calls += url
+            replies.removeFirstOrNull()?.let { return it() }
             if (offline) throw IOException()
             return if ((url.endsWith("/resume") || HistoryParser.pageUrl(url) != null) && accepted && !expired && jar.loadForRequest(site).isNotEmpty()) {
                 if (HistoryParser.pageUrl(url) != null) historyPage else page
@@ -194,6 +201,123 @@ class AccountRepositoryTest {
         assertNotNull(repository.session.value.user)
         assertFalse(store.cookies.isEmpty())
     }
+    @Test fun single_guest_on_cold_start_or_personal_read_recovers_without_logging_in() = runBlocking {
+        val store = MemorySessionStore(); val transport = Transport()
+        AccountRepository(SessionManager(store), transport).login("example", "dummy-password")
+        val repository = AccountRepository(SessionManager(store), transport)
+        transport.calls.clear()
+        transport.replies.add { guest }
+        repository.restore()
+        val current = repository.session.value
+        assertEquals("12", current.user?.id)
+        transport.replies.add { guest }
+        assertEquals(2, repository.resume().entries.size)
+        assertEquals(current, repository.session.value)
+        assertEquals(List(4) { PersonalFeed.RESUME.url }, transport.calls)
+        assertTrue(repository.hasSavedSession())
+    }
+
+    @Test fun failed_guest_confirmation_keeps_saved_login_until_two_explicit_guest_responses() = runBlocking {
+        val store = MemorySessionStore(); val transport = Transport()
+        AccountRepository(SessionManager(store), transport).login("example", "dummy-password")
+        val repository = AccountRepository(SessionManager(store), transport)
+        suspend fun checkFailure(type: Class<out Exception>, failure: suspend () -> String) {
+            transport.replies.add { guest }
+            transport.replies.add(failure)
+            val error = runCatching { repository.restore() }.exceptionOrNull()
+            assertEquals(type, error?.javaClass)
+            assertEquals(AccountSession(), repository.session.value)
+            assertTrue(repository.hasSavedSession())
+            assertEquals("12", repository.startupOwner())
+        }
+        checkFailure(IOException::class.java) { throw IOException() }
+        checkFailure(SiteHttpException::class.java) { throw SiteHttpException(503) }
+        checkFailure(MarkupChangedException::class.java) { "<div class='headblock-menu'></div>" }
+        transport.calls.clear()
+        transport.expired = true
+        assertTrue(runCatching { repository.restore() }.exceptionOrNull() is SessionExpiredException)
+        assertEquals(List(2) { PersonalFeed.RESUME.url }, transport.calls)
+        assertTrue(repository.session.value.expired)
+        assertFalse(repository.hasSavedSession())
+        assertTrue(store.cookies.isEmpty())
+    }
+
+    @Test fun incomplete_menu_or_unknown_profile_cannot_replace_the_confirmed_owner() = runBlocking {
+        val store = MemorySessionStore(); val transport = Transport()
+        val active = AccountRepository(SessionManager(store), transport)
+        active.login("example", "dummy-password")
+        val cold = AccountRepository(SessionManager(store), transport)
+        val current = active.session.value
+        for (reply in listOf("<div class='headblock-menu'></div>", authenticated.replace("/profile/12", "/other"))) {
+            transport.page = reply
+            assertTrue(runCatching { cold.restore() }.exceptionOrNull() is MarkupChangedException)
+            assertTrue(runCatching { active.restore() }.exceptionOrNull() is MarkupChangedException)
+            assertTrue(runCatching { active.resume() }.exceptionOrNull() is MarkupChangedException)
+            assertEquals("12", cold.startupOwner())
+        }
+        transport.page = authenticated.replace("/profile/12", "/profile/13")
+        assertTrue(runCatching { active.resume() }.exceptionOrNull() is MarkupChangedException)
+        assertEquals(current, active.session.value)
+        assertEquals("12", store.owner)
+        assertTrue(store.cookies.isNotEmpty())
+    }
+
+    @Test fun logout_cancels_pending_guest_confirmation_and_does_not_expire_the_next_login() = runBlocking {
+        val transport = Transport()
+        val repository = AccountRepository(SessionManager(MemorySessionStore()), transport)
+        repository.login("example", "dummy-password")
+        val waiting = CompletableDeferred<Unit>()
+        val response = CompletableDeferred<String>()
+        transport.replies.add { guest }
+        transport.replies.add { waiting.complete(Unit); response.await() }
+        val read = async { repository.resume() }
+        try {
+            withTimeout(5_000) {
+                waiting.await()
+                repository.logout()
+                repository.login("example", "dummy-password")
+            }
+        } finally { response.complete(guest) }
+        read.join()
+        assertTrue(read.isCancelled)
+        assertEquals("12", repository.session.value.user?.id)
+        assertTrue(repository.hasSavedSession())
+    }
+
+    @Test fun a_delayed_guest_cannot_expire_a_newer_profile_check_or_cookie_for_the_same_owner() = runBlocking {
+        for (rotateCookie in listOf(false, true)) {
+            val transport = Transport()
+            val manager = SessionManager(MemorySessionStore())
+            val repository = AccountRepository(manager, transport)
+            repository.login("example", "dummy-password")
+            val previous = repository.session.value
+            val waiting = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<String>()
+            transport.replies.add { guest }
+            transport.replies.add { waiting.complete(Unit); response.await() }
+            val read = async { runCatching { repository.resume() }.exceptionOrNull() }
+            try {
+                withTimeout(5_000) {
+                    waiting.await()
+                    if (rotateCookie) {
+                        val jar = manager.current()
+                        val exchange = checkNotNull(manager.beginExchange(jar))
+                        exchange.saveFromResponse(site, listOf(Cookie.Builder().name("svid1").value("rotated")
+                            .hostOnlyDomain("seasonvar.ru").secure().build()))
+                        manager.finishExchange(jar, exchange, authenticated)
+                    } else repository.restore()
+                }
+            } finally { response.complete(guest) }
+            assertTrue(read.await() is MarkupChangedException)
+            assertEquals(previous, repository.session.value)
+            assertTrue(repository.hasSavedSession())
+            if (rotateCookie) {
+                assertNull(repository.startupOwner())
+                repository.restore()
+            }
+            assertEquals("12", repository.startupOwner())
+        }
+    }
     @Test fun offline_logout_still_clears_local_identity_and_cookies() = runBlocking {
         val store = MemorySessionStore(); val manager = SessionManager(store); val transport = Transport()
         val repository = AccountRepository(manager, transport)
@@ -221,8 +345,10 @@ class AccountRepositoryTest {
             val transport = Transport()
             val repository = AccountRepository(manager, transport)
             repository.login("example", "dummy-password")
+            transport.calls.clear()
             transport.expired = true
             try { repository.personalList(feed); fail(feed.name) } catch (_: SessionExpiredException) { }
+            assertEquals(listOf(feed.url, PersonalFeed.RESUME.url), transport.calls)
             assertNull(repository.session.value.user)
             assertTrue(repository.session.value.expired)
             assertFalse(manager.hasSession())

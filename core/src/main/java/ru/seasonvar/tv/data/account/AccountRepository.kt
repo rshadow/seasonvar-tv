@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ru.seasonvar.tv.data.MarkupChangedException
 import ru.seasonvar.tv.data.SiteClient
 import ru.seasonvar.tv.data.SeriesEntry
 import ru.seasonvar.tv.data.cache.*
@@ -58,6 +59,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
     }, htmlCache, cardData)
     private val mutableSession = MutableStateFlow(AccountSession())
     val session = mutableSession.asStateFlow()
+    val personalCacheOwner = sessions.personalCacheOwner
     private val mutex = Mutex()
     private val mutableMarksRevision = MutableStateFlow(0L)
     val marksRevision = mutableMarksRevision.asStateFlow()
@@ -72,6 +74,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
     private val htmlRequests = SharedRequests<Triple<ResumeKey, Long, String>, String>(workers)
     private val resumeMonitor = Any()
     @Volatile private var readsGeneration = 0L
+    @Volatile private var profileConfirmation = 0L
     val readGeneration get() = readsGeneration
     private var diskSnapshot: Triple<ResumeKey, Long, ResumeSnapshot>? = null
 
@@ -82,6 +85,59 @@ class AccountRepository(private val sessions: SessionManager, private val transp
 
     private fun resumeKey(cached: Boolean = false) = ResumeKey(session.value.version, marksRevision.value, readsGeneration, cached)
 
+    suspend fun hasSavedSession(): Boolean = withContext(dispatcher) { sessions.hasSession() }
+
+    // Both guest menus must belong to the same login. A cookie rotation or a successful restore
+    // of the same owner can invalidate a delayed guest response without changing AccountSession.version.
+    private inner class SessionCheck(val jar: SessionCookies = sessions.current()) {
+        private val confirmation = profileConfirmation
+        val revision = jar.authRevision
+
+        // Never use a cached page or join a shared request for the independent confirmation.
+        // Null means two explicit guest menus. Transport and markup errors propagate unchanged.
+        suspend fun confirmedProfile(guestSeen: Boolean = false): Pair<String, AccountUser>? {
+            repeat(if (guestSeen) 1 else 2) {
+                val html = transport.get(PersonalFeed.RESUME.url, jar)
+                val user = withContext(cpuDispatcher) { AccountParser.user(html) }
+                currentCoroutineContext().ensureActive()
+                if (user != null) return html to user
+            }
+            return null
+        }
+
+        // SessionManager.finishExchange holds the same monitor while applying a cookie rotation.
+        fun expireLocked(cancelReads: Boolean = true): Nothing = synchronized(sessions) {
+            if (confirmation != profileConfirmation || revision != jar.authRevision || jar !== sessions.current())
+                throw MarkupChangedException()
+            clear(expired = true, cancelReads = cancelReads)
+            throw SessionExpiredException()
+        }
+
+        suspend fun recheckRead(key: ResumeKey, guestSeen: Boolean = true): String {
+            if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
+            val profile = confirmedProfile(guestSeen)
+            if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
+            if (profile == null) mutex.withLock {
+                currentCoroutineContext().ensureActive()
+                if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
+                expireLocked(cancelReads = false)
+            }
+            return profile.first
+        }
+    }
+
+    // Write operations already hold mutex. A failed precondition must never replay a POST.
+    private suspend fun readBeforeWrite(url: String, jar: SessionCookies, expected: AccountSession): String {
+        val check = SessionCheck(jar)
+        val html = transport.get(url, jar)
+        val user = withContext(cpuDispatcher) { AccountParser.user(html) }
+        currentCoroutineContext().ensureActive()
+        if (session.value.version != expected.version) throw kotlinx.coroutines.CancellationException()
+        if (user == null && check.confirmedProfile(guestSeen = true) == null) check.expireLocked()
+        if (user == null || user.id != expected.user?.id) throw MarkupChangedException()
+        return html
+    }
+
     private suspend fun resumeData(): ResumeSnapshot {
         val expected = session.value
         if (expected.user == null) throw SessionExpiredException()
@@ -89,18 +145,20 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         val lease = htmlCache?.capture()
         return resumeRequests.get(key) {
             if (resumeKey() != key) throw kotlinx.coroutines.CancellationException()
-            val html = transport.get(PersonalFeed.RESUME.url, sessions.current())
+            val check = SessionCheck()
+            var html = transport.get(PersonalFeed.RESUME.url, check.jar)
             currentCoroutineContext().ensureActive()
             if (resumeKey() != key) throw kotlinx.coroutines.CancellationException()
             val parsed = try {
-                withContext(cpuDispatcher) { AccountParser.snapshot(html) }.also { if (it.user.id != expected.user.id) throw SessionExpiredException() }
+                withContext(cpuDispatcher) { AccountParser.snapshot(html) }
             } catch (error: SessionExpiredException) {
-                mutex.withLock { if (session.value.version == expected.version) clear(expired = true, cancelReads = false) }
-                throw error
+                html = check.recheckRead(key)
+                withContext(cpuDispatcher) { AccountParser.snapshot(html) }
             }
+            if (parsed.user.id != expected.user.id) throw MarkupChangedException()
             if (resumeKey() != key) throw kotlinx.coroutines.CancellationException()
             synchronized(resumeMonitor) { diskSnapshot = null }
-            if (lease != null) htmlCache.save(personalKey(PersonalFeed.RESUME), html, lease)
+            if (lease != null && parsed.completeLists) htmlCache.save(personalKey(PersonalFeed.RESUME), html, lease)
             parsed
         }.also { if (resumeKey() != key) throw kotlinx.coroutines.CancellationException() }
     }
@@ -141,13 +199,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         if (expected.version != ownerVersion) throw kotlinx.coroutines.CancellationException()
         val jar = sessions.current()
         suspend fun read(): AccountPage {
-            val html = transport.get(PersonalFeed.HISTORY.url, jar)
-            currentCoroutineContext().ensureActive()
-            if (session.value.version != expected.version) throw kotlinx.coroutines.CancellationException()
-            if (withContext(cpuDispatcher) { AccountParser.user(html) }?.id != expected.user.id) {
-                clear(expired = true)
-                throw SessionExpiredException()
-            }
+            val html = readBeforeWrite(PersonalFeed.HISTORY.url, jar, expected)
             return withContext(cpuDispatcher) { HistoryParser.parse(html) }
         }
         val before = read()
@@ -180,13 +232,20 @@ class AccountRepository(private val sessions: SessionManager, private val transp
 
     suspend fun restore(): Unit = withContext(dispatcher) { mutex.withLock {
         if (!sessions.hasSession()) return@withLock
-        val html = transport.get("https://seasonvar.ru/resume", sessions.current())
-        val user = withContext(cpuDispatcher) { AccountParser.user(html) }
-        currentCoroutineContext().ensureActive()
-        if (user == null) { clear(expired = true); throw SessionExpiredException() }
-        sessions.confirmAccount(user.id)
+        val knownOwner = session.value.user?.id ?: sessions.startupOwner()
+        val check = SessionCheck()
+        val (html, user) = check.confirmedProfile() ?: check.expireLocked()
+        if (knownOwner != null && knownOwner != "session" && user.id == "session") throw MarkupChangedException()
+        val cacheable = htmlCache != null && withContext(cpuDispatcher) {
+            try {
+                val snapshot = AccountParser.snapshot(html)
+                snapshot.user.id == user.id && snapshot.completeLists
+            } catch (_: MarkupChangedException) { false }
+        }
+        sessions.confirmAccount(user.id, check.revision)
+        profileConfirmation++
         synchronized(resumeMonitor) { diskSnapshot = null }
-        htmlCache?.let { it.save(personalKey(PersonalFeed.RESUME), html, it.capture()) }
+        if (cacheable) htmlCache.save(personalKey(PersonalFeed.RESUME), html, htmlCache.capture())
         val version = session.value.version + if (user.id != "session" && session.value.user?.id == user.id) 0 else 1
         if (version != session.value.version) invalidateSharedReads()
         mutableSession.value = AccountSession(user, version)
@@ -253,6 +312,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
             val key = resumeKey()
             val filtered = filterRequests.get(key to selected) {
                 if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
+                val check = SessionCheck(jar)
                 val response = transport.filters(selected, jar)
                 currentCoroutineContext().ensureActive()
                 if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
@@ -262,8 +322,8 @@ class AccountRepository(private val sessions: SessionManager, private val transp
                         if (lease != null) htmlCache.save(filterKey(selected), response, lease)
                     }
                 } catch (error: SessionExpiredException) {
-                    mutex.withLock { if (session.value.version == expected.version) clear(expired = true, cancelReads = false) }
-                    throw error
+                    check.recheckRead(key)
+                    throw MarkupChangedException()
                 } catch (error: ru.seasonvar.tv.data.MarkupChangedException) {
                     authenticatedHtml(PersonalFeed.RESUME.url)
                     throw error
@@ -366,10 +426,12 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         val expected = session.value
         val owner = expected.user?.id ?: throw SessionExpiredException()
         val key = resumeKey()
+        val check = SessionCheck()
         val result = try { repository.markedSeason(entry, owner) }
         catch (error: SessionExpiredException) {
-            mutex.withLock { if (session.value.version == expected.version) clear(expired = true) }
-            throw error
+            // A card can also signal an unknown or mismatched owner, so no guest has been proved yet.
+            check.recheckRead(key, guestSeen = false)
+            throw MarkupChangedException()
         }
         if (key != resumeKey()) throw kotlinx.coroutines.CancellationException()
         return result
@@ -404,16 +466,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         if (expected.user == null) throw SessionExpiredException()
         if (expected.version != ownerVersion) throw kotlinx.coroutines.CancellationException()
         val jar = sessions.current()
-        suspend fun read(): String {
-            val html = transport.get(mark.pageUrl, jar)
-            currentCoroutineContext().ensureActive()
-            if (session.value.version != expected.version) throw kotlinx.coroutines.CancellationException()
-            if (withContext(cpuDispatcher) { AccountParser.user(html) }?.id != expected.user.id) {
-                clear(expired = true)
-                throw SessionExpiredException()
-            }
-            return html
-        }
+        suspend fun read() = readBeforeWrite(mark.pageUrl, jar, expected)
         val before = PlaybackMarkParser.snapshot(read(), mark.seasonId, mark.pageUrl)
         if (!shouldWrite(before)) {
             acceptCurrentMark(mark.seasonId, before)
@@ -442,15 +495,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         if (expected.user == null) throw SessionExpiredException()
         if (expected.version != ownerVersion) throw kotlinx.coroutines.CancellationException()
         val jar = sessions.current()
-        suspend fun read(): String {
-            val html = transport.get(target.pageUrl, jar)
-            currentCoroutineContext().ensureActive()
-            if (session.value.version != expected.version) throw kotlinx.coroutines.CancellationException()
-            if (withContext(cpuDispatcher) { AccountParser.user(html) }?.id != expected.user.id) {
-                clear(expired = true); throw SessionExpiredException()
-            }
-            return html
-        }
+        suspend fun read() = readBeforeWrite(target.pageUrl, jar, expected)
         val beforeHtml = read()
         val before = PlaybackMarkParser.snapshot(beforeHtml, target.seasonId, target.pageUrl)
         if (AccountListStatus.from(before) == status) {
@@ -481,13 +526,7 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         if (expected.version != ownerVersion) throw kotlinx.coroutines.CancellationException()
         val jar = sessions.current()
         suspend fun read(): PlaybackMarkSnapshot {
-            val html = transport.get(target.pageUrl, jar)
-            currentCoroutineContext().ensureActive()
-            if (session.value.version != expected.version) throw kotlinx.coroutines.CancellationException()
-            if (withContext(cpuDispatcher) { AccountParser.user(html) }?.id != expected.user.id) {
-                clear(expired = true)
-                throw SessionExpiredException()
-            }
+            val html = readBeforeWrite(target.pageUrl, jar, expected)
             return PlaybackMarkParser.snapshot(html, target.seasonId, target.pageUrl)
         }
         val before = read()
@@ -523,13 +562,13 @@ class AccountRepository(private val sessions: SessionManager, private val transp
         fun valid() = key.first == resumeKey() && key.second == historyRevision.value
         return htmlRequests.get(key) {
             if (!valid()) throw kotlinx.coroutines.CancellationException()
-            val html = transport.get(url, sessions.current())
+            val check = SessionCheck()
+            val html = transport.get(url, check.jar)
             currentCoroutineContext().ensureActive()
             if (!valid()) throw kotlinx.coroutines.CancellationException()
-            if (withContext(cpuDispatcher) { AccountParser.user(html) }?.id != expected.user.id) {
-                mutex.withLock { if (session.value.version == expected.version) clear(expired = true, cancelReads = false) }
-                throw SessionExpiredException()
-            }
+            val user = withContext(cpuDispatcher) { AccountParser.user(html) }
+            if (user == null) check.recheckRead(key.first)
+            if (user?.id != expected.user.id) throw MarkupChangedException()
             html
         }.also { if (!valid()) throw kotlinx.coroutines.CancellationException() }
     }

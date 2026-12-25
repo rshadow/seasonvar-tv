@@ -61,7 +61,7 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
                     details.close()
                     actorRoutes.forEach { route -> route.parentDetails.close(); route.list.refresh(clear = true) }
                 }
-                if (!signedIn && (page is MobilePage.Personal || page == MobilePage.Continue)) {
+                if (!signedIn && page?.requiresAccount == true) {
                     details.close()
                     page = null
                 }
@@ -74,11 +74,13 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         }
     }
 
-    fun activate(signedIn: Boolean, busy: Boolean) {
+    fun activate(access: MobileAccountAccess, busy: Boolean) {
         val hidden = services.appSettings.hiddenSections.value
+        val signedIn = access.signedIn
+        if (!access.canBrowse && page?.requiresAccount == true && !busy) page = null
         if (!initialized && !busy) {
             initialized = true
-            services.appSettings.startPage.value?.availableAtStart(signedIn, hidden,
+            services.appSettings.startPage.value?.availableAtStart(access.canBrowse, hidden,
                 services.appSettings.menuOrder.value)?.mobilePage()?.let {
                 tab = if (it is MobilePage.Personal) MobileTab.PERSONAL else MobileTab.HOME
                 openPage(it)
@@ -92,7 +94,8 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
             visible == null && tab == MobileTab.HOME && details.state.value.entry == null && !settings &&
             Section.SMART_CONTINUE !in hidden)
         browsing.continueWatching.setVisible(smartVisible)
-        browsing.setVisible(visible?.section() ?: Section.SMART_CONTINUE.takeIf { smartVisible })
+        browsing.setVisible(visible?.section()?.takeIf { signedIn || !it.requiresAccount }
+            ?: Section.SMART_CONTINUE.takeIf { smartVisible })
         if (!busy) {
             when (visible) {
                 is MobilePage.Personal -> if (signedIn) browsing.personalLists.getValue(visible.feed).activate()
@@ -121,9 +124,15 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         else -> null
     }
 
+    suspend fun cachedPage(owner: String, page: MobilePage): List<SeriesEntry>? {
+        require(page.requiresAccount)
+        return cachedPersonalSection(services, owner, checkNotNull(page.section()))
+    }
+
     fun resume() = browsing.resume()
 
     fun selectTab(target: MobileTab) {
+        initialized = true
         if (tab == target && page == null) return
         clearReviews()
         actorRoutes.forEach { it.store.clear() }
@@ -136,8 +145,8 @@ internal class MobileBrowseModel(private val services: SeasonvarServices) : View
         tab = target
     }
 
-    fun openPage(target: MobilePage) { page = target }
-    fun openSettings() { settingsPage = SettingsPage.ROOT }
+    fun openPage(target: MobilePage) { initialized = true; page = target }
+    fun openSettings() { initialized = true; settingsPage = SettingsPage.ROOT }
     fun openAccountSettings() { settingsPage = SettingsPage.ACCOUNT }
     fun openAbout() { page = MobilePage.About; settingsPage = null }
 

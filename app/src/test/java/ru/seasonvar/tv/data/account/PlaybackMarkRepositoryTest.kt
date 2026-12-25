@@ -21,6 +21,7 @@ class PlaybackMarkRepositoryTest {
         var response = """{"msg":"success","id":999}"""
         var persist = true
         var expired = false
+        var guestSeasonOnly = false
         var expireAfterWrite = false
         var invalidPage = false
         var offline = false
@@ -31,6 +32,7 @@ class PlaybackMarkRepositoryTest {
             if (offline) throw IOException()
             if (expired || jar.loadForRequest(site).isEmpty()) return guest
             if (url != page) return javaClass.getResource("/account-resume.html")!!.readText()
+            if (guestSeasonOnly) return guest
             if (invalidPage) return "<html>changed markup</html>"
             val mark = saved
             val href = if (status != null) page + "#rewind=" + status + "_seriya" else mark?.let { page + "#rewind=" + it.episode + "_seriya_na_" +
@@ -128,6 +130,25 @@ class PlaybackMarkRepositoryTest {
         val repository = loggedIn(transport)
         try { repository.savePlaybackMark(point); fail() } catch (_: MarkSaveRejectedException) { }
         assertNotNull(repository.session.value.user)
+    }
+    @Test fun a_guest_season_page_blocks_the_write_but_a_confirmed_profile_keeps_the_session() = runBlocking {
+        val transport = Transport()
+        val repository = loggedIn(transport)
+        val current = repository.session.value
+        transport.guestSeasonOnly = true
+        assertTrue(runCatching { repository.savePlaybackMark(point) }.exceptionOrNull() is MarkupChangedException)
+        assertEquals(listOf("GET $page", "GET ${PersonalFeed.RESUME.url}"), transport.calls)
+        assertTrue(transport.writes.isEmpty())
+        assertEquals(current, repository.session.value)
+    }
+
+    @Test fun confirmation_after_a_rejected_write_never_replays_the_post() = runBlocking {
+        val transport = Transport().apply { expireAfterWrite = true; response = """{"msg":"error"}""" }
+        val repository = loggedIn(transport)
+        assertTrue(runCatching { repository.savePlaybackMark(point) }.exceptionOrNull() is SessionExpiredException)
+        assertEquals(listOf("GET $page", "POST mark", "GET $page", "GET ${PersonalFeed.RESUME.url}"), transport.calls)
+        assertEquals(listOf(point), transport.writes)
+        assertTrue(repository.session.value.expired)
     }
 
     @Test fun guest_and_stale_account_actions_never_reach_the_write_transport() = runBlocking {

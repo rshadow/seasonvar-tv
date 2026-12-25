@@ -3,9 +3,11 @@ package ru.seasonvar.tv.probe
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
+import ru.seasonvar.core.R as SharedR
 import ru.seasonvar.tv.data.PublicFeed
 import ru.seasonvar.tv.data.account.*
 import ru.seasonvar.tv.ui.SeasonvarApp
+import ru.seasonvar.tv.ui.account.AccountFailure
 import ru.seasonvar.tv.ui.account.AccountUiState
 import ru.seasonvar.tv.ui.catalog.CatalogUiState
 import ru.seasonvar.tv.ui.catalog.LoadFailure
@@ -27,7 +29,67 @@ internal class ListStartupChecks(
         previewCase(expired = false)
         previewCase(expired = true)
         smartPreviewCase()
+        recoveryCase()
         result.putBoolean("startup_selection", true)
+    }
+
+    private fun recoveryCase() = with(ui) {
+        val account = mutableStateOf(AccountSession())
+        val failed = AccountUiState(busy = false, recovering = true, cachedOwner = "12", failure = AccountFailure.NETWORK)
+        val status = mutableStateOf(failed)
+        val cached = CatalogUiState(entries = fixture.rows, loaded = true, loading = false, cached = true)
+        val live = mutableStateOf(CatalogUiState(loading = false))
+        val activated = mutableListOf<PersonalFeed>()
+        var retries = 0
+        var logouts = 0
+        fun press(key: Int) { sendKeyDownUpSync(key); settle() }
+        fun text(id: Int) = targetContext.getString(id)
+        phase = "account_recovery"
+        main { activity.setContent {
+            SeasonvarApp(PublicFeed.entries.associateWith { CatalogUiState(loading = false) }, {},
+                interfaceTheme = theme, imagePrefetchEnabled = false, detailsModel = fixture.model,
+                accountSession = account.value, accountState = status.value,
+                personalStates = mapOf(PersonalFeed.WANT to live.value),
+                loadPersonalPreview = { section, owner ->
+                    if (owner == "12" && section == Section.WANT) PersonalStartPreview(section, owner, cached) else null
+                },
+                onCheckAccount = { retries++ }, onLogout = { logouts++ },
+                onPersonalVisible = { feed -> feed?.let(activated::add) })
+        } }
+        settle()
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        check(card(text(SharedR.string.account_sign_in)) == null)
+        check(find(uiAutomation.rootInActiveWindow) { it.text?.toString() == text(SharedR.string.account_recovering) } != null)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        check(card(text(SharedR.string.account_check))?.isFocused == true)
+        capture("account-recovery")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        check(retries == 1 && logouts == 0)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        check(card(text(SharedR.string.account_sign_out))?.isFocused == true)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        menu(Section.HISTORY)
+        check(card(text(SharedR.string.retry)) != null && activated.isEmpty())
+        menu(Section.WANT)
+        phase = "account_recovery_list"
+        check(card(fixture.rows.first().title) != null && activated.isEmpty())
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        val selected = fixture.rows[1].title
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        check(card(selected)?.isFocused == true)
+        main { status.value = failed.copy(busy = true, checkingSavedSession = true) }; settle()
+        check(card(selected)?.isFocused == true && activated.isEmpty())
+        main {
+            account.value = AccountSession(AccountUser("12", "Проверка", null), 1)
+            status.value = AccountUiState(busy = false)
+        }; settle()
+        check(card(selected)?.isFocused == true && activated == listOf(PersonalFeed.WANT))
+        main { live.value = cached.copy(cached = false) }; settle()
+        check(card(selected)?.isFocused == true)
+        capture("account-recovered")
+        result.putBoolean("account_recovery", true)
     }
 
     private fun previewCase(expired: Boolean) = with(ui) {

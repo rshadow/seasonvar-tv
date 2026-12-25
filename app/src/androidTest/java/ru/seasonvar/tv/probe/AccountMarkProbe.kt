@@ -26,6 +26,10 @@ class AccountMarkProbe : Instrumentation() {
     }
 
     override fun onStart() {
+        if (mode == "session-prepare" || mode == "session-upgrade") {
+            SessionUpgradeProbe.run(this, prepare = mode == "session-prepare")
+            return
+        }
         val themes = ru.seasonvar.tv.ui.settings.loadInterfaceThemes(targetContext)
         val requestedTheme = probeArguments.getString("theme")
         val theme = if (requestedTheme == null) themes.default else requireNotNull(themes.entries.firstOrNull { it.storageId == requestedTheme })
